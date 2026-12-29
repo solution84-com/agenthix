@@ -1,5 +1,5 @@
 import fs from 'node:fs'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ScheduledChangeNotice } from '@agenthix/core'
 import { fingerprintOf, generateHostKeys } from '@agenthix/core/host-crypto'
 import { fakeMachine, type FakeMachine } from '../../__tests__/fakeMachine'
@@ -228,6 +228,41 @@ describe('erasing HQ @SC-843', () => {
     expect(fs.readdirSync(m.ctx.state.path('bin')).filter(n => n.endsWith('.sealed'))).toEqual([])
     expect(nas().filter(n => n.startsWith('hq-box-'))).toEqual([])
     expect(await ask({ op: 'erased.restore', target: 'hq' })).toMatchObject({ ok: false, refusal: { code: 'not_found' } })
+  })
+
+  it('lists its backups from the first one it moves; asked again, takes a new final one, as HQ may have run since', async () => {
+    await ask({ op: 'backup.take' })
+    await m.ctx.sleep(60_000)
+    await ask({ op: 'backup.take' })
+    await m.ctx.sleep(60_000)
+    const rename = fs.renameSync
+    let moved = 0
+    const cut = vi.spyOn(fs, 'renameSync').mockImplementation((from, to) => {
+      if (String(to).includes('/bin/') && String(to).endsWith('.sealed') && moved++ === 1) throw new Error('the power went')
+      rename(from, to)
+    })
+    const r = await ask({ op: 'erase', target: 'hq', confirmAddress: ADDRESS })
+    cut.mockRestore()
+    expect(r.refusal.message).toContain('stopped partway: the power went.')
+    const [entry] = binEntries(m.ctx)
+    expect(entry).toMatchObject({ complete: false })
+    expect(entry!.backups).toHaveLength(3)
+    expect(composeDowns()).toEqual([])
+    expect(r.refusal.message).toContain('which takes a new one first')
+
+    await m.ctx.sleep(60_000)
+    m.backups.databases.set('agenthix_hq', Buffer.from('written since'))
+    expect(await ask({ op: 'erase', target: 'hq', confirmAddress: ADDRESS })).toMatchObject({ ok: true })
+    const [done, ...others] = binEntries(m.ctx)
+    expect(others).toEqual([])
+    expect(done!.complete).toBe(true)
+    expect(done!.moving).toBeUndefined()
+    expect(entry!.backups).not.toContain(done!.finalBackup)
+    expect([...done!.backups].sort()).toEqual([done!.finalBackup, ...entry!.backups].sort())
+    expect(fs.readdirSync(m.ctx.state.path('bin')).filter(n => n.endsWith('.sealed')).sort()).toEqual([...done!.backups].sort())
+    m.backups.databases.clear()
+    expect(await ask({ op: 'erased.restore', target: 'hq' })).toMatchObject({ ok: true })
+    expect(m.backups.databases.get('agenthix_hq')?.toString()).toBe('written since')
   })
 
   it('keeps an entry whose copies in the backup location cannot be removed, and says why', async () => {

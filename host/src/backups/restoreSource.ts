@@ -13,6 +13,7 @@ import { ABOUT } from './hourly/take'
 import { openHourly } from './hourly/openHourly'
 import { holderFrom, openBackup, parseHeader, readHeader, WrongKey, type BackupHeader, type Holder, type OpenedBackup, type SealedRecord } from './seal'
 import { readManifest, type Manifest } from './parts'
+import { filesElsewhere } from './sameHomes'
 import { BackupStore, isBackupFileName } from './store'
 import { isPublishedVersion } from '@agenthix/core'
 import { compare } from '../upgrades/versions'
@@ -116,5 +117,5 @@ async function checkedHere(ctx: Context, open: () => Promise<OpenedBackup>): Pro
     await records.return(undefined)
     throw new Refusal('failed', `${err instanceof Error ? err.message : String(err)} Nothing was changed.`)
   }
-  return { header, manifest, records, ...(withoutFiles?.length ? { withoutFiles } : {}), ...(older?.length ? { older } : {}) }
+  return { header, manifest, records, ...filesElsewhere(manifest.homes, withoutFiles), ...(older?.length ? { older } : {}) }
 }

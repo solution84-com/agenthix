@@ -4,10 +4,9 @@
  * small file, and nothing is set until they say they have stored it.
  */
 import type { BackupSummary } from '@agenthix/core'
-import type { ExportResult } from '../backups/export'
 import type { RecoveryKeySet } from '../backups/hourly/recoveryKey'
 import type { KeyLabel, LocationPrepared } from '../backups/location'
-import type { RestoreCheckResult, RestoreListResult } from '../backups/operations'
+import type { ExportNowResult, RestoreCheckResult, RestoreListResult } from '../backups/operations'
 import type { RestoreResult } from '../backups/restoreEmpty'
 import type { PortChoice } from '../install/ports'
 import type { Command } from './commands'
@@ -47,8 +46,10 @@ export async function backupNow(call: Ask, io: BackupIo): Promise<number> {
 }
 
 export async function backupExport(call: Ask, io: BackupIo, to?: string): Promise<number> {
-  const r = await call<ExportResult>({ op: 'backup.exportNow', to })
+  const r = await call<ExportNowResult>({ op: 'backup.exportNow', to })
   io.out(wrap(`Exported, ${size(r.sizeBytes)}: ${r.file}`))
+  if (r.withoutFiles?.length) io.out(wrap(notExportedText(r.withoutFiles)))
+  if (r.filesUntold) io.out(wrap(filesUntoldText))
   io.out(wrap('It is sealed with a key made for this export, shown only now. Without it the file cannot be read, here or on another machine.'))
   if (await showKey(call, io, r.key, 'export')) return 0
   io.out(nextStep('Then the export cannot be opened. Make another when you can store its key:', cmd('backup export')))
@@ -160,6 +161,7 @@ export async function restoreFrom(call: Ask, io: BackupIo, from: string, join?: 
   const checked = await call<RestoreCheckResult>({ op: 'restore.check', from, name: chosen.name, key, ...(site && join ? join : {}) })
   io.out(stepLine('Checking the key', 'passes'))
   if (checked.withoutFiles?.length) io.out(wrap(withoutFilesText(checked.withoutFiles)))
+  if (checked.filesUntold) io.out(wrap(filesUntoldText))
   if (checked.older?.length) io.out(wrap(olderText(checked.older)))
   if (site && join) {
     for (const line of restoreSiteWhat(machine, checked.siteName, checked.night, checked.takenAt)) io.out(line)
@@ -195,8 +197,14 @@ export async function restoreFrom(call: Ask, io: BackupIo, from: string, join?: 
 }
 
 /** Before a person decides: an earlier backup, kept elsewhere, may have them. */
-export const withoutFilesText = (ids: readonly string[]) => `${ids.length === 1 ? 'One of its projects comes' : `${ids.length} of its projects come`} back without ${ids.length === 1 ? 'its' : 'their'} files, which could not be backed up beside it: ${ids.join(', ')}. ` +
-  "The backups on the site's other machines may have them, so keep those."
+export const withoutFilesText = (ids: readonly string[]) => `${ids.length === 1 ? 'One of its projects comes' : `${ids.length} of its projects come`} back without ${ids.length === 1 ? 'its' : 'their'} files, which are not in this backup: ${ids.join(', ')}. ` +
+  "The site's other machines, or the backups there, may have them, so keep those."
+
+/** Once an export is made: it is of the first machine alone. */
+export const notExportedText = (ids: readonly string[]) => `The files of ${ids.length === 1 ? 'one project' : `${ids.length} projects`} are not in it, since another machine of the site keeps them: ${ids.join(', ')}. ` +
+  "Only the site's hourly backups hold those."
+
+export const filesUntoldText = "If the site has other machines, the files of the projects they keep are not in it, and which projects those are could not be told when it was made. The site's other machines, or the backups there, may have them, so keep those."
 
 export const olderText = (its: readonly { id: string; at: string }[]) => `${its.length === 1 ? 'One of its projects comes' : `${its.length} of its projects come`} back as of an earlier backup, since a later one could not be made beside it: ` +
   `${its.map(({ id, at }) => `${id} from ${clock(new Date(at))} on ${dayMonth(new Date(at))}`).join(', ')}. The site's other machines may have a later one, so keep those.`

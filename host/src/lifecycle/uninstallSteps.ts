@@ -10,6 +10,7 @@ import type { Context } from '../service/context'
 import type { Progress } from '../sockets/lineServer'
 import { Refusal } from '../owner/results'
 import { exclusive } from '../backups/take'
+import { clearRestored, restorePartway } from '../backups/partway'
 import { BackupStore } from '../backups/store'
 import { consoleHere, takeConsoleAway } from '../install/console'
 import { disconnectConsole } from '../link/manage'
@@ -103,6 +104,13 @@ export function uninstallRun(ctx: Context, request: UninstallRequest, progress: 
     const cluster = await clusterHere(ctx)
     if (cluster && ctx.machineItself) await letGoOfOthers(ctx, ctx.machineItself)
 
+    if (restorePartway(ctx)) {
+      await step('Clearing away the restore that stopped partway', async () => {
+        await clearRestored(ctx)
+        return 'done'
+      })
+    }
+
     const pin = readPin(ctx.state)
     if (pin && !pin.local) {
       await step('Leaving the Fleet Console', async () => {
@@ -123,9 +131,15 @@ export function uninstallRun(ctx: Context, request: UninstallRequest, progress: 
       await takeConsoleAway(ctx)
       return 'done'
     })
+    let k3sLeft = false
     if (cluster && ctx.machineItself) {
       const machine = ctx.machineItself
-      await step("Removing the site's cluster (K3s)", async () => (await removeK3s(machine, ctx.names.namespace) ? 'done' : 'nothing left'))
+      await step("Removing the site's cluster (K3s)", async () => {
+        k3sLeft = true
+        const removed = await removeK3s(machine, ctx.names.namespace)
+        k3sLeft = false
+        return removed ? 'done' : 'nothing left'
+      })
     }
     await step('Removing the containers left in its groups', async () => {
       let removed = 0
@@ -137,8 +151,8 @@ export function uninstallRun(ctx: Context, request: UninstallRequest, progress: 
     })
     await step('Removing the agent protections', async () => {
       const agents = await removeProtections(ctx.names.namespace)
-      // Only once nothing keeps the rules any more: a check under way would put these back.
-      const forCluster = cluster ? await removeTable(new Firewall(nftCli), clusterTableFor(ctx.names.namespace)) : 'absent'
+      // Only once nothing keeps the rules any more: a check under way would put these back. K3s never runs without its own.
+      const forCluster = cluster && !k3sLeft ? await removeTable(new Firewall(nftCli), clusterTableFor(ctx.names.namespace)) : 'absent'
       return agents === 'removed' || forCluster === 'removed' ? 'done' : 'nothing left'
     })
     // The figures volume is the host service's own, in use until its container goes: the helper removes it.

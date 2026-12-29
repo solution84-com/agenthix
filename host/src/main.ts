@@ -57,6 +57,7 @@ import { noticesForSite } from './scheduled/notices'
 import { startBinPurge } from './lifecycle/bin'
 import { noteFiguresRead } from './lifecycle/siteTold'
 import { EnvelopeReplayGuard } from '@agenthix/core/host-crypto'
+import { clearOpenings } from './backups/hourly/openHourly'
 import { hostKeys } from './identity/identity'
 import { HostAddressFollower } from './link/addressFollow'
 import { followSiteAddress } from './install/siteAddress'
@@ -132,6 +133,7 @@ async function main(): Promise<void> {
   }
   // Before anything can ask whether something here is locked.
   takeOverUpgradeRecords(ctx)
+  clearOpenings(state)
   // This machine's own keys, made once, before anything can ask for them (spec §6).
   await hostKeys(state)
   // A Fleet Console's envelopes, along the one outward connection to HQ's relay (spec §4 C3).

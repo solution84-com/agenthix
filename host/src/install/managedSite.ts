@@ -22,6 +22,7 @@ import { keepAgentSlice, pickAgentSlice } from '../compose/agentSlice'
 import { kernelStep } from './landlock'
 import { mayTakeSite } from '../cluster/held'
 import { clusterStep } from './cluster'
+import { refuseWhileRestorePartway } from '../backups/partway'
 import { installationOf } from '../state/installation'
 
 let busy = false
@@ -39,6 +40,7 @@ export async function installManagedSite(
 }
 
 async function run(ctx: Context, request: { version: string; name?: string }, pin: ConsolePin, progress: (p: Progress) => void) {
+  refuseWhileRestorePartway(ctx)
   const here = installed(ctx)
   if (here.hq || pin.local) {
     throw new Refusal('conflict', `${ctx.machine.name} runs HQ, whose own site is connected by configuration; it takes no other.`)

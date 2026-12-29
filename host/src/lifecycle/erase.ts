@@ -20,13 +20,13 @@ import { exclusiveWhenFree, takeBackup, type OnWait } from '../backups/take'
 import { frontDoorOff, frontDoorSettings } from '../frontDoor/frontDoor'
 import { frontDoorProject } from '../frontDoor/config'
 import { EndedPartway, endChangesOfWhatIsGone } from '../scheduled/scheduler'
-import { eraseCompleted, purgeAfterOf, putInBin, unfinishedErase, type BinEntry } from './bin'
+import { eraseCompleted, purgeAfterOf, moveIntoBin, putInBin, unfinishedErase, type BinEntry } from './bin'
 import { forgetSuspended, suspended } from './suspend'
 import { waitForSiteToTellHq } from './siteTold'
 import { endComputers, refuseWhileComputersRun } from './runningComputers'
 import { deleteSiteFolder } from './siteFolder'
 import { readPin } from '../link/pin'
-import { installationOf } from '../state/installation'
+import { refuseWithOtherMachines } from './otherMachines'
 
 export type EraseOutcome = {
   entry: BinEntry
@@ -43,11 +43,8 @@ export function addressProblem(typed: string, address: string): string | null {
 
 export function eraseCheck(ctx: Context, request: EraseRequest): void {
   const { hq, site } = installed(ctx)
-  // The others would be left in a cluster with no site. Only a Fleet Console can take them out, so without one it goes on.
-  const others = installationOf(ctx.state).cluster?.others?.length ?? 0
-  if (others && readPin(ctx.state)) {
-    throw new Refusal('conflict', `Not erased: ${others === 1 ? 'another machine is' : `${others} other machines are`} part of the site on ${ctx.machine.name}. Remove ${others === 1 ? 'it' : 'them'} from the site first, in the Fleet Console. Nothing changed.`)
-  }
+  // Only a Fleet Console can take the others out, so without one it goes on.
+  if (readPin(ctx.state)) refuseWithOtherMachines(ctx, 'erased')
   if (request.target === 'hq') {
     if (!hq) throw new Refusal('not_installed', `No HQ here: ${ctx.machine.name} runs no HQ, so there is no HQ to erase.`)
     const problem = addressProblem(request.confirmAddress, hq.settings.address)
@@ -136,7 +133,7 @@ function stoppedPartway(target: EraseRequest['target'], entry: BinEntry, gone: s
   const again = cmd(target === 'hq' ? 'hq erase' : 'site erase')
   return new EndedPartway(
     `The erase of ${what} stopped partway: ${why} ${removed} The final backup taken before anything was removed is kept until ${fullDate(new Date(entry.purgeAfter))}. ` +
-    `To finish the erase, ask again (${again}): it takes no new backup. Once it has finished, ${cmd(target === 'hq' ? 'hq restore' : 'site restore')} brings everything back from that backup.`,
+    `To finish the erase, ask again (${again})${entry.moving ? ', which takes a new one first' : ': it takes no new backup'}. Once it has finished, ${cmd(target === 'hq' ? 'hq restore' : 'site restore')} brings everything back from that backup.`,
   )
 }
 
@@ -170,7 +167,9 @@ export function eraseRun(
     const installedAt = installed(ctx)[request.target]?.settings.installedAt
     // An erase of this install that stopped partway already took the final backup, before anything was removed; one
     // taken now would hold what is left.
-    let entry = unfinishedErase(ctx, request.target, installedAt)
+    const before = unfinishedErase(ctx, request.target, installedAt)
+    // Nothing was removed yet, and it may have run since: it's erased from the start.
+    let entry = before?.moving ? null : before
     const finishing = entry !== null
     let hqTold: boolean | null = null
     const tellHq = async () => { if (request.target === 'site') hqTold = await waitForSiteToTellHq(ctx, since) }
@@ -204,11 +203,12 @@ export function eraseRun(
         location: copies,
         ...(installedAt ? { installedAt } : {}),
         complete: false,
-      }, onMachine)
+      }, onMachine, before)
     }
     const gone: string[] = []
     try {
       if (finishing) await stop()
+      entry = moveIntoBin(ctx, entry)
       await step(progress, 'Removing the running data', () => removeRunningData(ctx, gone), left => (left ? `done, but ${left}` : 'done'))
     } catch (err) {
       throw stoppedPartway(request.target, entry, gone, err)

@@ -179,8 +179,9 @@ The rest are commands the machine admin types on the site's machine.
   machine. It asks first. The Dashboard then lists the machine under **Left the fleet**, where
   **Remove from the list** takes it off for good.
 - **Erase it.** `agenthix site erase` takes a final backup, then removes the site, its workspaces and its agent
-  containers from the machine. The backup is kept for 30 days, and `agenthix site restore` brings the site back within
-  them. Then it is purged. HQ's own site cannot be erased on its own: it goes only when HQ is erased, with
+  containers from the machine. The backup is kept for 30 days, and `agenthix site restore` brings the same site back within
+  them, with its projects and its connection to HQ. If a fleet admin has removed the site from HQ since, or it was restored on another
+  machine, it can't come back: add a site anew. After the 30 days the backup is purged. HQ's own site cannot be erased on its own: it goes only when HQ is erased, with
   `agenthix hq erase`. If a Computer runs on the site, the command names its project and asks before anything is lost.
 - **Suspend it** to stop it and keep everything: `agenthix site suspend`, and `agenthix site resume` to start it again.
   Runs on it pause meanwhile.

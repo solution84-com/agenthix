@@ -11,6 +11,7 @@ import { keyWords } from '../keys'
 import { PART } from '../parts'
 import { DamagedBackup, parseHeader, type OpenedBackup, type SealedRecord } from '../seal'
 import type { Context } from '../../service/context'
+import type { StateFolder } from '../../state/folder'
 import { joinTars } from './joinTars'
 import { statePath } from './record'
 import { FILES, HourlyKeyRefused, Repository } from './repository'
@@ -28,9 +29,18 @@ async function whole(bytes: Bytes): Promise<Buffer> {
   return Buffer.concat(parts)
 }
 
+const OPENING = '.opening-'
+
+/** At the start, when none is being read: what one cut short by a restart left. */
+export function clearOpenings(state: StateFolder): void {
+  const dir = state.path('backups')
+  if (!fs.existsSync(dir)) return
+  for (const name of fs.readdirSync(dir)) if (name.startsWith(OPENING)) fs.rmSync(`${dir}/${name}`, { force: true })
+}
+
 /** `records` must be read to the end or closed: the key is on this machine until then. */
 export async function openHourly(ctx: Context, dir: string, key: Buffer): Promise<OpenedBackup> {
-  const file = ['backups', `.opening-${crypto.randomBytes(4).toString('hex')}`]
+  const file = ['backups', `${OPENING}${crypto.randomBytes(4).toString('hex')}`]
   ctx.state.writePrivate(file, keyWords(key))
   const done = () => fs.rmSync(ctx.state.path(...file), { force: true })
   try {
@@ -68,6 +78,9 @@ export async function openHourly(ctx: Context, dir: string, key: Buffer): Promis
         done()
       }
     })()
+    // Closed before anything was read of it, it never reaches its own end.
+    const close = records.return.bind(records)
+    records.return = async (value) => { try { return await close(value) } finally { done() } }
     return { header, records, withoutFiles: projects.filter(p => !p.snapshot).map(p => p.id), older: projects.flatMap(p => (p.snapshot && p.older ? [{ id: p.id, at: p.at! }] : [])) }
   } catch (err) {
     done()

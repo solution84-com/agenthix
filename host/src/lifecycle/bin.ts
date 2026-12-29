@@ -2,7 +2,7 @@
  * The bin an erase leaves (host-management spec §15, diagram 9): like any service's recycle bin. The final sealed
  * backup, and the backups taken before it, move out of the nightly folder into the bin, where nightly pruning
  * never reaches; the copies in the backup location stay where they are. For the grace period a restore brings
- * the erased HQ back from the bin; after it everything is purged, the backup location's copies included.
+ * the erased HQ or site back from the bin; after it everything is purged, the backup location's copies included.
  *
  * Each erase is an entry of its own, purged at its own time: erasing again what was installed since keeps the earlier
  * entry, and a restore brings back the newest. An erase that stopped partway is an entry not yet `complete`; asking
@@ -13,13 +13,15 @@
  */
 import fs from 'node:fs'
 import type { HostTarget } from '@agenthix/core'
-import type { Context } from '../service/context'
+import { installed, type Context } from '../service/context'
 import type { Progress } from '../sockets/lineServer'
 import { Refusal } from '../owner/results'
 import { cmd } from '../cli/words'
 import { BackupStore } from '../backups/store'
+import { restorePartway } from '../backups/partway'
 import { restoreHere } from '../backups/restore'
 import { restoreOnNewMachine, type RestoreResult } from '../backups/restoreEmpty'
+import { restoreErasedSite } from '../backups/siteRestore'
 import { changeText, mayRestore, readLock, refuseWhileLocked } from './lock'
 
 /** How long an erase can be undone (spec §15). */
@@ -43,6 +45,8 @@ export type BinEntry = {
   installedAt?: string
   /** False while the running data is not all removed: the erase stopped partway, and asking again finishes it. */
   complete?: boolean
+  /** Until its backups are all in the bin, before which nothing is removed: asked again, the erase takes a new final backup. */
+  moving?: true
   /** Why the last purge could not finish; it is tried again. */
   purgeProblem?: string
 }
@@ -60,15 +64,28 @@ function write(ctx: Context, entries: BinEntry[]): void {
   ctx.state.writeJson(['bin', FILE], { entries })
 }
 
-/** Moves the install's backups into the bin and records the entry; the final backup is the one that restores. */
-export function putInBin(ctx: Context, entry: Omit<BinEntry, 'backups'>, others: string[]): BinEntry {
+/**
+ * Records the entry, whose final backup is the one that restores. `moveIntoBin` then moves the backups: cut short in
+ * between, they are in a list. `before` is such an entry, which this one takes the place of, with its backups.
+ */
+export function putInBin(ctx: Context, entry: Omit<BinEntry, 'backups' | 'moving'>, others: string[], before: BinEntry | null = null): BinEntry {
+  const backups = [...new Set([entry.finalBackup, ...others, ...before?.backups ?? []])]
+  const location = entry.location && before?.location?.path === entry.location.path
+    ? { path: entry.location.path, names: [...new Set([...entry.location.names, ...before.location.names])] } : entry.location ?? before?.location ?? null
+  const full: BinEntry = { ...entry, backups, location, moving: true }
+  write(ctx, [...binEntries(ctx).filter(e => !before || !sameEntry(e, before)), full])
+  return full
+}
+
+/** Throws where the final backup is in neither folder: nothing may be removed without it. */
+export function moveIntoBin(ctx: Context, entry: BinEntry): BinEntry {
   const store = new BackupStore(ctx.state)
   const dir = dirOf(ctx)
-  const backups = [entry.finalBackup, ...others.filter(n => n !== entry.finalBackup)]
-  for (const name of backups) fs.renameSync(store.path(name), `${dir}/${name}`)
-  const full: BinEntry = { ...entry, backups }
-  write(ctx, [...binEntries(ctx), full])
-  return full
+  for (const name of entry.backups) if (fs.existsSync(store.path(name))) fs.renameSync(store.path(name), `${dir}/${name}`)
+  if (!fs.existsSync(`${dir}/${entry.finalBackup}`)) throw new Error(`the final backup, ${entry.finalBackup}, is not on this machine any more`)
+  const { moving: _moving, ...moved } = entry
+  write(ctx, binEntries(ctx).map(e => (sameEntry(e, entry) ? moved : e)))
+  return moved
 }
 
 const sameEntry = (a: BinEntry, b: BinEntry) => a.finalBackup === b.finalBackup
@@ -145,17 +162,26 @@ export async function restoreFromBin(ctx: Context, target: HostTarget, progress:
   const store = new BackupStore(ctx.state)
   const dir = dirOf(ctx)
   const back = () => { for (const n of entry.backups) if (fs.existsSync(store.path(n))) fs.renameSync(store.path(n), `${dir}/${n}`) }
+  const leaveBin = () => {
+    for (const n of entry.backups.slice(1)) if (fs.existsSync(`${dir}/${n}`)) fs.renameSync(`${dir}/${n}`, store.path(n))
+    write(ctx, binEntries(ctx).filter(e => !sameEntry(e, entry)))
+  }
   // Already there when the host service ended in the middle of the last try.
   if (fs.existsSync(`${dir}/${entry.finalBackup}`)) fs.renameSync(`${dir}/${entry.finalBackup}`, store.path(entry.finalBackup))
+  const whole = () => !!installed(ctx)[target] && !restorePartway(ctx)
+  const wasHere = whole()
   let result: RestoreResult
   try {
     // The bin's backup is sealed to this machine's own key, so no key is asked for.
-    result = await restoreOnNewMachine(ctx, { kind: 'machine', name: entry.finalBackup }, '', progress)
+    result = target === 'site'
+      ? await restoreErasedSite(ctx, entry.finalBackup, progress)
+      : await restoreOnNewMachine(ctx, { kind: 'machine', name: entry.finalBackup }, '', progress)
   } catch (err) {
-    back()
+    // Once all of it is back, only its start failed.
+    if (!wasHere && whole()) leaveBin()
+    else back()
     throw err
   }
-  for (const n of entry.backups.slice(1)) if (fs.existsSync(`${dir}/${n}`)) fs.renameSync(`${dir}/${n}`, store.path(n))
-  write(ctx, binEntries(ctx).filter(e => !sameEntry(e, entry)))
+  leaveBin()
   return result
 }

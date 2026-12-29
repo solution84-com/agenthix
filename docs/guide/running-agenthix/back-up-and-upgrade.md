@@ -65,7 +65,8 @@ agenthix site upgrade --at "tomorrow 02:00"
 6. **If it does not come up healthy** within 10 minutes (HQ answering as the new version, or the site connecting), the
    host service goes back to the version before, from that backup, by itself. `agenthix status` says so afterwards.
    If the new version could not even be started, it goes back at once, with Docker's reason. On a site of several
-   machines, no project moves to another machine until the upgrade has ended.
+   machines, HQ and the site go back, but K3s, which runs the site's containers, and the other machines stay on the new
+   version once they have reached it. No project moves to another machine until the upgrade has ended.
 
 Each step and how it ended is written to the host service's log (`docker logs agenthix-host`), with why a health check
 failed. If going back fails too, HQ stays locked, so that nothing is lost. `agenthix status` and `agenthix scheduled` say why,

@@ -7,7 +7,7 @@ import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 const SOURCE = path.join(__dirname, '..', '..')
-const TOUCHES = /\.(composeUp|composeStart|composeStop|composeDownWithVolumes|stopSite|startServices)\(|\['(?:hq|site)', 'compose\.json'\]/
+const TOUCHES = /\.(composeUp|composeStart|composeStop|composeDownWithVolumes|stopSite|startServices|keepHomes)\(|\['(?:hq|site)', 'compose\.json'\]/
 
 const HOW: Record<string, string> = {
   // The change that has the lock.
@@ -24,6 +24,7 @@ const HOW: Record<string, string> = {
   'frontDoor/change.ts': 'refused',
   'frontDoor/frontDoor.ts': 'refused',
   'previews/previewsSet.ts': 'refused',
+  'cluster/joining.ts': 'asks the lock as a step begins, and `exclusive` for what starts anything',
   // Begun by themselves or at a scheduled time.
   'demo/reset.ts': '`exclusive`',
   'lifecycle/suspend.ts': 'asks the lock',

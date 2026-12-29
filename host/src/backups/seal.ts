@@ -214,8 +214,11 @@ export async function* sealBackup(header: BackupHeader, recipient: Buffer, recor
   yield seal(Buffer.from([TYPE.close]), true)
 }
 
-/** Projects that it can only bring back without their files, or as they were before their last changes. */
-export type NotAll = { withoutFiles?: string[]; older?: { id: string; at: string }[] }
+/**
+ * Projects that it can only bring back without their files, or as they were before their last changes. `filesUntold`: it
+ * doesn't say which projects another machine kept, whose files are not in it.
+ */
+export type NotAll = { withoutFiles?: string[]; filesUntold?: true; older?: { id: string; at: string }[] }
 export type OpenedBackup = { header: BackupHeader; records: AsyncGenerator<SealedRecord> } & NotAll
 
 /**

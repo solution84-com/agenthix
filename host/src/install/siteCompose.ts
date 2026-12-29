@@ -43,9 +43,13 @@ export function siteCredentialMadeAt(state: StateFolder): string | null {
   }
 }
 
+export function keepSiteCredential(state: StateFolder, credential: string, now: Date): void {
+  state.writeJson(CREDENTIAL, { credential, madeAt: now.toISOString() })
+}
+
 /** A new credential for the site, kept here; what leaves the machine is only its hash. */
 export function makeSiteCredential(state: StateFolder, now: Date): { credential: string; hash: string } {
   const credential = crypto.randomBytes(32).toString('hex')
-  state.writeJson(CREDENTIAL, { credential, madeAt: now.toISOString() })
+  keepSiteCredential(state, credential, now)
   return { credential, hash: crypto.createHash('sha256').update(credential).digest('hex') }
 }

@@ -45,6 +45,12 @@ describe("a site's backups in words @SC-905", () => {
     expect(w.holds).toBe("HQ — its database, storage and secrets — and its own site's database and workspaces, on hq-box")
   })
 
+  it("on a site of several machines, says whose workspaces are not in it", () => {
+    const several = figures(backups({ hourly: { keyMade: true, machines: [{ machine: 'agenthix-1', at: at(10), keptOn: 'agenthix-2' }] } }))
+    expect(siteBackupWords(host({ figures: several }), NOW).holds).toBe("the site's database and only the workspaces kept on office-server (its other machines' are in the hourly backups)")
+    expect(siteBackupWords(host({ figures: several, hqMachine: true }), NOW).holds).toMatch(/^HQ — .+ only the workspaces kept on office-server/)
+  })
+
   it('a last backup that reached the backup location', () => {
     const w = siteBackupWords(host(), NOW)
     expect(w.state).toBe('copied')
