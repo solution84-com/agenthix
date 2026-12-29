@@ -46,7 +46,7 @@ describe('adding a site @SC-868', () => {
     expect((await api('/api/joins/j-1')).json).toMatchObject({ state: 'waiting', machine: null })
   })
 
-  it("shows the machine's name and fingerprint, and on confirmation installs and registers its site, named after the machine", async () => {
+  it("shows the machine's name and fingerprint, and on confirmation installs and registers its site under the name given", async () => {
     const code = await openCode()
     h.link.emit('joinRequest', await host.joinRequest('j-1', code, 'office-server'))
     await until(() => h.ctx.joins.get('j-1')?.state === 'confirming')
@@ -54,15 +54,15 @@ describe('adding a site @SC-868', () => {
       name: 'office-server', fingerprint: host.fingerprint, fingerprintShort: formatFingerprint(host.fingerprint),
     })
 
-    // A site is named after its machine: a name sent with the confirmation is not taken.
-    const confirmed = await api('/api/joins/j-1/confirm', 'POST', { siteName: 'Front desk' })
+    expect((await api('/api/joins/j-1/confirm', 'POST', { siteName: 'two\nlines' })).status).toBe(400)
+    const confirmed = await api('/api/joins/j-1/confirm', 'POST', { siteName: ' Front desk ' })
     expect(confirmed.status).toBe(200)
 
     // The console's binding proves to the machine that it holds the code; hq could not have made it.
     const [accept] = h.link.callsOf('join.accept') as { acceptance: JoinAcceptance }[]
     const consoleFp = await fingerprintOf(accept.acceptance.identity)
     expect(await verifyConsoleJoinBinding(code, consoleFp, host.fingerprint, accept.acceptance.binding)).toBe(true)
-    expect(h.ctx.hosts.byFingerprint(host.fingerprint)).toMatchObject({ hostId: 'h-office', siteName: 'office-server' })
+    expect(h.ctx.hosts.byFingerprint(host.fingerprint)).toMatchObject({ hostId: 'h-office', machineName: 'office-server', siteName: 'Front desk' })
     expect(h.link.callsOf('activity.record').find(c => c.action === 'site.added')).toMatchObject({ announce: true })
     expect(h.link.wire()).not.toContain(code)
 
@@ -73,16 +73,14 @@ describe('adding a site @SC-868', () => {
     const opened = await host.open(h.link.envelopes[0])
     if (!opened.ok) throw new Error(`install not opened: ${opened.reason}`)
     const message = opened.message as { requestId: string; request: unknown }
-    expect(message.request).toEqual({ op: 'install', target: 'site', version: '0.2.0' })
+    expect(message.request).toEqual({ op: 'install', target: 'site', version: '0.2.0', name: 'Front desk' })
 
     await h.ctx.commands.receive(await host.seal({
       kind: 'result', replyTo: message.requestId,
       result: { ok: true, op: 'install', result: { state: 'started', credentialHash: CREDENTIAL_HASH } as never },
     }))
     await until(() => h.ctx.joins.get('j-1')?.state === 'done')
-    expect(h.link.callsOf('site.register')).toEqual([{ hostId: 'h-office', credentialHash: CREDENTIAL_HASH }])
-    expect(h.ctx.hosts.byFingerprint(host.fingerprint)).toMatchObject({ siteName: 'office-server' })
-    expect(h.link.wire()).not.toContain('Front desk')
+    expect(h.link.callsOf('site.register')).toEqual([{ hostId: 'h-office', credentialHash: CREDENTIAL_HASH, name: 'Front desk' }])
     expect(h.ctx.hosts.byFingerprint(host.fingerprint)?.executionSiteId).toBe('es-office')
   })
 
@@ -214,7 +212,7 @@ describe('a join presenting a machine already in the fleet @SC-869', () => {
 })
 
 describe('two machines of the same name @SC-870', () => {
-  it('cannot both be sites: a machine named as one in the fleet is turned away, in words that name it', async () => {
+  it('cannot both be in the fleet: a machine named as one in the fleet is turned away, in words that name it', async () => {
     const other = await FakeHost.create()
     await h.ctx.hosts.pin({
       fingerprint: other.fingerprint, hostId: 'h-other', identity: other.keys.identity, machineName: 'Office-Server',
@@ -224,7 +222,7 @@ describe('two machines of the same name @SC-870', () => {
     h.link.emit('joinRequest', await host.joinRequest('j-1', code, 'office-server'))
     await until(() => h.ctx.joins.get('j-1')?.state === 'failed')
     expect(h.ctx.joins.get('j-1')?.problem).toBe(
-      `A machine named Office-Server is already in the fleet (${formatFingerprint(other.fingerprint)}), and two machines of the same name cannot both be sites. Give this machine another name, then add it with a new code.`,
+      `A machine named Office-Server is already in the fleet (${formatFingerprint(other.fingerprint)}), and two machines of the same name cannot be told apart. Give this machine another name, then add it with a new code.`,
     )
     expect(h.link.callsOf('join.refuse')).toEqual([{ joinId: 'j-1' }])
     expect((await api('/api/joins/j-1/confirm', 'POST', {})).status).toBe(409)

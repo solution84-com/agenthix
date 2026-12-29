@@ -5,7 +5,7 @@ import { helpHref, type TopicId } from '../pages/help/topicIds'
  * A small "How this works ›" link from a section to the Help topic that explains it (board *Proposal*, 9). Put it
  * beside the section's heading. The topics, by `topic`:
  *
- * - `hq-sites-and-fleet-admins`: what HQ, a site and a fleet admin are; a site is named after its machine
+ * - `hq-sites-and-fleet-admins`: what HQ, a site and a fleet admin are; how a site is named
  * - `add-a-site`: adding a site, moving one to a new machine, removing one (disconnect, erase, suspend), how many runs at once
  * - `backups-and-restoring`: the nightly backup, the backup location, exporting, restoring a lost site or HQ
  * - `domain-and-https`: HQ's address and front door, changing the address, live previews

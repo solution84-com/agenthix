@@ -13,6 +13,7 @@ Agenthix, not for its developers. The rule for when an entry is written is in
   one site to everyone else. A project's files stay on one machine, and its agents work on another when that one is full.
   A machine can be taken out again once it is empty: its projects move first, every file checked, and its Computers push the
   work in their Git workspaces. If one can't move, the machine stays and its page says why.
+- **A site has a name of its own**, given when it is added and changed with **Rename…** on its page.
 - **An agent whose site has no room waits its turn** and says so.
 - **Recent errors lists the runs HQ refuses** before they reach a site, such as one for a closed project or a person without access, with what to do.
 - **An address with nothing at it says so, with a way on**, instead of an error box. Something that doesn't exist and something you may not see read the same.

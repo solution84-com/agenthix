@@ -80,9 +80,7 @@ export function moveProgress(m: Move, names: { from: string; to: string | null }
 
   let ended: MoveProgress['ended'] = null
   if (m.state === 'done') {
-    // A site is named after its machine, so the move renames it (the owner's decision).
-    const renamed = names.to ? `now runs on ${names.to}, and is named ${names.to}` : 'now runs on the new machine, and is named after it'
-    ended = { tone: 'healthy', title: 'Moved.', text: `${m.siteName} ${renamed}. ${names.from} has left the fleet.` }
+    ended = { tone: 'healthy', title: 'Moved.', text: `${m.siteName} now runs on ${names.to ?? 'the new machine'}. ${names.from} has left the fleet.` }
   } else if (failed) {
     ended = { tone: 'danger', title: 'The move did not complete.', text: m.problem ?? `${m.siteName} stays on ${names.from}.` }
   } else if (m.state === 'cancelled') {

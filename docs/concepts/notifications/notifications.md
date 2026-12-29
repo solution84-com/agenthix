@@ -52,7 +52,7 @@ back at the top of Needs you, rather than adding a second. A dismissible one a p
 again for the same subject.
 
 The Execution Sites kinds are the first use: a site that needs upgrading, a site not connected while work waits on
-it, HQ's own site not running (named after its machine and tagged, "hq-box · HQ's site", as everywhere), and a site
+it, HQ's own site not running (by its name and tagged, "hq-box · HQ's site", as everywhere), and a site
 whose Docker is not running or whose disk is nearly full. Each goes to organisation admins and clears by itself once
 fixed. They are worked out afresh from the database when a site's state changes and twice a minute, so a restart of
 hq loses none, and a site away for less than the grace period keeps the not-connected notification it has instead of

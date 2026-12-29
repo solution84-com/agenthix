@@ -9,7 +9,7 @@
  * is kept — its data, settings and credential — and recorded as suspended, so resuming it starts it.
  */
 import fs from 'node:fs'
-import type { JoinRestoreClaim } from '@agenthix/core'
+import { parseSiteName, type JoinRestoreClaim } from '@agenthix/core'
 import type { Progress } from '../sockets/lineServer'
 import { composeJson } from '../compose/projects'
 import { checkImages, fetchImages } from '../images/images'
@@ -20,12 +20,14 @@ import { Refusal } from '../owner/results'
 import { installSecrets } from '../state/secrets'
 import { makeSiteCredential, siteComposeProject } from '../install/siteCompose'
 import type { ConsolePin } from '../link/pin'
-import { endedByRestore } from '../upgrades/settings'
-import { eachPart, PART, sources } from './parts'
-import { RESTORED_NOTE, refuseWhereSomethingRuns } from './restore'
+import { eachPart, makeSiteData, PART, sources } from './parts'
+import { RESTORED_NOTE, refuseWhereSomethingRuns } from './restoreEmpty'
+import { clearRestored } from './partway'
+import { clearSite } from '../lifecycle/siteFolder'
 import { openChecked, type Checked, type SourceRef } from './restoreSource'
 import { renewAtHq } from './renewal'
 import { exclusive } from './take'
+import { clusterForRestored } from '../install/cluster'
 import { cmd } from '../cli/words'
 import { suspend } from '../lifecycle/suspend'
 import { installSubnets } from '../compose/subnets'
@@ -34,10 +36,7 @@ import { keepAgentSlice, pickAgentSlice } from '../compose/agentSlice'
 export type RestoredSite = {
   backupId: string
   sizeBytes: number
-  /** Named after this machine now. */
   siteName: string
-  /** Its name before, on the machine it ran on. */
-  formerName: string
   night: string
   takenAt: string
   /** HQ's id for the site, as HQ answered the renewal. */
@@ -63,21 +62,12 @@ export function checkRestorable(ctx: Context, { header, manifest }: Pick<Checked
   }
 }
 
-/** Takes away every part of the site written here; what remains is the machine as it was. */
-async function clearSite(ctx: Context): Promise<void> {
-  const site = installed(ctx).site
-  if (site) {
-    await ctx.docker.composeDownWithVolumes(site.project, site.file).catch(() => {})
-    await ctx.docker.removeGroup(ctx.names.agentsProject).catch(() => {})
-  }
-  fs.rmSync(ctx.state.path('site'), { recursive: true, force: true })
-}
-
 export function restoreJoinedSite(ctx: Context, source: JoinedSource, pin: ConsolePin, progress: (p: Progress) => void): Promise<RestoredSite> {
-  return exclusive('restore', async () => {
+  return exclusive(ctx, 'restore', async () => {
     refuseWhereSomethingRuns(ctx)
     const checked = await step(progress, 'Checking the key', () => openChecked(ctx, source.ref, source.key), 'passes')
     const { header, manifest, records } = checked
+    await clearRestored(ctx)
     let written = false
     let renewedAs: string | null = null
     try {
@@ -103,13 +93,13 @@ export function restoreJoinedSite(ctx: Context, source: JoinedSource, pin: Conso
         await fetchImages(ctx, [POSTGRES_IMAGE, ...siteRefs(checkedImages.pins, manifest.site.version)])
         return checkedImages
       }, 'passes')
+      await clusterForRestored(ctx, manifest.site.version, paths, progress)
 
       written = true
       keepAgentSlice(ctx.state, agentSlice)
       // The site's stored secrets are sealed with its master key: it comes with the site. The rest are this machine's.
       ctx.state.writeJson(['secrets.json'], { ...installSecrets(ctx.state), siteMasterKey: manifest.secrets.siteMasterKey })
-      // Named after this machine, as every site is: the lost machine's name goes with it.
-      const site: StoredSite = { ...manifest.site, name: ctx.machine.name, images: sitePins(pins), hqUrl: pin.hqAddress }
+      const site: StoredSite = { ...manifest.site, images: sitePins(pins), hqUrl: pin.hqAddress }
       ctx.state.writeJson(['site', 'settings.json'], site)
       // Without its credential yet, the compose file starts nothing connected; it is written again once HQ renewed it.
       ctx.state.writePrivate(['site', 'compose.json'], composeJson(siteComposeProject(ctx.state, ctx.names, site, installSecrets(ctx.state), paths, await installSubnets(ctx))))
@@ -118,14 +108,13 @@ export function restoreJoinedSite(ctx: Context, source: JoinedSource, pin: Conso
         await ctx.backupIO.createProject(here.project, here.file)
         await ctx.backupIO.startServices(here.project, here.file, ['site-db'])
       })
-      ctx.state.folder('site', 'data')
+      makeSiteData(ctx)
       const src = sources(ctx.names, paths)
       await eachPart(records, async (name, bytes) => {
         if (name === PART.siteDatabase) await step(progress, "Restoring the site's database", () => ctx.backupIO.restoreDatabase(src[name].container, src[name].database, bytes))
         else if (name === PART.siteData) await step(progress, "Restoring the site's workspaces", () => ctx.backupIO.writeFolder(src[name], bytes))
       })
       fs.writeFileSync(ctx.state.path('site', 'data', RESTORED_NOTE), `${JSON.stringify({ night: header.night, takenAt: header.takenAt })}\n`, { mode: 0o644 })
-      endedByRestore(ctx.state, header.takenAt, ctx.now())
 
       const { credential } = makeSiteCredential(ctx.state, ctx.now())
       const renewed = await step(progress, "Renewing the site's credential at HQ", async () => {
@@ -135,13 +124,16 @@ export function restoreJoinedSite(ctx: Context, source: JoinedSource, pin: Conso
           ? `Not restored: ${r.refused}. Nothing is left on ${ctx.machine.name}.`
           : `Not restored: ${r.unknown}. Nothing is left on ${ctx.machine.name}. Run the restore again once HQ answers; if HQ took the new credential before its answer was lost, the site can no longer come back from this backup, and a fleet admin removes it and adds a site anew.`)
       }, 'renewed')
+      // HQ's name for it, which may have changed since the backup.
+      site.name = parseSiteName(renewed.siteName) ?? site.name
       renewedAs = site.name
+      ctx.state.writeJson(['site', 'settings.json'], site)
 
       await step(progress, `Starting the site ${site.name}`, async () => {
         ctx.state.writePrivate(['site', 'compose.json'], composeJson(siteComposeProject(ctx.state, ctx.names, site, installSecrets(ctx.state), paths, await installSubnets(ctx))))
         await ctx.docker.composeUp(here.project, here.file)
       }, 'running')
-      return { backupId: header.id, sizeBytes: source.sizeBytes, siteName: site.name, formerName: header.siteName, night: header.night, takenAt: header.takenAt, executionSiteId: renewed.executionSiteId }
+      return { backupId: header.id, sizeBytes: source.sizeBytes, siteName: site.name, night: header.night, takenAt: header.takenAt, executionSiteId: renewed.executionSiteId }
     } catch (err) {
       await records.return(undefined)
       if (renewedAs) {

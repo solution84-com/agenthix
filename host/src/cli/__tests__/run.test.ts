@@ -155,9 +155,9 @@ describe('the CLI around its commands @SC-823', () => {
     for (const line of out.split('\n')) expect(line.length).toBeLessThanOrEqual(80)
   })
 
-  it('uses the screens\' words: planned maintenance, not scheduled changes; the site takes the new machine\'s name', async () => {
+  it('uses the screens\' words: planned maintenance, not scheduled changes; the site keeps its name', async () => {
     expect(await cli('help', 'site schedule')).toBe(0)
-    expect(flat(out)).not.toContain('It keeps its name')
+    expect(flat(out)).toContain('It keeps its name')
     out = ''
     expect(await cli('help')).toBe(0)
     expect(out).not.toContain('scheduled change')

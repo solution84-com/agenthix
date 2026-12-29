@@ -10,6 +10,8 @@ import {
   parseHostEnvelope,
   parseLivePreviewIdleMinutes,
   parseLivePreviewLimit,
+  parseSiteName,
+  SITE_NAME_RULE,
   type LivePreviewLimit,
   type JoinAcceptance,
   type JoinPurpose,
@@ -58,6 +60,12 @@ function bool(p: Record<string, unknown>, key: string): boolean {
   return p[key] as boolean
 }
 
+function ids(p: Record<string, unknown>, key: string): string[] {
+  const v = p[key]
+  if (!Array.isArray(v) || v.length > 1_000 || !v.every(id => typeof id === 'string' && ID.test(id))) throw new Malformed(`'${key}' is a list of ids.`)
+  return v as string[]
+}
+
 function time(p: Record<string, unknown>, key: string): string {
   const v = text(p, key, 40)
   if (Number.isNaN(Date.parse(v))) throw new Malformed(`'${key}' is a time.`)
@@ -81,7 +89,8 @@ function purpose(v: unknown): JoinPurpose {
   if (p.kind === 'add' || p.kind === 'moveHq') return { kind: p.kind }
   if (p.kind === 'moveSite') return { kind: 'moveSite', siteId: text(p, 'siteId', 64, ID) }
   if (p.kind === 'restoreSite') return { kind: 'restoreSite', siteId: text(p, 'siteId', 64, ID) }
-  throw new Malformed("'purpose' is add, moveSite, moveHq or restoreSite.")
+  if (p.kind === 'addMachine') return { kind: 'addMachine', first: text(p, 'first', 64, HEX64) }
+  throw new Malformed("'purpose' is add, moveSite, moveHq, restoreSite or addMachine.")
 }
 
 function acceptance(v: unknown): JoinAcceptance {
@@ -105,6 +114,12 @@ function handoverAcceptance(v: unknown): ConsoleHandoverAcceptance {
   }
 }
 
+function siteName(p: Record<string, unknown>): string {
+  const name = parseSiteName(p.name)
+  if (!name) throw new Malformed(SITE_NAME_RULE)
+  return name
+}
+
 function offerName(p: Record<string, unknown>): CloudOfferName {
   if (typeof p.offer === 'string' && (CLOUD_OFFER_NAMES as readonly string[]).includes(p.offer)) return p.offer as CloudOfferName
   throw new Malformed("'offer' is site, backups or address.")
@@ -122,7 +137,9 @@ const READ: { [M in ConsoleLinkMethod]: (p: Record<string, unknown>) => Params<M
   'site.register': p => ({
     hostId: text(p, 'hostId', 64, ID),
     credentialHash: text(p, 'credentialHash', 64, HEX64),
+    ...(p.name === undefined ? {} : { name: siteName(p) }),
   }),
+  'site.rename': p => ({ executionSiteId: p.executionSiteId === null ? null : text(p, 'executionSiteId', 64, ID), name: siteName(p) }),
   'site.remove': p => ({ executionSiteId: text(p, 'executionSiteId', 64, ID) }),
   'fleetAdmin.grant': p => ({ userId: text(p, 'userId', 64, ID), byUserId: text(p, 'byUserId', 64, ID) }),
   'fleetAdmin.revoke': p => ({ userId: text(p, 'userId', 64, ID), byUserId: text(p, 'byUserId', 64, ID) }),
@@ -147,6 +164,9 @@ const READ: { [M in ConsoleLinkMethod]: (p: Record<string, unknown>) => Params<M
   'site.move': p => ({ executionSiteId: text(p, 'executionSiteId', 64, ID), toHostId: text(p, 'toHostId', 64, ID) }),
   'hq.about': () => ({}),
   'site.loads': () => ({}),
+  'project.names': p => ({ byUserId: text(p, 'byUserId', 64, ID), projectIds: ids(p, 'projectIds') }),
+  'computers.about': p => ({ byUserId: text(p, 'byUserId', 64, ID), computerIds: ids(p, 'computerIds') }),
+  'computers.release': p => ({ byUserId: text(p, 'byUserId', 64, ID), computerIds: ids(p, 'computerIds'), since: time(p, 'since') }),
   'relay.facts': () => ({}),
   'features.on': () => ({}),
   'activity.list': p => ({

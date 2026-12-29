@@ -5,7 +5,7 @@ description: A site is always named after the machine that carries it, HQ's own 
 
 # ADR-0120: A Site Is Named After Its Machine
 
-**Status:** Accepted
+**Status:** Superseded by adr-0240
 
 ## Context
 

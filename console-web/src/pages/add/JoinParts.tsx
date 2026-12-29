@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { Button, COPY_FAILED_WORDS, copyText, StatePill, type PillTone } from '@agenthix/ui/primitives'
 import { KeyValueRow, Notice } from '../../components'
-import type { JoinStep, StepState } from './joinWords'
+import { NO_ADDRESS, type JoinStep, type StepState } from './joinWords'
 
 const Label = ({ children }: { children: ReactNode }) => (
   <p className="mb-1.5 text-micro font-semibold uppercase tracking-[.06em] text-text-muted">{children}</p>
@@ -23,7 +23,8 @@ export function CodePanel({ code, lifetime, command }: { code: string; lifetime:
         <code className="block overflow-x-auto rounded-lg bg-surface-2 px-3 py-2 font-mono text-small text-text-primary">$ {command}</code>
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        <Button variant="secondary" type="button" onClick={copyCommand}>Copy the command</Button>
+        {/* Until HQ's address is read, the command only shows where it goes. */}
+        <Button variant="secondary" type="button" disabled={command.includes(NO_ADDRESS)} onClick={copyCommand}>Copy the command</Button>
         {copy === 'copied' && <span className="text-small text-text-secondary">Copied.</span>}
         {copy === 'failed' && <Notice kind="alert" title="Not copied">{COPY_FAILED_WORDS}</Notice>}
       </div>
@@ -41,13 +42,15 @@ export function WaitingRow({ left }: { left: string }) {
 }
 
 /** The machine that used the code, for the fleet admin to compare with what the machine printed. */
-export function MachineCheck({ machine, warnings, confirmLabel, busy, onConfirm, onRefuse }: {
+export function MachineCheck({ machine, warnings, confirmLabel, busy, onConfirm, onRefuse, children }: {
   machine: { name: string; fingerprintShort: string }
   warnings: string[]
   confirmLabel: string
   busy: boolean
   onConfirm: () => void
   onRefuse: () => void
+  /** What else is asked before confirming. */
+  children?: ReactNode
 }) {
   return (
     <section aria-label="The machine that used the code" className="flex flex-col gap-2">
@@ -61,8 +64,9 @@ export function MachineCheck({ machine, warnings, confirmLabel, busy, onConfirm,
       <p className="text-small text-text-secondary">
         The machine admin sees the same fingerprint on the machine. Compare them before you confirm; if they differ, refuse.
       </p>
+      {children}
       <div className="flex gap-2">
-        <Button variant="primary" type="button" disabled={busy} onClick={onConfirm}>{confirmLabel}</Button>
+        <Button variant="primary" type="button" disabled={busy} onClick={() => onConfirm()}>{confirmLabel}</Button>
         <Button variant="secondary" type="button" disabled={busy} onClick={onRefuse}>Refuse</Button>
       </div>
     </section>

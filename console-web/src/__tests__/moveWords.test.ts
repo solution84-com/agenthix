@@ -55,7 +55,7 @@ describe('a move, in its phases @SC-912', () => {
     const p = moveProgress(move({ state: 'done', reports: { from: 'removed', to: 'tookOver' } }), NAMES, NOW)
     expect(p.steps.every(s => s.state === 'done')).toBe(true)
     expect(p.stepOf).toBeNull()
-    expect(p.ended).toEqual({ tone: 'healthy', title: 'Moved.', text: 'office now runs on new-server, and is named new-server. office-server has left the fleet.' })
+    expect(p.ended).toEqual({ tone: 'healthy', title: 'Moved.', text: 'office now runs on new-server. office-server has left the fleet.' })
   })
 
   it("failed: the step it stopped at, and the Fleet Console's own sentence of where the site runs", () => {

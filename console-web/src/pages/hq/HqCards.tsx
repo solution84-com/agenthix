@@ -4,6 +4,7 @@ import { Link } from '../../router'
 import { HQ_PATH, sitePath } from '../../shell/menu'
 import { sitesConnected } from '../dashboard/dashboardWords'
 import type { FleetHost } from '../dashboard/types'
+import { cardName } from '../dashboard/words'
 import { asideLink } from '../site/SiteCards'
 import { frontDoorLine } from './hqWords'
 
@@ -43,7 +44,7 @@ export function HqSiteLine({ host }: { host: FleetHost }) {
     <FactCard title="Agents run here too" wide>
       <Sub>
         {`HQ's own site: ${a ? `${a.running} of ${a.maxAtOnce} runs` : 'runs not reported yet'} · `}
-        <Link to={sitePath(host.fingerprint)} className="font-medium text-accent hover:underline">{`Open ${host.machineName}'s site ›`}</Link>
+        <Link to={sitePath(host.fingerprint)} className="font-medium text-accent hover:underline">{`Open the site ${cardName(host)} ›`}</Link>
       </Sub>
     </FactCard>
   )

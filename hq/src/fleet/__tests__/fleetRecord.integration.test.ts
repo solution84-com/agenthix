@@ -4,7 +4,7 @@
  */
 import { describe, it, expect, vi } from 'vitest'
 import { prisma } from '../../test/db'
-import { createUserWithRole } from '../../test/factories'
+import { createProject, createUserWithRole } from '../../test/factories'
 
 vi.mock('wasp/server', async () => {
   const { prisma } = await import('../../test/db')
@@ -16,13 +16,24 @@ import { FLEET_ACTIVITY_PAGE } from '@agenthix/core'
 import { FLEET_MACHINE_NOTIFICATION_TYPES } from '../../notifications/notificationKinds'
 import { recordActivity } from '../activity'
 import { FLEET_ACTIVITY_NOTIFICATION } from '../fleetNoticeKinds'
-import { activityPage, dismissFleetNotice, findAccount, fleetNotices } from '../fleetRecord'
+import { activityPage, dismissFleetNotice, findAccount, fleetNotices, projectNames } from '../fleetRecord'
 
 async function account(username: string, role: 'ADMIN' | 'MEMBER', data: Record<string, unknown> = {}) {
   const user = await createUserWithRole(role, { displayName: username[0].toUpperCase() + username.slice(1), ...data })
   await prisma.auth.create({ data: { userId: user.id, identities: { create: { providerName: 'username', providerUserId: username, providerData: '{}' } } } })
   return user
 }
+
+describe('project.names', () => {
+  it('names the projects asked for, to a fleet admin only', async () => {
+    const sam = await account('sam', 'MEMBER', { fleetAdmin: true })
+    const dana = await account('dana', 'ADMIN')
+    const shop = await createProject({ name: 'Storefront' })
+    await createProject({ name: 'Another' })
+    expect(await projectNames(sam.id, [shop.id, 'gone'])).toEqual({ projects: [{ id: shop.id, name: 'Storefront' }] })
+    await expect(projectNames(dana.id, [shop.id])).rejects.toMatchObject({ code: 'not_allowed' })
+  })
+})
 
 describe('activity.list @SC-922', () => {
   it('gives the record newest first, a page at a time, with who did each', async () => {

@@ -10,8 +10,8 @@ start: nothing is registered or approved on the site's side.
 `HQ_PAIRING_SECRET`, is set in both apps' environments by the host service at install. At every boot hq makes sure one
 default `ExecutionSite` row exists holding the secret's hash (`ensureDefaultSite`, `hq/src/sites/defaultSite.ts`), and
 the site uses the secret as its credential (`site/src/server/registration/pairing.ts`). It reaches hq-web by its
-container name over hq's private link network, never through `localhost`. It is named after hq's machine, which the
-host service passes as `HQ_MACHINE_NAME`, and shown tagged, *hq-box · HQ's site* (`hq/src/shared/siteName.ts`). It
+container name over hq's private link network, never through `localhost`. It is first named after hq's machine, which
+the host service passes as `HQ_MACHINE_NAME`, can be renamed, and is shown tagged, *hq-box · HQ's site* (`hq/src/shared/siteName.ts`). It
 cannot be removed or made to leave; it goes only with hq. When hq refuses it, the host service on hq's machine passes
 the cause through hq's control socket, so hq can say why (`hq/src/sites/defaultSiteCause.ts`).
 
@@ -29,8 +29,8 @@ sequenceDiagram
     HM-)HS: install the site (signed, sealed, relayed by hq)
     HS->>HS: make the site's credential; write its compose project with it
     HS-->>HM: the credential's hash only
-    HM->>HQ: site.register over the console link: the hash, for this machine
-    HQ->>HQ: an ExecutionSite row holding the hash, named after the machine
+    HM->>HQ: site.register over the console link: the hash and the name, for this machine
+    HQ->>HQ: an ExecutionSite row holding the hash, under the name given
     HS->>S: start
     S->>HQ: /hq-link with the credential
     HQ->>HQ: the row takes the site's own id

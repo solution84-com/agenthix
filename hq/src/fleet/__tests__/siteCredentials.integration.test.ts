@@ -16,7 +16,7 @@ vi.mock('../../sites/channel', async () => {
   return { siteChannelRegistry: { revoke: () => {}, isOnline: () => false, get: () => null }, ChannelRequestFailed }
 })
 
-import { registerSite, removeSite } from '../siteCredentials'
+import { registerSite, removeSite, renameSite } from '../siteCredentials'
 import { authenticateSite } from '../../sites/registrationService'
 import { hashCredential } from '../../sites/credentials'
 
@@ -32,7 +32,7 @@ beforeEach(async () => {
 })
 
 describe('site.register @SC-926', () => {
-  it("is named after the machine that carries it, and a second site of that name is refused @SC-870", async () => {
+  it("has its machine's name when none is given, and a second site of that name is refused @SC-870", async () => {
     const { executionSiteId } = await registerSite({ hostId, credentialHash: hashCredential(CREDENTIAL) })
     expect(await prisma.executionSite.findUniqueOrThrow({ where: { id: executionSiteId } })).toMatchObject({ label: 'office-server' })
     const twin = await prisma.relayHost.create({
@@ -41,6 +41,21 @@ describe('site.register @SC-926', () => {
     await expect(registerSite({ hostId: twin.id, credentialHash: hashCredential('other') })).rejects.toMatchObject({
       code: 'not_allowed', message: expect.stringContaining('A site named office-server is already in HQ'),
     })
+  })
+
+  it("has the name a fleet admin gave it, and is renamed to one no other site has, HQ's own included", async () => {
+    const hqSite = await ensureExecutionSite()
+    const { executionSiteId } = await registerSite({ hostId, credentialHash: hashCredential(CREDENTIAL), name: 'Home' })
+    const label = async (id: string) => (await prisma.executionSite.findUniqueOrThrow({ where: { id } })).label
+    expect(await label(executionSiteId)).toBe('Home')
+    expect(await renameSite({ executionSiteId: null, name: 'Head office' })).toEqual({ name: 'Head office' })
+    expect(await label(hqSite.id)).toBe('Head office')
+    await expect(renameSite({ executionSiteId, name: 'head office' })).rejects.toMatchObject({ code: 'not_allowed' })
+    // Its own name in other letters is not another site's.
+    await renameSite({ executionSiteId, name: 'HOME' })
+    expect(await label(executionSiteId)).toBe('HOME')
+    await removeSite({ executionSiteId })
+    await expect(renameSite({ executionSiteId, name: 'Again' })).rejects.toMatchObject({ code: 'not_found' })
   })
 
   it('lets the site in by its credential, from whatever id its own database gives it', async () => {

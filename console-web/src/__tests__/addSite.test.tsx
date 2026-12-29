@@ -54,7 +54,7 @@ describe('Add a site', () => {
 
   it('arrived: the name and fingerprint to compare; confirming starts the site, step by step @SC-903', async () => {
     let confirmed = false
-    const installing = view({ state: 'installing', machine: MACHINE, siteName: 'office-server' })
+    const installing = view({ state: 'installing', machine: MACHINE, siteName: 'Home' })
     const requests = fakeServer({
       'GET /session': SESSION,
       'POST /joins': { status: 201, body: { ...view(), code: 'K7QM-4XPD-93TB' } },
@@ -65,10 +65,13 @@ describe('Add a site', () => {
     const check = await screen.findByRole('region', { name: 'The machine that used the code' })
     expect(within(check).getByText('office-server')).toBeTruthy()
     expect(within(check).getByText('8F3A 91C2 E04B 7D55')).toBeTruthy()
+    const name = within(check).getByLabelText("The site's name") as HTMLInputElement
+    expect(name.value).toBe('office-server')
+    fireEvent.change(name, { target: { value: 'Home ' } })
     fireEvent.click(within(check).getByRole('button', { name: 'Confirm office-server' }))
     expect(await screen.findByText('The site installed and started on it')).toBeTruthy()
     expect(screen.getAllByText('Under way')).toHaveLength(1)
-    expect(requests.find(r => r.path === '/joins/j1/confirm')?.method).toBe('POST')
+    expect(requests.find(r => r.path === '/joins/j1/confirm')).toMatchObject({ method: 'POST', body: { siteName: 'Home' } })
   })
 
   it('done: says it is connected, and where HQ shows it @SC-903', async () => {
@@ -111,17 +114,18 @@ describe('Add a site', () => {
     expect((await screen.findByLabelText('One-time code')).textContent).toBe('R2WN-8DKE-41HC')
   })
 
-  it('the site could not be installed: the reason, and trying again @SC-903', async () => {
+  it('the site could not be installed: the reason, and trying again under another name @SC-903', async () => {
     const requests = fakeServer({
       'GET /session': SESSION,
       'POST /joins': { status: 201, body: { ...view(), code: 'K7QM-4XPD-93TB' } },
-      'GET /joins/j1': { status: 200, body: view({ state: 'failed', machine: MACHINE, siteName: 'office-server', problem: 'The image could not be fetched.' }) },
+      'GET /joins/j1': { status: 200, body: view({ state: 'failed', machine: MACHINE, siteName: 'office-server', problem: 'A site named office-server is already in HQ. Choose another name.' }) },
       'POST /joins/j1/confirm': { status: 200, body: view({ state: 'installing', machine: MACHINE, siteName: 'office-server' }) },
     })
     await openCode()
-    expect(await screen.findByText('The image could not be fetched.')).toBeTruthy()
+    expect(await screen.findByText(/^A site named office-server is already in HQ/)).toBeTruthy()
+    fireEvent.change(screen.getByLabelText("The site's name"), { target: { value: 'Home' } })
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
-    await waitFor(() => expect(requests.some(r => r.path === '/joins/j1/confirm')).toBe(true))
+    await waitFor(() => expect(requests.find(r => r.path === '/joins/j1/confirm')?.body).toEqual({ siteName: 'Home' }))
   })
 
   it('cancelling withdraws the code @SC-903', async () => {

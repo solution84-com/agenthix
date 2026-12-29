@@ -40,12 +40,12 @@ beforeEach(() => { sessionStorage.setItem('csrfToken', 'tok') })
 afterEach(() => { cleanup(); vi.useRealTimers(); vi.unstubAllGlobals(); forgetCsrfToken(); sessionStorage.clear(); window.history.replaceState(null, '', '/') })
 
 describe("a site's page @SC-900", () => {
-  it('is named after its machine and tagged Site: the site, then the machine, in words', async () => {
+  it('goes by its own name, tagged Site: the site, then the machine, in words', async () => {
     fakeServer({ [`GET /hosts/${FP}`]: { status: 200, body: { host: host() } } })
     render(<SitePage fingerprint={FP} />)
-    expect(await screen.findByRole('heading', { name: 'office-server', level: 1 })).toBeTruthy()
+    expect(await screen.findByRole('heading', { name: 'office-site', level: 1 })).toBeTruthy()
     expect(screen.getByText('Site')).toBeTruthy()
-    expect(screen.getByText('Needs attention')).toBeTruthy()
+    expect(within(screen.getByRole('table')).getByText('Needs attention')).toBeTruthy()
     const site = screen.getByRole('region', { name: 'The site' })
     expect(within(site).getByText('2 of 6 at once')).toBeTruthy()
     expect(within(site).getByText('4 GB memory · 2 processors · 512 processes')).toBeTruthy()
@@ -64,9 +64,9 @@ describe("a site's page @SC-900", () => {
   it('every action is a button in its header, and none is about HQ', async () => {
     fakeServer({ [`GET /hosts/${FP}`]: { status: 200, body: { host: host() } } })
     render(<SitePage fingerprint={FP} />)
-    await screen.findByRole('heading', { name: 'office-server', level: 1 })
+    await screen.findByRole('heading', { name: 'office-site', level: 1 })
     const names = screen.getAllByRole('button').map(b => b.textContent)
-    expect(names).toEqual(['Plan maintenance…', 'Back up now', 'Notify…', 'Disconnect…'])
+    expect(names).toEqual(['Plan maintenance…', 'Back up now', 'Rename…', 'Notify…', 'Disconnect…'])
     expect(screen.queryByText(/\bHQ's\b/)).toBeNull()
     expect(screen.queryByRole('link', { name: /Open HQ/ })).toBeNull()
     expect(screen.queryByText(/front door/i)).toBeNull()
@@ -82,7 +82,7 @@ describe("a site's page @SC-900", () => {
     render(<SitePage fingerprint={FP} />)
     expect(await screen.findByRole('heading', { name: 'machine-d', level: 1 })).toBeTruthy()
     expect(screen.getByText("HQ's site")).toBeTruthy()
-    expect(screen.getAllByRole('button').map(b => b.textContent)).toEqual(['Plan maintenance…', 'Back up now'])
+    expect(screen.getAllByRole('button').map(b => b.textContent)).toEqual(['Plan maintenance…', 'Back up now', 'Rename…'])
     expect(screen.getByRole('region', { name: 'The site' })).toBeTruthy()
     expect(screen.queryByRole('region', { name: 'How people reach it' })).toBeNull()
     expect(screen.queryByText(/people can sign in/)).toBeNull()
@@ -118,10 +118,55 @@ describe("a site's page @SC-900", () => {
     expect(window.history.length).toBe(length)
     expect(await screen.findByRole('button', { name: 'Which: office-server · Site' })).toBeTruthy()
     expect(screen.getByRole('button', { name: 'What: Choose what to do' })).toBeTruthy()
-    expect(screen.getByRole('heading', { name: 'office-server', level: 1 })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'office-site', level: 1 })).toBeTruthy()
     fireEvent.keyDown(document, { key: 'Escape' })
     expect(screen.queryByRole('dialog', { name: 'Plan maintenance' })).toBeNull()
     expect(window.location.pathname + window.location.search).toBe(`/sites/${FP}`)
+  })
+
+  it('is renamed on its page, and a name HQ refuses is said where it was typed', async () => {
+    let name = 'office-site'
+    const requests = fakeServer({
+      [`GET /hosts/${FP}`]: () => ({ status: 200, body: { host: host({ siteName: name }) } }),
+      [`PUT /hosts/${FP}/site-name`]: () => (requests.filter(r => r.method === 'PUT').length === 1
+        ? { status: 409, body: { error: 'name_taken', message: 'A site named Home is already in HQ. Choose another name.' } }
+        : (name = 'Workshop', { status: 200, body: { siteName: name } })),
+    })
+    render(<SitePage fingerprint={FP} />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Rename…' }))
+    const dialog = screen.getByRole('dialog', { name: 'Rename office-site' })
+    const typed = within(dialog).getByLabelText("The site's name")
+    fireEvent.change(typed, { target: { value: ' ' } })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }))
+    expect(within(dialog).getByText(/1 to 64 characters/)).toBeTruthy()
+    fireEvent.change(typed, { target: { value: 'Home' } })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }))
+    expect(await within(dialog).findByText('A site named Home is already in HQ. Choose another name.')).toBeTruthy()
+    fireEvent.change(typed, { target: { value: 'Workshop' } })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }))
+    expect(await screen.findByRole('heading', { name: 'Workshop', level: 1 })).toBeTruthy()
+    expect(requests.filter(r => r.method === 'PUT').map(r => r.body)).toEqual([{ name: 'Home' }, { name: 'Workshop' }])
+  })
+
+  it('says that it is not known when no answer came, and then saves the name it shows already too', async () => {
+    let silent = true
+    const requests = fakeServer({
+      [`GET /hosts/${FP}`]: () => ({ status: 200, body: { host: host({ siteName: 'office-site' }) } }),
+      [`PUT /hosts/${FP}/site-name`]: () => (silent ? { status: 504, body: { error: 'no_answer', message: 'office did not answer in time.' } } : { status: 200, body: {} }),
+    })
+    render(<SitePage fingerprint={FP} />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Rename…' }))
+    const dialog = within(screen.getByRole('dialog', { name: 'Rename office-site' }))
+    const typed = dialog.getByLabelText("The site's name")
+    fireEvent.change(typed, { target: { value: 'Home' } })
+    fireEvent.click(dialog.getByRole('button', { name: 'Save' }))
+    expect(await screen.findByText('It is not known whether the site was renamed')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }))
+    fireEvent.change(typed, { target: { value: 'office-site' } })
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull()
+    silent = false
+    fireEvent.click(dialog.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(requests.filter(r => r.method === 'PUT').map(r => r.body)).toEqual([{ name: 'Home' }, { name: 'office-site' }]))
   })
 
   it('Back up now opens its backups', async () => {
@@ -134,7 +179,7 @@ describe("a site's page @SC-900", () => {
   it('a machine not answering shows its last figures as old, and why', async () => {
     fakeServer({ [`GET /hosts/${FP}`]: { status: 200, body: { host: host({ online: false }) } } })
     render(<SitePage fingerprint={FP} />)
-    expect(await screen.findByText('Not answering')).toBeTruthy()
+    expect(await screen.findAllByText('Not answering')).toBeTruthy()
     expect(screen.getByText(/These figures are from .*\. Not answering since/)).toBeTruthy()
   })
 
@@ -200,7 +245,7 @@ function withFeatures() {
 describe("a site's page while the live preview is off @SC-1779", () => {
   it('has no live preview section, and never asks for one', async () => {
     const asked = withFeatures()
-    await screen.findByRole('heading', { name: 'office-server', level: 1 })
+    await screen.findByRole('heading', { name: 'office-site', level: 1 })
     await waitFor(() => expect(asked.some(r => r.path === '/features')).toBe(true))
     expect(screen.queryByRole('region', { name: 'Live previews on this site' })).toBeNull()
     expect(asked.filter(r => r.path.endsWith('/live-previews'))).toEqual([])

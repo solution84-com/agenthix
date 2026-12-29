@@ -66,11 +66,11 @@ describe('restoring a lost site onto a new machine @SC-834', () => {
     expect(fresh.up.size).toBe(0)
 
     const asked = await askForRestore()
-    expect(asked).toMatchObject({ ok: true, result: { executionSiteId: 'es-1', siteName: 'new-server', backup: { takenAt: claim.takenAt, holds: ['site'] } } })
+    expect(asked).toMatchObject({ ok: true, result: { executionSiteId: 'es-1', siteName: 'office', backup: { takenAt: claim.takenAt, holds: ['site'] } } })
     const answer = await connecting
-    // Named after the machine it runs on now: the lost machine's name goes with it.
-    expect(answer).toMatchObject({ ok: true, result: { restored: { siteName: 'new-server', formerName: 'office-server', executionSiteId: 'es-1' } } })
-    expect(fresh.ctx.state.readJson('site', 'settings.json')).toMatchObject({ name: 'new-server' })
+    // Under the name HQ has for it, which changed since the backup.
+    expect(answer).toMatchObject({ ok: true, result: { restored: { siteName: 'office', executionSiteId: 'es-1' } } })
+    expect(fresh.ctx.state.readJson('site', 'settings.json')).toMatchObject({ name: 'office' })
 
     const renewed = readSiteCredential(fresh.ctx.state)!
     expect(renewed).not.toBe(backupCredential)
@@ -86,7 +86,7 @@ describe('restoring a lost site onto a new machine @SC-834', () => {
     expect(JSON.parse(fs.readFileSync(fresh.ctx.state.path('site', 'data', 'restored.json'), 'utf8'))).toEqual({ night: (asked as { result: { backup: { night: string } } }).result.backup.night, takenAt: claim.takenAt })
     expect(progress.map(p => (p.event === 'step' ? p.step : null)).filter(Boolean)).toEqual([
       KERNEL_STEP, 'Reaching HQ at https://hq.acme.example', 'Checking the key', 'Asking HQ whether office-server can come back here', 'Checking the images are signed', "Starting the site's database",
-      "Restoring the site's database", "Restoring the site's workspaces", "Renewing the site's credential at HQ", 'Starting the site new-server',
+      "Restoring the site's database", "Restoring the site's workspaces", "Renewing the site's credential at HQ", 'Starting the site office',
     ])
   })
 
@@ -124,7 +124,7 @@ describe('restoring a lost site onto a new machine @SC-834', () => {
     const renewed = readSiteCredential(fresh.ctx.state)!
     expect(renewed).not.toBe(backupCredential)
     expect(t.hqCalls.at(-1)?.body).toEqual({ credentialHash: sha256(renewed) })
-    expect(fresh.ctx.state.readJson('site', 'settings.json')).toMatchObject({ name: 'new-server' })
+    expect(fresh.ctx.state.readJson('site', 'settings.json')).toMatchObject({ name: 'office' })
     expect(fresh.backups.databases.get('agenthix_site')?.toString()).toBe('the site rows')
 
     fresh.ctx.docker.composeUp = composeUp

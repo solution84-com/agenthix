@@ -41,7 +41,7 @@ describe('pairingSecret', () => {
   })
 })
 
-describe("HQ's own site is named after HQ's machine", () => {
+describe("HQ's own site is named after HQ's machine to begin with", () => {
   const given = process.env.HQ_MACHINE_NAME
   afterEach(() => {
     if (given === undefined) delete process.env.HQ_MACHINE_NAME
@@ -77,7 +77,7 @@ describe('adopting a new site id', () => {
 
   describe("the demo's seeded placements (adr-0186) @SC-1978", () => {
     const SECRET = 'a'.repeat(64)
-    const tx = { executionSite: { findUnique: vi.fn(), update: vi.fn() }, workspacePlacement: { deleteMany: mockDeleteMany } }
+    const tx = { executionSite: { findUnique: vi.fn(), update: vi.fn() }, workspacePlacement: { deleteMany: mockDeleteMany }, branchCopy: { updateMany: vi.fn().mockResolvedValue({ count: 0 }) } }
     const adopt = async (lastSeenAt: Date | null) => {
       mockFindFirst.mockResolvedValue({ id: 'es-1', siteId: 'placeholder', isDefault: true, status: 'REGISTERED', credentialHash: hashCredential(SECRET) })
       tx.executionSite.findUnique.mockResolvedValue({ lastSeenAt })

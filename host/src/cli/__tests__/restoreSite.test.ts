@@ -41,11 +41,11 @@ describe('agenthix restore --from <folder or file> <hq address> <code> @SC-834',
     const said = flat(out)
     expect(asked).toEqual(['Which night? [1] ', 'The key for these copies: ', 'Restore? [y/N] '])
     expect(said).toContain('This brings back on new-server the site office-server, as it was on the night of')
-    expect(said).toContain('in place of the machine it ran on. It is named new-server from then on.')
+    expect(said).toContain('in place of the machine it ran on. It keeps its name.')
     expect(said).toContain("Before you go on: office-server's machine may only be down for a while. Restoring here replaces it — if it comes back, HQ refuses it — and anything office-server did after")
     expect(said).toContain('Waiting for a fleet admin to confirm')
     expect(out).toMatch(/Renewing the site's credential at HQ \.+ renewed/)
-    expect(said).toContain('Restored. office-server now runs on new-server, and is named new-server, in place of the machine it ran on; HQ refuses that machine if it comes back.')
+    expect(said).toContain('Restored. office now runs on new-server, in place of the machine it ran on; HQ refuses that machine if it comes back.')
   })
 
   it('changes nothing when the person says no', async () => {

@@ -7,8 +7,8 @@
 import { randomUUID } from 'node:crypto'
 import {
   HOST_ENVELOPE_CLOCK_SKEW_MS,
-  type EnvelopeRefusal, type HostActor, type HostMessage, type HostRequest, type HostResult,
-  type RelayUndeliverableReason, isHostFigures, parseHostStopping, parseScheduledChangeNotice,
+  type EnvelopeRefusal, type HostActor, type HostFigures, type HostMessage, type HostRequest, type HostResult,
+  type RelayUndeliverableReason, isHostFigures, parseHostStopping, parseSiteName, parseScheduledChangeNotice,
 } from '@agenthix/core'
 import { openEnvelope, sealEnvelope, type EnvelopeReplayGuard, type HostKeys } from '@agenthix/core/host-crypto'
 import type { HqLink } from '../hq/link'
@@ -18,11 +18,14 @@ import type { Presence } from './presence'
 /** Operations that take minutes on the machine: their answer is waited for longer. */
 const LONG_OPERATIONS = new Set<HostRequest['op']>([
   'install', 'upgrade', 'backup.take', 'backup.export', 'backup.store', 'backup.fetch', 'backup.restore',
-  'erase', 'move', 'start', 'stop', 'remove', 'suspend', 'resume', 'frontDoor.set', 'address.set',
+  'erase', 'move', 'start', 'stop', 'remove', 'suspend', 'resume', 'unlock', 'frontDoor.set', 'address.set',
+  'cluster.join', 'cluster.welcome', 'cluster.remove', 'cluster.leave',
 ])
 const ASK_ID = /^[A-Za-z0-9_-]{1,64}$/
 const SHORT_TIMEOUT_MS = 60_000
 const LONG_TIMEOUT_MS = 20 * 60_000
+/** Asked again until its end is known (join/removeMachine.ts), so a lost answer is not waited for as long. */
+const REMOVAL_TIMEOUT_MS = 3 * 60_000
 /**
  * A host service refuses every request in its first `HOST_ENVELOPE_CLOCK_SKEW_MS` as `stale`, having acted on none
  * (a request answers nothing it asked, so its replay guard's start window holds it): the command is sent again in a new
@@ -77,6 +80,14 @@ export class HostCommands {
     link.on('undeliverable', (envelopeId, reason) => this.undeliverable(envelopeId, reason))
   }
 
+  /** The machine says what its site is called, which a Fleet Console that took it over, or restored it, may not know. */
+  private takeFigures(from: string, figures: HostFigures): void {
+    this.presence.setFigures(from, figures)
+    const host = this.hosts.byFingerprint(from)
+    const name = parseSiteName(figures.machine.siteName)
+    if (name && host && (host.hqMachine || host.executionSiteId) && host.siteName !== name) this.hosts.update(from, { siteName: name })
+  }
+
   /** A machine that pinned this Fleet Console on a handover certificate says so (handover/incoming.ts). */
   onHandedOver(listener: (fingerprint: string) => void): void {
     this.handedOver.push(listener)
@@ -103,7 +114,8 @@ export class HostCommands {
     this.link.sendEnvelope(await sealEnvelope({ sender: this.keys, recipient: host.identity, message }))
   }
 
-  async send(fingerprint: string, request: HostRequest, by: HostActor): Promise<HostResult> {
+  /** `wanted`: whether it is still to be sent when the machine asks for it once more. */
+  async send(fingerprint: string, request: HostRequest, by: HostActor, wanted = () => true): Promise<HostResult> {
     for (let attempt = 0; ; attempt++) {
       try {
         return await this.sendOnce(fingerprint, request, by)
@@ -116,6 +128,7 @@ export class HostCommands {
             'stale')
         }
         await new Promise(resolve => setTimeout(resolve, this.timeouts.staleRetry ?? STALE_RETRY_MS))
+        if (!wanted()) throw err
       }
     }
   }
@@ -130,7 +143,7 @@ export class HostCommands {
       message: { kind: 'request', requestId, by, request },
     })
     const long = LONG_OPERATIONS.has(request.op)
-    const timeoutMs = long ? this.timeouts.long ?? LONG_TIMEOUT_MS : this.timeouts.short ?? SHORT_TIMEOUT_MS
+    const timeoutMs = long ? this.timeouts.long ?? (request.op === 'cluster.remove' ? REMOVAL_TIMEOUT_MS : LONG_TIMEOUT_MS) : this.timeouts.short ?? SHORT_TIMEOUT_MS
     const answer = new Promise<HostResult>((resolve, reject) => {
       const timer = setTimeout(() => {
         this.pending.delete(requestId)
@@ -167,7 +180,7 @@ export class HostCommands {
       case 'refused':
         return this.refused(from, opened.envelopeId, message.envelopeId, message.reason)
       case 'figures':
-        if (isHostFigures(message.figures)) this.presence.setFigures(from, message.figures)
+        if (isHostFigures(message.figures)) this.takeFigures(from, message.figures)
         else this.drop({ reason: 'unexpected', envelopeId: opened.envelopeId })
         return
       case 'scheduledChange': {
@@ -219,7 +232,7 @@ export class HostCommands {
     }
     this.settle(replyTo as string)
     // Figures are what a controller reads (spec §6): whoever asked, the answer is what the fleet shows.
-    if (result.ok && result.op === 'figures.read' && isHostFigures(result.result)) this.presence.setFigures(from, result.result)
+    if (result.ok && result.op === 'figures.read' && isHostFigures(result.result)) this.takeFigures(from, result.result)
     pending.resolve(result)
   }
 

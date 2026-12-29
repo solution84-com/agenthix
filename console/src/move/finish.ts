@@ -3,8 +3,7 @@ import { nowRunsOn } from '../join/names'
 import type { Move, MovesDeps } from './types'
 
 /**
- * The site answers hq from the new machine, and the old one committed: hq records where it runs — and names it after
- * the new machine, as every site is — the old machine removes the copy it kept — the move's last step, not an
+ * The site answers hq from the new machine, and the old one committed: hq records where it runs, the old machine removes the copy it kept — the move's last step, not an
  * erase — and leaves the fleet.
  */
 export async function finishMove(
@@ -21,10 +20,10 @@ export async function finishMove(
       // The new machine said, sealed, that hq answers there and the old one committed: by this Fleet Console's own
       // record of the move, it carries hq now, and the old machine no longer does.
       deps.hosts.markHqMachine(to.fingerprint)
-      deps.hosts.update(to.fingerprint, { siteName: to.machineName })
+      deps.hosts.update(to.fingerprint, { siteName: move.siteName })
     } else {
       await deps.link.call('site.move', { executionSiteId: move.executionSiteId!, toHostId: to.hostId })
-      deps.hosts.update(to.fingerprint, { executionSiteId: move.executionSiteId, siteName: to.machineName })
+      deps.hosts.update(to.fingerprint, { executionSiteId: move.executionSiteId, siteName: move.siteName })
     }
     if (from) {
       deps.hosts.update(from.fingerprint, { executionSiteId: null })
@@ -40,6 +39,6 @@ export async function finishMove(
     return
   }
   set(move, { state: 'done' })
-  const moved = hq ? `HQ now runs on ${to.machineName}, and its site is named ${to.machineName}` : nowRunsOn(move.siteName, to.machineName)
+  const moved = hq ? nowRunsOn('HQ', to.machineName) : nowRunsOn(move.siteName, to.machineName)
   await deps.activity.record(by.userId, hq ? 'hq.moved' : 'site.moved', `${moved}${from ? '; the machine it ran on left the fleet' : ''}`, true)
 }
