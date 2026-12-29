@@ -50,9 +50,7 @@ Each picture opens at full size, and each title opens its page in the [user guid
 <tr>
 <td width="50%" valign="top">
 
-<a href="https://github.com/solution84-com/agenthix/releases/download/v0.2.0-rc.1/live-preview.png"><img src="https://github.com/solution84-com/agenthix/releases/download/v0.2.0-rc.1/live-preview.png" alt="A live preview of an app an agent built" width="380"></a>
-
-**[Try what an agent built](docs/guide/projects/live-previews.md)**<br>Open a running app beside the conversation, before you accept the work.
+**[Try what an agent built](docs/guide/projects/computers.md#open-an-app-that-runs-on-it)**<br>Give a project a Computer, a Linux machine where its agents run your app, and open the app in your own browser before you merge the work. Needs a Linux site with virtualisation.
 
 </td>
 <td width="50%" valign="top">
