@@ -12,10 +12,10 @@ import { authenticateHost, connectedHosts, disconnectHost, keepSilenceFacts, kno
 import { acceptJoin, claimJoin, endJoin, endJoinsOpenedBefore, openJoin, recordJoinRequest } from './joins'
 import { authenticateConsole, redeemConsoleCode } from './consoleCredential'
 import { checkSignIn } from './signInCheck'
-import { registerSite, removeSite } from './siteCredentials'
+import { registerSite, removeSite, renameSite } from './siteCredentials'
 import { grantFleetAdmin, listFleetAdmins, revokeFleetAdmin, type RoleChange } from './fleetAdminRole'
 import { recordConsoleActivity } from './activity'
-import { activityPage, dismissFleetNotice, findAccount, fleetNotices } from './fleetRecord'
+import { activityPage, computersAbout, computersRelease, dismissFleetNotice, findAccount, fleetNotices, projectNames } from './fleetRecord'
 import { reconcileMachineNotices, startMachineNotices } from '../sites/machineNotices'
 import { moveSite, openTransfer } from './siteMove'
 import { hqAbout, siteLoads } from './consoleFacts'
@@ -65,6 +65,7 @@ export function consoleServices(hub: RelayHub): ConsoleServices {
     },
     'site.register': params => registerSite(params),
     'site.remove': params => removeSite(params),
+    'site.rename': params => renameSite(params),
     'fleetAdmin.grant': async ({ userId, byUserId }) => ({ granted: roleChanged(await grantFleetAdmin(userId, { userId: byUserId })) }),
     'fleetAdmin.revoke': async ({ userId, byUserId }) => ({ revoked: roleChanged(await revokeFleetAdmin(userId, { userId: byUserId })) }),
     'fleetAdmin.list': async () => ({ admins: await listFleetAdmins() }),
@@ -83,6 +84,9 @@ export function consoleServices(hub: RelayHub): ConsoleServices {
     'site.move': params => moveSite(params),
     'hq.about': () => hqAbout(),
     'site.loads': () => siteLoads(),
+    'project.names': ({ byUserId, projectIds }) => projectNames(byUserId, projectIds),
+    'computers.about': ({ byUserId, computerIds }) => computersAbout(byUserId, computerIds),
+    'computers.release': ({ byUserId, computerIds, since }) => computersRelease(byUserId, computerIds, since),
     'relay.facts': () => relayFacts(),
     // Which flagged features are on: it reveals no more than the Fleet Console's own screens would show.
     'features.on': async () => featuresOn(),

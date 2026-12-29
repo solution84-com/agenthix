@@ -2,7 +2,8 @@
  * The Site as it is released, on two machines (ADR-0242), with the host service's own objects: a new project is kept on
  * the machine with the most room, everything hq asks of its files is answered there, and a machine that loses its power
  * holds up its own projects and no other. A project's home moves to another machine and back while files are written, and
- * stays whole when its new machine loses its power on the way. hq is a stand-in.
+ * stays whole when its new machine loses its power on the way. hq is a stand-in, and so is the host service that is asked
+ * for a move's backups.
  */
 import fs from 'node:fs'
 import os from 'node:os'
@@ -21,6 +22,7 @@ import type { InstallSecrets } from '../../host/src/state/secrets'
 import { apply, first, hostOf, kubectl, machines, must, powerCut, powerOn, removeNamespaces, run, second, until } from './harness'
 import { removeSiteRules } from './harness/guards'
 import { HOST_IMAGE, loadAgentImage, loadHostImage, loadSiteImage, OWN_AGENT_IMAGE, SITE_IMAGE } from './harness/hostImage'
+import { answerMoveBackups, type MoveBackups } from './harness/moveBackups'
 import { standInHq, type StandIn } from './harness/standInSite'
 
 const BASE = '/var/lib/agenthix-homes-test'
@@ -195,13 +197,17 @@ const lost = (on: (script: string) => string, root: string, all: Written[]) => {
 const told = (what: string, all: Written[]) => {
   const far = all.filter(w => w.project === 'far')
   console.log(`${what}: ${far.filter(w => !w.error).length} files written meanwhile, ${far.filter(w => w.error).length} refused, the longest wait ${Math.max(...far.map(w => w.ms))} ms.`)
-  return far.filter(w => w.error).map(w => w.error)
+  // What is asked while the project is locked waits ten seconds, then is refused in these words.
+  return far.map(w => w.error).filter(e => e && !/This project is locked since .* while its files move to another machine/.test(e))
 }
 const explained = (work: Promise<void>) => work.catch((err: Error) => { throw new Error(`${err.message}\n${homes()}\n${said()}`) })
 
 describe("a project's home moves while its files are written @SC-2637", () => {
   const kubectlHere = () => new Kubectl(hostOf(first))
+  let backups: MoveBackups
+  afterAll(() => backups.stop())
   beforeAll(() => {
+    backups = answerMoveBackups(ROOT)
     onSecond(`cd ${HOME} && mkdir -p projects/far/odd/closed homes/users/ann/far && ln -s closed/x projects/far/odd/link && echo kept > projects/far/odd/closed/x && echo of-ann > homes/users/ann/far/login
       echo true > projects/far/odd/run.sh && chown -Rh 1001:1001 projects/far/odd homes && chmod 755 projects/far/odd/run.sh && chmod 600 projects/far/odd/closed/x && chmod 555 projects/far/odd/closed`)
   })
@@ -220,8 +226,12 @@ describe("a project's home moves while its files are written @SC-2637", () => {
     expect(lost(onFirst, ROOT, all)).toEqual([])
     expect(odd(first, ROOT)).toBe(before)
     expect(filesOf('far')).toContain('note.txt')
-    await until('nothing to be left there', 90, () => onSecond(`ls ${HOME}/projects ${HOME}/homes/users/ann ${HOME}/run/left 2>/dev/null | grep -v : || true`) === '')
+    expect(backups.asked.map(a => [a.project, a.from, a.when])).toEqual([['far', second.name, 'ahead'], ['far', second.name, 'locked']])
+    // Of the last two machines, the one that leaves keeps what the project left there. One that stays is cleared once the project is backed up again.
+    expect(onSecond(`ls ${HOME}/projects ${HOME}/run/left 2>/dev/null || true`)).toContain('far')
     await stays(kubectlHere(), second.name)
+    await until('nothing to be left there', 240, () => onSecond(`ls ${HOME}/projects ${HOME}/homes/users/ann ${HOME}/run/left 2>/dev/null | grep -v : || true`) === '')
+    expect(backups.asked.at(-1)).toMatchObject({ project: 'far', to: first.name, when: 'arrived' })
   }, 600_000)
 
   test('stays whole where it was when its new machine loses its power part way', async () => {

@@ -5,7 +5,8 @@
  * role, and gives nothing else of theirs: their other notifications stay in hq.
  */
 import { prisma } from 'wasp/server'
-import { FLEET_ACTIVITY_PAGE, FLEET_NOTICES_MAX, type FleetActivityPage, type FleetNotice, type HqAccount } from '@agenthix/core'
+import { FLEET_ACTIVITY_PAGE, FLEET_NOTICES_MAX, type ComputerThere, type FleetActivityPage, type FleetNotice, type HqAccount } from '@agenthix/core'
+import { computersThere, releaseThose } from '../computers/leaving'
 import { OPEN_STATUSES } from '../notifications/notificationKinds'
 import { peopleByIds, personById } from '../server/identity/people'
 import { ACTIVITY_KEPT_MS } from './activity'
@@ -15,6 +16,22 @@ import { ConsoleRefusal } from './consoleMethods'
 
 async function mustHoldRole(userId: string): Promise<void> {
   if (!(await isFleetAdmin(userId))) throw new ConsoleRefusal('not_allowed', 'Only a fleet admin sees this.')
+}
+
+/** Of the projects a site's machine keeps, by which a fleet admin tells what moves when it is removed. */
+export async function projectNames(byUserId: string, projectIds: string[]): Promise<{ projects: { id: string; name: string }[] }> {
+  await mustHoldRole(byUserId)
+  return { projects: await prisma.project.findMany({ where: { id: { in: projectIds } }, select: { id: true, name: true }, orderBy: { name: 'asc' } }) }
+}
+
+export async function computersAbout(byUserId: string, computerIds: string[]): Promise<{ computers: ComputerThere[] }> {
+  await mustHoldRole(byUserId)
+  return { computers: await computersThere(computerIds) }
+}
+
+export async function computersRelease(byUserId: string, computerIds: string[], since: string): Promise<{ computers: ComputerThere[] }> {
+  await mustHoldRole(byUserId)
+  return { computers: await releaseThose(computerIds, new Date(since), byUserId) }
 }
 
 export async function activityPage(byUserId: string, after?: string, now = new Date()): Promise<FleetActivityPage> {

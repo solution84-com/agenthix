@@ -21,7 +21,7 @@
  * followed this very Fleet Console. Its answer names the key it holds, so a machine it ran on can tell whether it is the
  * one that handed over (the host service's localConsole.ts).
  */
-import { formatFingerprint, isFingerprint, consoleCodeKind, type ConsoleCodeKind } from '@agenthix/core'
+import { formatFingerprint, isFingerprint, consoleCodeKind, parseMachineAddresses, type ConsoleCodeKind } from '@agenthix/core'
 import {
   EnvelopeReplayGuard, fingerprintOf, isHostIdentity, newConsoleBinding, openEnvelope, verifyHandoverCertificate,
   verifyOldConsoleBinding, type HostKeys,
@@ -29,7 +29,8 @@ import {
 import type { HqLink } from '../hq/link'
 import type { HostCommands } from '../hosts/commands'
 import type { StateFolder } from '../state/folder'
-import type { PinnedHost, PinnedHosts } from '../state/hosts'
+import { isMembership, isRemoval, type PinnedHost, type PinnedHosts } from '../state/hosts'
+import { isPerson, parseLeaving, parseLeftBehind, parseStaying, parseUnsaved } from '../state/removal'
 
 const FILE = 'handover.json'
 
@@ -209,7 +210,11 @@ async function readHosts(value: unknown): Promise<PinnedHost[] | null> {
     if ((await fingerprintOf(h.identity)) !== h.fingerprint) return null
     if (typeof h.hostId !== 'string' || typeof h.machineName !== 'string' || typeof h.siteName !== 'string' ||
       typeof h.connectedAt !== 'string' || (h.executionSiteId !== null && typeof h.executionSiteId !== 'string') ||
-      (h.connectedBy !== null && typeof h.connectedBy !== 'string')) return null
+      (h.connectedBy !== null && typeof h.connectedBy !== 'string') ||
+      (h.memberOf !== undefined && !isMembership(h.memberOf)) || (h.machines !== undefined && !parseMachineAddresses(h.machines)) ||
+      (h.machinesBy !== undefined && !isPerson(h.machinesBy)) || !isRemoval(h)) return null
+    const [leaving, staying, leftBehind] = [parseLeaving(h.leaving), parseStaying(h.staying), parseLeftBehind(h.leftBehind)]
+    const unsaved = parseUnsaved(h.unsaved)
     hosts.push({
       fingerprint: h.fingerprint, hostId: h.hostId,
       identity: { role: 'host', signingKey: h.identity.signingKey, sealingKey: h.identity.sealingKey },
@@ -217,6 +222,13 @@ async function readHosts(value: unknown): Promise<PinnedHost[] | null> {
       connectedAt: h.connectedAt, connectedBy: h.connectedBy ?? null, ...(h.hqMachine === true ? { hqMachine: true } : {}),
       // The machine's setting comes with it; anything but an explicit no is the default, yes.
       ...(h.notifyIfSilent === false ? { notifyIfSilent: false } : {}),
+      ...(h.memberOf ? { memberOf: { first: h.memberOf.first, id: h.memberOf.id, node: h.memberOf.node } } : {}),
+      // What was asked of it and has not ended is followed from here on.
+      ...(leaving ? { leaving } : {}), ...(staying ? { staying } : {}), ...(h.pressed ? { pressed: h.pressed } : {}), ...(leftBehind ? { leftBehind } : {}),
+      ...(typeof h.couldNotLeave === 'string' ? { couldNotLeave: h.couldNotLeave } : {}), ...(unsaved.length ? { unsaved } : {}),
+      ...(h.told ? { told: [...h.told] } : {}),
+      ...(h.machines ? { machines: [...h.machines] } : {}),
+      ...(h.machinesBy ? { machinesBy: { userId: h.machinesBy.userId, name: h.machinesBy.name } } : {}),
     })
   }
   return hosts

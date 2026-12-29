@@ -89,12 +89,20 @@ describe('the console link’s methods @SC-924', () => {
     expect(await handle('notices.list', { byUserId: 'u-1', all: true })).toMatchObject({ ok: true })
     expect(await handle('notices.dismiss', { byUserId: 'u-1', noticeId: 'n-1' })).toMatchObject({ ok: true })
     expect(await handle('account.find', { byUserId: 'u-1', username: '  Jordan ' })).toMatchObject({ ok: true })
+    expect(await handle('project.names', { byUserId: 'u-1', projectIds: ['p1'], all: true })).toMatchObject({ ok: true })
+    for (const projectIds of [undefined, 'p1', ['../x'], Array(1_001).fill('p1')]) expect(await handle('project.names', { byUserId: 'u-1', projectIds })).toMatchObject({ ok: false, code: 'malformed' })
+    expect(await handle('computers.about', { byUserId: 'u-1', computerIds: ['c1'], since: 'x' })).toMatchObject({ ok: true })
+    expect(await handle('computers.release', { byUserId: 'u-1', computerIds: ['c1'], since: '2026-12-26T09:00:00Z' })).toMatchObject({ ok: true })
+    expect(await handle('computers.release', { byUserId: 'u-1', computerIds: ['c1'] })).toMatchObject({ ok: false, code: 'malformed' })
     expect(calls).toEqual([
       { method: 'activity.list', params: { byUserId: 'u-1', after: 'a-9' } },
       { method: 'activity.list', params: { byUserId: 'u-1' } },
       { method: 'notices.list', params: { byUserId: 'u-1' } },
       { method: 'notices.dismiss', params: { byUserId: 'u-1', noticeId: 'n-1' } },
       { method: 'account.find', params: { byUserId: 'u-1', username: 'jordan' } },
+      { method: 'project.names', params: { byUserId: 'u-1', projectIds: ['p1'] } },
+      { method: 'computers.about', params: { byUserId: 'u-1', computerIds: ['c1'] } },
+      { method: 'computers.release', params: { byUserId: 'u-1', computerIds: ['c1'], since: '2026-12-26T09:00:00.000Z' } },
     ])
   })
 

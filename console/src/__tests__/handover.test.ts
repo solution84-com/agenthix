@@ -184,6 +184,28 @@ describe('the new Fleet Console @SC-877', () => {
     expect(h.ctx.handoverIn.status()).toMatchObject({ state: 'handedOver', hosts: 2, repinned: 1 })
   })
 
+  it('takes over what was asked of a site\'s machines and has not ended, with what was said of it @SC-2616', async () => {
+    const by = { userId: 'u-sam', name: 'Sam' }
+    const since = new Date().toISOString()
+    const pin = async (name: string, change: object) => {
+      const { keys, fingerprint } = await FakeHost.create()
+      await running.ctx.hosts.pin({ fingerprint, hostId: `h-${name}`, identity: keys.identity, machineName: name, siteName: name, executionSiteId: null, connectedAt: since, connectedBy: 'u-sam', ...change })
+      return { fingerprint, change }
+    }
+    const memberOf = { first: host.fingerprint, id: 'member-1', node: 'agenthix-2' }
+    const all = [
+      await pin('box-2', { memberOf, pressed: 7, leaving: { by, since, projects: 1, runs: 0, computers: 1, mayLose: [{ id: 'c1', silent: true }] } }),
+      await pin('box-3', { memberOf: { ...memberOf, id: 'member-2' }, pressed: 9, staying: { by, since, byItself: true }, couldNotLeave: 'No space.', unsaved: [{ id: 'c2', project: null, person: 'Ana', why: 'Its disk is full.', silent: false }] }),
+      await pin('box-4', { leftBehind: { by, since, membershipId: 'member-3', loseComputers: ['c3'], problem: 'A Computer still runs there.' } }),
+    ]
+    const h = await startNext()
+    h.link.emit('handover', await honestAnswer(h))
+    await until(() => h.link.handoverFrames.some(f => f.type === 'console.handoverDone'))
+    h.link.setState('connected')
+    await until(() => h.ctx.handoverIn.status().state === 'handedOver')
+    for (const { fingerprint, change } of all) expect(h.ctx.hosts.byFingerprint(fingerprint)).toMatchObject(change)
+  })
+
   it('counts each machine that follows it, though it started seconds before and refuses older envelopes as stale', async () => {
     // A real start: every envelope sent in its first moments is refused as possibly replayed (core's replay.ts).
     const h = await startNext(code, new EnvelopeReplayGuard())

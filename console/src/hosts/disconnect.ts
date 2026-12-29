@@ -13,12 +13,32 @@ import type { Activity } from '../activity'
 import type { HqLink } from '../hq/link'
 import { listedAs, type PinnedHosts } from '../state/hosts'
 import type { Moves } from '../move/moves'
+import { beingDisconnected, beingLetIn, membersOf } from '../join/siteMachines'
+import { foundInASite } from '../join/whoIsIn'
+import type { HostCommands } from './commands'
 import type { Presence } from './presence'
 
 export type DisconnectResult = { done: true } | { done: false; status: 404 | 409; message: string }
 
-export async function disconnectHost(
-  deps: { link: HqLink; hosts: PinnedHosts; presence: Presence; activity: Activity; moves: Pick<Moves, 'of'> },
+type Deps = { link: HqLink; hosts: PinnedHosts; presence: Presence; activity: Activity; moves: Pick<Moves, 'of'>; commands: HostCommands }
+
+/** One that is being let into a site is none of its machines yet, and its site would keep it with nobody to take it out. */
+export async function disconnectHost(deps: Deps, fingerprint: string, by: HostActor & { kind: 'fleetAdmin' }): Promise<DisconnectResult> {
+  if (beingLetIn.has(fingerprint)) {
+    return { done: false, status: 409, message: `${deps.hosts.byFingerprint(fingerprint)?.machineName ?? 'The machine'} is being let into a site now. Wait for that to end, then try again. Nothing was changed.` }
+  }
+  const joins = [...beingLetIn].find(([, first]) => first === fingerprint)?.[0]
+  if (joins) {
+    return { done: false, status: 409, message: `${deps.hosts.byFingerprint(joins)?.machineName ?? 'A machine'} is being let into its site now. Wait for that to end, then try again. Nothing was changed.` }
+  }
+  beingDisconnected.add(fingerprint)
+  try {
+    return await disconnect(deps, fingerprint, by)
+  } finally { beingDisconnected.delete(fingerprint) }
+}
+
+async function disconnect(
+  deps: Deps,
   fingerprint: string,
   by: HostActor & { kind: 'fleetAdmin' },
 ): Promise<DisconnectResult> {
@@ -35,6 +55,20 @@ export async function disconnectHost(
       done: false, status: 409,
       message: `${host.machineName} takes part in a move that is under way, so it cannot be disconnected. Cancel the move first, or wait for it to end. Nothing was changed.`,
     }
+  }
+  const further = membersOf(deps.hosts, fingerprint)
+  if (further.length || host.memberOf) {
+    return {
+      done: false, status: 409,
+      message: further.length
+        ? `${host.machineName} is the first of its site's machines, so it cannot be disconnected while the site has others: ${further.map(m => m.machineName).join(', ')}. Remove those from the site first. Nothing was changed.`
+        : `${host.machineName} is one of a site's machines. Remove it from the site first, then disconnect it. Nothing was changed.`,
+    }
+  }
+  // One that joined a site after the backup this Fleet Console was restored from.
+  const site = host.executionSiteId ? null : await foundInASite(deps, fingerprint, by)
+  if (site) {
+    return { done: false, status: 409, message: `${host.machineName} is one of the machines of ${site}, which this Fleet Console did not know. Its page shows it now. Remove it from the site first, then disconnect it. Nothing was changed.` }
   }
   const leftByItself = deps.presence.of(fingerprint).leftAt !== null
   if (host.executionSiteId) {

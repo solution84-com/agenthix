@@ -35,6 +35,7 @@ export async function startHarness(options: {
   replay?: EnvelopeReplayGuard
   /** How the Fleet Console asks hq which flagged features are on. */
   askFeatures?: AskFeatures
+  leavingEveryMs?: number
 } = {}): Promise<Harness> {
   const link = new FakeHqLink()
   link.handle('signIn.check', ({ username, password }) =>
@@ -48,7 +49,7 @@ export async function startHarness(options: {
   const { ctx, app } = await createConsole({
     state, link, machineName: options.machineName ?? 'hq-box', version: options.version ?? '0.2.0',
     replay: options.replay ?? new EnvelopeReplayGuard(0), commandTimeouts: options.commandTimeouts, hqCode: options.hqCode ?? null,
-    askFeatures: options.askFeatures ?? null,
+    askFeatures: options.askFeatures ?? null, leavingEveryMs: options.leavingEveryMs,
   })
   const server: http.Server = await listen(app, '127.0.0.1', 0)
   await ctx.remoteAccess.start(app, '127.0.0.1')

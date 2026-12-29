@@ -182,7 +182,7 @@ code's setup on the Fleet Console, a fleet admin's own Cloud sign-in to it, and 
 admins there (`console/src/http/routes/cloud.ts`).
 
 **The host protocol.** Every link between a host service or the Fleet Console and hq (and Cloud's host link) is
-versioned as the host protocol, `HOST_PROTOCOL_VERSION` (`1.0`, `core/src/host/relay.ts`), stated in the
+versioned as the host protocol, `HOST_PROTOCOL_VERSION` (`1.1`, `core/src/host/relay.ts`), stated in the
 `X-Host-Protocol-Version` header when the link is dialled. It follows the same rule as the site protocol
 ([control-channel.md](control-channel.md#protocol-versions)): two sides work together on one major, and a peer on
 another is answered `426` with the receiver's own version, so each side can say which of the two must upgrade.
@@ -233,13 +233,126 @@ and the machine credential first, so it takes effect even when nothing else answ
 own credential. hq lists the machine as *left by itself* and asks fleet admins to remove it. **Disconnect** in the
 Fleet Console does the same from the other side. hq's machine cannot be disconnected; hq moves first.
 
-**Naming.** A site is always called by its machine's name — in the Fleet Console, in hq and on the machine
-(`console/src/join/names.ts`; [ADR-0120](../adr/adr-0120-a-site-is-named-after-its-machine.md)). No name is asked when a site is added; hq names the site from its own record of the
-machine (`siteCredentials.ts`), and a move or restore renames it after the new machine (`hq/src/fleet/siteMove.ts`,
-`siteRestore.ts`). hq's own site is named after hq's machine, which the host service passes as `HQ_MACHINE_NAME`
-(`hq/src/sites/defaultSite.ts`) and which hq shows tagged, *hq-box · HQ's site* (`hq/src/shared/siteName.ts`). A name
-is a label only: machines are found and trusted by their fingerprints. Two machines of one name are refused, so people
-can tell them apart.
+**A machine added to a site** joins by the same code and the same confirmation, then becomes part of that site's cluster
+instead of starting a site of its own ([ADR-0240](../adr/adr-0240-a-site-is-one-or-more-linux-machines-run-as-one-k3s-cluster.md)).
+The Fleet Console runs the steps (`console/src/join/addMachine.ts`), each a signed request to one of the two host
+services (`host/src/cluster/joining.ts`):
+
+```mermaid
+sequenceDiagram
+    participant FC as Fleet Console
+    participant H1 as First machine's host service
+    participant H2 as New machine's host service
+    FC->>H2: what are you?
+    H2-->>FC: processor, address, version, or why it can't
+    FC->>H1: let it in
+    H1->>H1: opens its firewall to that one address, makes a token for 30 minutes
+    H1-->>FC: the token, sealed for the new machine alone
+    FC->>H2: join with this
+    H2->>H2: closes itself to all but the site's machines, installs K3s, joins
+    FC->>H1: is it there?
+    H1->>H1: waits until it is ready at that address, then lets work onto it
+```
+
+- **The cluster's lasting token never leaves the first machine.** The one it hands out works for 30 minutes, and
+  neither the Fleet Console nor hq can read it.
+- **Nothing is placed on the new machine until the first has seen it**, ready and at the address it was let in from.
+- **All traffic between the machines' pods is encrypted** (WireGuard), and each machine's firewall opens the cluster's
+  ports to the site's other machines only.
+- **The machines must reach each other at fixed addresses**: one local network, or a private network that joins them.
+  A machine whose address changed says so in its figures (`host/src/cluster/machineWatch.ts`). A site of one machine
+  follows its new address by itself; one of several can't, and says what to do.
+- **Refused in words, with nothing changed:** a Mac, a machine that already runs hq or a site, an older kernel, another
+  type of processor, another version, or an address the machines can't reach each other at.
+
+**Taking a machine out** first moves the projects whose files are on it to the others
+([storage-and-placement.md](storage-and-placement.md#a-site-of-several-machines)), which can take hours. The first
+machine closes it to new work and marks it in the cluster, which the site acts on; the Fleet Console asks every 15
+seconds how far that is (`host/src/cluster/leaving.ts`, `console/src/join/leaving.ts`), and a fleet admin can keep
+the machine after all. Before they confirm, they see each project with its size and where it would go, or that the
+others lack the space, which keeps them from confirming (`whereTheyWouldGo` in `site/src/server/homes/homeUpkeep.ts`). It
+stays, with the reason, when the others lack the space by then, and when a project could not be moved in two tries,
+which the reason names. Runs still on it get ten minutes to
+end, and are then started again elsewhere. Once its projects have moved, the Fleet Console has hq release the Computers
+on it, and those that can save their work are waited for without a limit. When one can't, or the machine isn't
+answering, the machine stays, until a fleet admin selects *Remove it anyway…*
+([computers.md](computers.md#its-machine-leaves-the-site)). Then the first machine forgets it and every other machine
+closes to its address; the machine itself, when it answers, removes the cluster.
+
+**A machine leaves only once it is empty.** While it answers, the first machine waits until the old copy of every project
+that moved is gone, and then looks into the machine's own folder, over its mount. It refuses when files of a project are
+there that no list names, or when it can't look. It goes only after a backup of the site's first machine as it is now
+(`host/src/backups/beforeOneMachine.ts`): the one before still names the machine as its projects' home, and a site restored
+from it could never open them. While others stay, that is the first machine's hourly backup, on one of them. For the last
+further machine it is a backup of the site itself, which has no hourly ones from then on. When the backup fails, the machine
+stays, with the reason. No machine is taken out
+while the site is being restored.
+
+A machine that is lost is taken out the same
+way, without waiting for it, once no project's home is on it and the loss of any Computer there was accepted: its
+projects are first restored on the others
+([maintenance-backups-and-moves.md](maintenance-backups-and-moves.md#hourly-backups-of-a-site-of-several-machines)). A
+site on several machines is moved, or its first machine erased, only once the others are out. `agenthix uninstall` on a
+further machine is refused while the machine is in its site, unless its own name is typed, for a site that is gone for good.
+
+**What was asked is kept until the site says how it ended.** An answer can be lost on the way, so the Fleet Console
+never takes silence, or an error half-way, for a yes or a no (`console/src/join/leaving.ts`):
+
+- **Each membership has an id of its own.** The Fleet Console makes it before it asks the site to let a machine in, and
+  makes a new one each time, also for a machine that comes back. Every later request about the machine carries that id,
+  never its name in the cluster, which another may be given once it is free. A joining that failed half-way is taken back
+  by it too, and never makes the machine one of the site's, also when the site says no to taking it back.
+- **An id that the site doesn't know doesn't mean yet that the machine is out.** A Fleet Console restored from a backup
+  may hold the id of an earlier time. So it asks the first machine which machines the site has
+  (`console/src/join/whoIsIn.ts`). When the machine is among them, the Fleet Console takes over the id it has now, and
+  removes nothing until a fleet admin asks again.
+- **The last press counts.** *Remove* and *Keep it in the site* are written down before the site is asked, each with a
+  number higher than the one before. The first machine does nothing for a number lower than one it has seen, and looks
+  once more before it takes the machine out. A machine that is out by then stays out, and the person is told.
+- **Only the site ends it**: it says that the machine is out, or that it stays. A first *Remove* that never reached the
+  site, or met it busy with another machine, changed nothing, which the person is told at once. Otherwise the Fleet
+  Console asks again every 15 seconds, also after a restart of its own, and once the first machine is back when that was
+  away. A handover to another Fleet Console carries it over.
+- **Nobody waits without being told.** When the site has not answered for two minutes, the machine's page says since
+  when, and that it isn't known how far the machine is. After ten minutes the machine needs attention on the Dashboard
+  and the site's page too. It ends when the site answers, or when its first machine is out of the fleet.
+- **The machine itself is the last to check.** It clears what the site put on it only for the joining it is in, whose id
+  came sealed in its invitation, and never while a Computer runs on it whose work a fleet admin didn't choose to lose
+  (`host/src/cluster/computersHere.ts`). It reads that from its own processes, so it needs neither the site nor the
+  cluster, and refuses when it can't look. A machine that is out but refuses, or is away, is *not cleared*: its page says
+  why, and it is asked every 15 seconds (`console/src/join/leftBehind.ts`). `agenthix uninstall` on the machine clears it
+  regardless, after it has named the Computers that run there and the project files that may be nowhere else.
+- **A machine that holds anything of an earlier site joins none and starts none** (`host/src/cluster/held.ts`). This is
+  asked of the machine itself, at every way in: before it is let in and again before it joins, before a site is
+  installed or comes back from a backup, and before one is moved to it. What counts is its own record, K3s of this
+  installation, and a Computer that runs, so it holds too for a machine whose host service was installed anew without
+  its record, and for a joining that was cut off half-way. The refusal says whether a Computer runs there and how to
+  clear the machine. The first machine of a site goes on with its own cluster when that site is installed or restored
+  there again.
+- **Nothing else is done with a machine while it is let in**: it can't be disconnected, and no code is given out for a
+  new Fleet Console, which could not tell a joining under way from one that failed. Neither can the site's first machine
+  be disconnected then. A machine that the Fleet Console
+  knows no site of is looked for in the sites that answer before it is disconnected.
+- **What an answer means is decided in one place**, `howItEnded` in `console/src/join/siteMachines.ts`: never sent, busy,
+  refused, an id the site doesn't know, or not known.
+- **A machine that missed a change to the site's addresses** is told again until it has them
+  (`console/src/join/siteMachines.ts`). The first machine is asked for them each time, since what the Fleet Console keeps
+  may be older than the site.
+
+**Naming.** A site has a name of its own, apart from its machines' names
+([ADR-0240](../adr/adr-0240-a-site-is-one-or-more-linux-machines-run-as-one-k3s-cluster.md)). The fleet admin gives it
+when they confirm the machine that starts the site, the machine's own name being offered, and changes it with *Rename…*
+on the site's page. It stays through a move, a restore and a machine leaving. The host service names HQ's own site after
+its machine at install, and *Rename…* changes it too; hq shows it tagged, *hq-box · HQ's site* (`hq/src/shared/siteName.ts`).
+
+- A name is one line of 1 to 64 characters (`core/src/host/siteName.ts`), and no two sites have the same one, whatever
+  its letters' case. hq decides (`hq/src/fleet/siteCredentials.ts`).
+- A rename (`console/src/join/renameSite.ts`) goes to hq first, then to the site's machine (`site.name`,
+  `host/src/install/siteName.ts`), which keeps the name for its own screens, backups and moves. When the machine
+  doesn't take it, hq is given the old name back.
+- The Fleet Console corrects its own record from the name the machine sends with its figures.
+- Two machines of one name are refused, so people can tell them apart (`console/src/join/names.ts`).
+- A name is a label only: machines are found and trusted by their fingerprints.
 
 ---
 
