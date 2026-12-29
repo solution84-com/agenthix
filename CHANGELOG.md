@@ -68,6 +68,11 @@ Agenthix, not for its developers. The rule for when an entry is written is in
 
 ### Fixed
 
+- **In a shared conversation, a message sent again, and what HQ writes there about a branch, an answer or a proposed skill, stay in the part they belong to.**
+  In 0.2.0 and 0.2.1, using **Try again** in a part that only some people read, such as **Only you**, could show the message to everyone in
+  the conversation. So could some cards and lines HQ adds about work done there. Please upgrade. Until you do, type the message again
+  in the same part, and keep work that not everyone may read out of shared conversations. Upgrading doesn't remove what has
+  already appeared: one message can't be removed, but an admin of the conversation can delete the whole conversation.
 - **A run that waits more than 15 minutes for its turn starts when it comes.** It used to fail.
 - **A run that starts while the host service is starting again waits for it**, for up to a minute. It used to fail at once.
 - **A task run keeps the person it started with.** If the task gets a new person while it runs, the run doesn't take on
