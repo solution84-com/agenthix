@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { generateHostKeys } from '@agenthix/core/host-crypto'
-import type { HostEnvelope } from '@agenthix/core'
+import { parseHostRequest, type HostEnvelope, type HostRequest } from '@agenthix/core'
 import { plannedSubject } from '../activity'
 import { loadOrCreateKeys } from '../state/keys'
 import { FakeHost, until } from './fakes'
@@ -159,6 +159,21 @@ describe('commands to a host service', () => {
       method: 'POST', cookie, csrf, body: { request: { op: 'shell', command: 'rm -rf /' } },
     })
     expect(res.status).toBe(400)
+    expect(h.link.envelopes).toHaveLength(0)
+  })
+
+  it("do not carry a step with a site's machines, nor its name, which have their own requests @SC-866", async () => {
+    const { cookie, csrf } = await h.signIn()
+    const membershipId = 'member-0001'
+    const requests: HostRequest[] = [
+      { op: 'site.name', name: 'Home' }, { op: 'cluster.giveUp', membershipId, project: 'p1' }, { op: 'cluster.remove', membershipId, pressed: 1, loseComputers: ['c1'] },
+      { op: 'cluster.keep', membershipId, pressed: 1 }, { op: 'cluster.leave', membershipId }, { op: 'cluster.machines' },
+    ]
+    for (const request of requests) {
+      expect(parseHostRequest(request)).toMatchObject({ ok: true })
+      const res = await h.request(`/api/hosts/${host.fingerprint}/commands`, { method: 'POST', cookie, csrf, body: { request } })
+      expect(res, request.op).toMatchObject({ status: 400, json: { message: expect.stringMatching(/on the site's page/) } })
+    }
     expect(h.link.envelopes).toHaveLength(0)
   })
 

@@ -17,7 +17,7 @@ beforeEach(async () => {
 })
 
 describe('the projects that move off a machine @SC-2616', () => {
-  it('are told one by one: which moved, which moves now, and since when that one is locked', async () => {
+  it('are told one by one: which moved, which moves now, and since when that one is locked @SC-2680', async () => {
     const locked = { at: '2026-12-26T14:02:00.000Z', for: 'copy' }
     Object.assign(s, { projects: 2, holds: holds('m1', 'm2') })
     await press('box-2', 'leave-site')
@@ -81,7 +81,7 @@ describe('the projects whose backups keep failing @SC-2616', () => {
   const failing = () => api(`/api/hosts/${s.first.fingerprint}/failing-backups`)
   const its = { since: '2026-12-26T14:00:00.000Z', lastGoodAt: null, why: 'exports/report.csv could not be read', file: 'exports/report.csv' }
 
-  it('are named, without one that HQ does not know', async () => {
+  it('are named, without one that HQ does not know @SC-2680', async () => {
     s.unsaved = [{ project: 'm1', ...its }, { project: 'gone', ...its }]
     expect((await failing()).json).toEqual({ failing: [{ id: 'm1', name: 'Shop', ...its }] })
   })

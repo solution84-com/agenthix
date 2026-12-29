@@ -3,6 +3,7 @@ import { formatFingerprint } from '@agenthix/core'
 import { listedAs, type PinnedHost, type PinnedHosts } from '../state/hosts'
 import type { Presence } from '../hosts/presence'
 import type { Join, JoinState } from './joins'
+import { beingLetIn } from './siteMachines'
 
 export type JoinView = {
   joinId: string
@@ -24,6 +25,11 @@ export type JoinView = {
 
 export const inFleetOnline = (h: PinnedHost) =>
   `This machine is already in the fleet as ${listedAs(h)}, and it is online, so a join cannot take its place. If it is the same machine, disconnect it in the Fleet Console first.`
+
+/** One of a site's further machines, or about to be. */
+export const inASite = (h: PinnedHost): boolean => !!h.memberOf || beingLetIn.has(h.fingerprint)
+export const oneOfASite = (h: PinnedHost) =>
+  `This machine is already in the fleet as ${listedAs(h)}, one of a site's machines. Remove it from that site first, then confirm.`
 
 /** The machine other than `fingerprint` that holds the mark of HQ's machine; null when none does. */
 export function hqClaimHolder(hosts: PinnedHosts, fingerprint: string): PinnedHost | null {
@@ -52,6 +58,7 @@ function restore(join: Join, hosts: PinnedHosts, presence?: Presence): JoinView[
 }
 
 export function view(join: Join, hosts: PinnedHosts, presence?: Presence): JoinView {
+  const replaced = join.replaces && (hosts.byFingerprint(join.replaces.fingerprint) ?? join.replaces)
   return {
     joinId: join.joinId,
     state: join.state,
@@ -62,7 +69,7 @@ export function view(join: Join, hosts: PinnedHosts, presence?: Presence): JoinV
     replaces: join.replaces && join.state === 'confirming'
       ? {
           siteName: join.replaces.siteName, machineName: join.replaces.machineName,
-          warning: `This machine is already in the fleet as ${listedAs(join.replaces)}; confirming replaces it.`,
+          warning: replaced && join.purpose.kind === 'add' && inASite(replaced) ? oneOfASite(replaced) : `This machine is already in the fleet as ${listedAs(join.replaces)}; confirming replaces it.`,
         }
       : null,
     hqClaim: hqClaim(join, hosts),

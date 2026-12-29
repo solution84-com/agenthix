@@ -13,7 +13,7 @@ import type { Activity } from '../activity'
 import type { HqLink } from '../hq/link'
 import { listedAs, type PinnedHosts } from '../state/hosts'
 import type { Moves } from '../move/moves'
-import { beingDisconnected, beingLetIn, membersOf } from '../join/siteMachines'
+import { beingDisconnected, beingLetIn, beingLetInTo, membersOf } from '../join/siteMachines'
 import { foundInASite } from '../join/whoIsIn'
 import type { HostCommands } from './commands'
 import type { Presence } from './presence'
@@ -27,7 +27,7 @@ export async function disconnectHost(deps: Deps, fingerprint: string, by: HostAc
   if (beingLetIn.has(fingerprint)) {
     return { done: false, status: 409, message: `${deps.hosts.byFingerprint(fingerprint)?.machineName ?? 'The machine'} is being let into a site now. Wait for that to end, then try again. Nothing was changed.` }
   }
-  const joins = [...beingLetIn].find(([, first]) => first === fingerprint)?.[0]
+  const joins = beingLetInTo(fingerprint)
   if (joins) {
     return { done: false, status: 409, message: `${deps.hosts.byFingerprint(joins)?.machineName ?? 'A machine'} is being let into its site now. Wait for that to end, then try again. Nothing was changed.` }
   }

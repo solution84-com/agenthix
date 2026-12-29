@@ -323,7 +323,7 @@ describe("a site's page, with its machines", () => {
   })
 })
 
-describe('a removal that the site does not answer @SC-2616', () => {
+describe('a removal that the site does not answer @SC-2616 @SC-2612', () => {
   const ago = (minutes: number) => new Date(NOW.getTime() - minutes * 60_000).toISOString()
   const left = { projects: 1, runs: 0, answered: true }
 

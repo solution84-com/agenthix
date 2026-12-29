@@ -43,6 +43,8 @@ export async function ask<O extends HostOperation>(deps: SiteMachinesDeps, finge
 
 /** The machines being let in now, each with the first machine of its site (join/addMachine.ts): none is one of its site's before that has ended. */
 export const beingLetIn = new Map<string, string>()
+/** The machine being let in now by the site whose first machine is `first`. */
+export const beingLetInTo = (first: string): string | undefined => [...beingLetIn].find(([, to]) => to === first)?.[0]
 /** The machines being disconnected now, which can't be let in meanwhile. */
 export const beingDisconnected = new Set<string>()
 /** A new Fleet Console may take over any moment (handover/outgoing.ts), which could not tell a joining under way from one that failed. */

@@ -199,6 +199,23 @@ describe('a join presenting a machine already in the fleet @SC-869', () => {
     expect(h.link.callsOf('join.accept')).toHaveLength(1)
   })
 
+  it("is refused while that machine is one of a site's, also when it says that it runs HQ, and works once it is out", async () => {
+    await pinOffice()
+    h.ctx.hosts.update(host.fingerprint, { executionSiteId: null, siteName: '', memberOf: { first: 'b'.repeat(64), id: 'member-0001', node: 'agenthix-2' } })
+    for (const [id, claims] of [['j-hq', { runsHq: true as const }], ['j-1', {}]] as const) {
+      h.link.handle('join.open', () => ({ joinId: id }))
+      h.link.emit('joinRequest', await host.joinRequest(id, await openCode(), 'office-server', claims))
+      await until(() => h.ctx.joins.get(id)?.state === 'confirming')
+      const message = expect.stringMatching(/^This machine is already in the fleet as office-server, one of a site's machines\. Remove it from that site first/)
+      expect((await api(`/api/joins/${id}`)).json.replaces).toMatchObject({ warning: message })
+      expect(await api(`/api/joins/${id}/confirm`, 'POST', {})).toMatchObject({ status: 409, json: { message } })
+    }
+    expect(h.link.callsOf('join.accept')).toEqual([])
+    expect(h.ctx.hosts.byFingerprint(host.fingerprint)?.memberOf).toBeDefined()
+    h.ctx.hosts.update(host.fingerprint, { memberOf: undefined })
+    expect((await api('/api/joins/j-1/confirm', 'POST', {})).status).toBe(200)
+  })
+
   it('is refused at confirmation when that machine came online meanwhile', async () => {
     await pinOffice()
     const code = await openCode()

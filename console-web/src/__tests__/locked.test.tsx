@@ -69,7 +69,7 @@ describe('a site that is locked @SC-2612 @SC-2680', () => {
   })
 })
 
-describe('a site that stays locked @SC-2612', () => {
+describe('a site that stays locked @SC-2612 @SC-2680', () => {
   const h = locked('box-1', STUCK)
   const command = (result: object): Record<string, Route> => ({ [`POST /hosts/${h.fingerprint}/commands`]: { status: 200, body: { command: { id: 'c', state: 'done', problem: null, result } } } })
   const figuresAsked = { [`GET /hosts/${h.fingerprint}/figures`]: { status: 200, body: {} } }

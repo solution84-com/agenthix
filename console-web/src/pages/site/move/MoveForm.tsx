@@ -15,13 +15,13 @@ export type StartedMove = Move & { code: string; expiresAt: string }
 /** The same, with no code when the move goes to a machine already connected. */
 export type StartedSiteMove = Move & Partial<Pick<StartedMove, 'code' | 'expiresAt'>>
 
-/** Machines already connected that could receive the site: online, running no site, in no move. */
+/** Machines already connected that could receive the site: online, running no site, in no move and joining no site. */
 function useConnectedTargets(from: string): FleetHost[] {
   const [hosts, setHosts] = useState<FleetHost[]>([])
   useEffect(() => {
     let live = true
     apiRead<FleetResponse>('/fleet')
-      .then(f => { if (live) setHosts(f.hosts.filter(h => h.fingerprint !== from && h.online && !h.leftByItself && !h.move && !h.memberOf && !runsSite(h))) })
+      .then(f => { if (live) setHosts(f.hosts.filter(h => h.fingerprint !== from && h.online && !h.leftByItself && !h.move && !h.memberOf && !h.joining && !runsSite(h))) })
       .catch(() => {})
     return () => { live = false }
   }, [from])
