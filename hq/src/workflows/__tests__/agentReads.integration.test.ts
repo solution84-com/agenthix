@@ -49,7 +49,7 @@ async function propose(def: Record<string, unknown>, approve: boolean) {
   }
   const read = await readProposal('site', { ownerType: 'project', ownerId: place.id, workspaceId: null }, 'workflow.yaml', {
     sites, readYaml: (t) => ({ ok: true, data: JSON.parse(t) }),
-    secretNames: async () => ['KEY', 'OTHER'], variableNames: async () => ['STAGING_HOST'], executorImageDigest: DIGEST,
+    environment: async (name) => (name === 'Default' ? { secretNames: ['KEY', 'OTHER'], variableNames: ['STAGING_HOST'] } : null), executorImageDigest: DIGEST,
   })
   if (!read.ok) throw new Error(read.message)
   const result = await storeVersion(place, read.proposal, { kind: 'starter' }, () => {})

@@ -12,11 +12,11 @@ import {
 } from './definition.js'
 import { GITHUB_PERMISSION_LEVELS, GITHUB_READ_ONLY_PERMISSIONS, isGitHubRepositoryPermission, type GitHubPermissionLevel, type GitHubPermissions } from './githubPermissions.js'
 import { formatWorkflowHost, parseWorkflowHost, type WorkflowHost } from './hosts.js'
-import { INTEGRATION_SECRET_NAMES, validateParameterName, validateSecretName, validateVariableName, validateWorkflowName } from './names.js'
+import { DEFAULT_ENVIRONMENT, INTEGRATION_SECRET_NAMES, validateEnvironmentName, validateParameterName, validateSecretName, validateVariableName, validateWorkflowName } from './names.js'
 import { fileNamedByRun, normaliseWorkflowPath } from './paths.js'
 import { readParameterPattern } from './patterns.js'
 
-const TOP_KEYS = ['name', 'description', 'steps', 'variables', 'parameters', 'hosts', 'github', 'timeout', 'files']
+const TOP_KEYS = ['name', 'description', 'steps', 'environment', 'variables', 'parameters', 'hosts', 'github', 'timeout', 'files']
 const STEP_KEYS = ['name', 'run', 'secrets', 'timeout']
 const PARAMETER_KEYS = ['name', 'pattern', 'values', 'text']
 const DURATION_RE = /^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s)?$/
@@ -54,6 +54,12 @@ export function parseWorkflowDefinition(raw: unknown): WorkflowDefinitionParse {
   }
 
   const timeoutSeconds = raw.timeout === undefined ? WORKFLOW_RUN_TIMEOUT_DEFAULT_SECONDS : timeout(raw.timeout, 'timeout', err)
+  let environment: string | undefined
+  if (raw.environment !== undefined) {
+    const r = typeof raw.environment === 'string' ? validateEnvironmentName(raw.environment) : { ok: false, reason: 'An environment is named by text, such as Production.' }
+    if (!r.ok) err('environment', r.reason!)
+    else if (raw.environment !== DEFAULT_ENVIRONMENT) environment = raw.environment as string
+  }
   const variables = nameList(raw.variables, 'variables', L.variablesMax, n => validateVariableName(n), err)
   const hosts = hostList(raw.hosts, err)
   const github = permissions(raw.github, err)
@@ -92,7 +98,7 @@ export function parseWorkflowDefinition(raw: unknown): WorkflowDefinitionParse {
 
   if (errors.length) return { ok: false, errors }
   const definition: WorkflowDefinition = {
-    name, description, steps, variables, parameters, hosts, github,
+    name, description, steps, ...(environment ? { environment } : {}), variables, parameters, hosts, github,
     timeoutSeconds: timeoutSeconds!, files: [...files].sort(),
   }
   return { ok: true, definition, notes }

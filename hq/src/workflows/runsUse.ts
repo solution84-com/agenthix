@@ -1,6 +1,6 @@
 import { recordUse } from '../secrets/store'
 import { Logger } from '../server/utils/logger'
-import type { WorkflowPlace } from './placeAccess'
+import type { Shelf } from '../secrets/place'
 
 const logger = new Logger('WorkflowRuns')
 
@@ -9,7 +9,7 @@ const logger = new Logger('WorkflowRuns')
  * record is logged and the run is still answered with its id; answering an error would have the caller start it again.
  */
 export async function recordUseOfAcceptedRun(
-  place: WorkflowPlace, runId: string, names: readonly string[], byUserId: string, record: typeof recordUse = recordUse,
+  place: Shelf, runId: string, names: readonly string[], byUserId: string, record: typeof recordUse = recordUse,
 ): Promise<void> {
   try {
     await record(place, runId, names, byUserId)

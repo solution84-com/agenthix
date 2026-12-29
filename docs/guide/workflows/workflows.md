@@ -54,11 +54,13 @@ card offers only **Review all of it**, with the reason in one line. Only people 
 
 **Review all of it**, or **Review** in **Needs you**, opens the version. From the top:
 
-1. **The reviewer**, with its level and points.
-2. **Checks**, the flags from the plain checks, the high ones marked.
-3. **Changes**, what differs from the approved version, or from the version you compare it with, and **Settings
+1. **Environment**, whose secrets and variables it gets, what it was before if that changes, and which step gets which
+   secret. See [Environments](secrets-and-variables.md#environments).
+2. **The reviewer**, with its level and points.
+3. **Checks**, the flags from the plain checks, the high ones marked.
+4. **Changes**, what differs from the approved version, or from the version you compare it with, and **Settings
    that changed**.
-4. **All files** and **Steps**, to read everything the version contains.
+5. **All files** and **Steps**, to read everything the version contains.
 
 Select **Approve version N**, or **Decline**. A first version that gives a step a secret always needs this full
 review. Declining leaves the approved version running.

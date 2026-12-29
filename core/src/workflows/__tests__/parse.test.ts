@@ -57,6 +57,15 @@ describe('parsing a workflow definition @SC-1360', () => {
     expect(errorsOf({ name: 'x', steps: [] }).map(e => e.path)).toEqual(['steps'])
   })
 
+  it('reads the environment, leaving Default out however it is written, so one workflow has one hash', () => {
+    expect(parsed(withStep({}, { environment: 'Production' })).environment).toBe('Production')
+    expect('environment' in parsed(withStep({}, { environment: 'Default' }))).toBe(false)
+    expect('environment' in parsed(withStep({}))).toBe(false)
+    for (const bad of ['', '../x', 'a\nb', ' Production', 'a  b', 5, null, ['Production'], 'x'.repeat(41)]) {
+      expect(errorsOf(withStep({}, { environment: bad })).map(e => e.path), String(bad)).toEqual(['environment'])
+    }
+  })
+
   it('refuses a refused variable name, a bad secret name and a name given twice', () => {
     expect(errorsOf(withStep({}, { variables: ['PATH'] })).map(e => e.path)).toEqual(['variables[0]'])
     expect(errorsOf(withStep({ secrets: ['deploy_key'] })).map(e => e.path)).toEqual(['steps[0].secrets[0]'])

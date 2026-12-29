@@ -1,4 +1,4 @@
-import type { SecretView } from './secretsTypes'
+import type { EnvironmentView, SecretView } from './secretsTypes'
 
 /** Largest value a secret holds (the server's rule, `rules.ts`), in bytes. */
 export const SECRET_FILE_BYTES_MAX = 48 * 1024
@@ -19,6 +19,16 @@ export function dayWords(d: Date | string | null | undefined): string {
   return new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' })
 }
 
+/** "Turned on by Ana, 24 Dec." */
+const turnedOnWords = (on: { by: { name: string } | null; at: Date | string }) => `Turned on by ${on.by?.name ?? 'a former member'}, ${dayWords(on.at)}.`
+
+/** What letting Computers use an environment means as it stands now, those that were given its values earlier included. */
+export function forComputersWords({ forComputers, held }: Pick<EnvironmentView, 'forComputers' | 'held'>, computersOn: boolean): string {
+  if (forComputers) return `${computersOn ? 'Agents on them can read every value in it.' : 'Computers are off in this organisation. Once they are on, agents on them can read every value in it.'} ${turnedOnWords(forComputers)}`
+  const still = held === 0 ? '' : held === 1 ? ' One that was given them earlier still has them, until it is released.' : ` ${held} that were given them earlier still have them, until they are released.`
+  return `Computers are the machines this project's agents work on. New ones don't get its secrets and variables.${still}`
+}
+
 /** What the Changed column says about rotation: a week before the date *Rotate by*, after it *Overdue*. */
 export function rotationWords(s: Pick<SecretView, 'rotation' | 'rotateBy'>): { words: string; tone: 'warning' | 'danger' | 'neutral' } | null {
   if (s.rotation === 'overdue') return { words: 'Overdue', tone: 'danger' }
@@ -33,7 +43,7 @@ export function sourceWords(s: Pick<SecretView, 'issuer' | 'renewAt'>): string |
 }
 
 export function usedByWords(names: string[]): string {
-  return names.length ? names.join(', ') : 'Not used'
+  return names.length ? names.join(', ') : 'Not used by a workflow'
 }
 
 export function bytesToBase64(bytes: Uint8Array): string {
@@ -56,4 +66,5 @@ export const RECORD_WORDS = {
   used: 'Used by a run',
   printed: 'A run printed it; masking caught it',
   turned_off_users: 'Workflows using it were turned off',
+  to_computer: 'Given to a Computer',
 } as const

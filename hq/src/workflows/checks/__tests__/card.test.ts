@@ -39,6 +39,25 @@ describe('the card may offer Approve only by the four conditions @SC-1284', () =
     expect(checks(changedScript, v1).card).toEqual({ mayApprove: false, reason: 'Step 2 holds a secret, and what it runs changed.' })
   })
 
+  it('refuses, and flags high, when only the environment changes: the same names are other values', () => {
+    const staging = deploy({ environment: 'Staging' })
+    const production = deploy({ environment: 'Production' })
+    for (const [now, before, said] of [[production, staging, 'uses the environment Production, not Staging'], [staging, deploy(), 'uses the environment Staging, not Default'], [deploy(), staging, 'uses the environment Default, not Staging']] as const) {
+      const r = checks(now, before)
+      expect(r.card).toEqual({ mayApprove: false, reason: 'Its environment changed.' })
+      expect(r.flags).toEqual([expect.objectContaining({ rule: 8, high: true, path: 'environment' })])
+      expect(r.summary).toContain(said)
+    }
+    expect(checks(staging, deploy({ environment: 'Staging' })).card).toEqual({ mayApprove: true })
+    expect(checks(deploy({ environment: 'Default' }), deploy()).card).toEqual({ mayApprove: true })
+  })
+
+  it('names the environment of a first version, and sends it to the full review', () => {
+    const r = checks(version({ description: 'd', environment: 'Production', steps: [step('ls')] }), null)
+    expect(r.card).toEqual({ mayApprove: false, reason: 'It uses the environment Production.' })
+    expect(r.summary).toContain('environment Production')
+  })
+
   it('refuses when hosts, GitHub permissions or parameter patterns change', () => {
     const v1 = deploy()
     expect(checks(deploy({ hosts: ['staging.example.com:22'] }), v1).card).toMatchObject({ mayApprove: false, reason: 'The hosts it may reach changed.' })

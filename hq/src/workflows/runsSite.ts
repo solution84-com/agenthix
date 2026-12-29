@@ -10,6 +10,7 @@ import {
   type WorkflowRunReport,
 } from '@agenthix/core'
 import { siteChannelRegistry, ChannelRequestFailed } from '../sites/channel'
+import { older, WORKFLOW_ENVIRONMENT_SINCE } from '../sites/channel/methodSince'
 
 const RUN_ANSWER_TIMEOUT_MS = 30_000
 const GET_TIMEOUT_MS = 10_000
@@ -29,6 +30,10 @@ export type RunSiteCalls = {
 
 export const runSiteCalls: RunSiteCalls = {
   async run(siteId, instruction) {
+    const spoken = instruction.definition.environment === undefined ? null : siteChannelRegistry.spokenBy(siteId)
+    if (spoken && older(spoken, WORKFLOW_ENVIRONMENT_SINCE)) {
+      return { sent: 'refused', message: 'The Execution Site this runs on is too old for a workflow that names an environment. Upgrade the site, then run it again. Nothing was changed.' }
+    }
     let answer: WorkflowRunAcceptance
     try {
       answer = await siteChannelRegistry.request(siteId, WORKFLOW_RUN_METHODS.run, instruction, RUN_ANSWER_TIMEOUT_MS)

@@ -36,7 +36,8 @@ import { approveWorkflowVersion } from '../approve'
 import { setWorkflowEnabled, turnOffWorkflows, listWorkflowSwitches } from '../switch'
 import { startWorkflowRun, stopWorkflowRun, type RunDeps, type RunStarter } from '../runs'
 import { handleWorkflowResultEvent, handleWorkflowStepEvent } from '../runsEvents'
-import { addSecret } from '../../secrets/store'
+import { addSecret, replaceSecret } from '../../secrets/store'
+import { addEnvironment, namesOfEnvironment } from '../../secrets/environments'
 import { addVariable } from '../../secrets/variables'
 import { maskFormHmac } from '../runsMasking'
 import { encryptBytesBound } from '../../server/crypto/secretCrypto'
@@ -83,7 +84,7 @@ let viewer: { id: string }
 let workflowId: string
 let siteId: string
 
-async function proposeAndApprove(def: Record<string, unknown> = definition) {
+async function proposeAndApprove(def: Record<string, unknown> = definition, approver = admin.id) {
   const sites = {
     async readFiles(): Promise<WorkflowReadFilesResult> {
       return { ok: true, files: [{ path: 'workflow.yaml', contentBase64: Buffer.from(JSON.stringify(def)).toString('base64'), executable: false }] }
@@ -91,13 +92,13 @@ async function proposeAndApprove(def: Record<string, unknown> = definition) {
   }
   const read = await readProposal('site', { ownerType: 'project', ownerId: place.id, workspaceId: null }, 'workflow.yaml', {
     sites, readYaml: (t) => ({ ok: true, data: JSON.parse(t) }),
-    secretNames: async () => ['KEY', 'OTHER'], variableNames: async () => ['STAGING_HOST'], executorImageDigest: DIGEST,
+    environment: (name) => namesOfEnvironment(place, name), executorImageDigest: DIGEST,
   })
   if (!read.ok) throw new Error(read.message)
   const result = await storeVersion(place, read.proposal, { kind: 'starter' }, () => {})
   await prisma.workflowVersion.updateMany({ where: { hash: result.hash }, data: { checkFlags: [], cardMayApprove: true } })
   const workflow = await prisma.workflow.findFirstOrThrow({ where: { placeId: place.id, name: result.workflow } })
-  await approveWorkflowVersion({ workflowId: workflow.id, hash: result.hash, via: 'review' }, { kind: 'person', userId: admin.id })
+  await approveWorkflowVersion({ workflowId: workflow.id, hash: result.hash, via: 'review' }, { kind: 'person', userId: approver })
   return workflow.id
 }
 
@@ -306,6 +307,77 @@ describe('starting a run', () => {
     expect(sent).toHaveLength(0)
     expect(await prisma.workflowRun.count({ where: { workflow: { name: 'push' } } })).toBe(0)
     expect(await prisma.workflowMintedToken.count()).toBe(0)
+  })
+})
+
+describe('a workflow that names its environment', () => {
+  const PRODUCTION_KEY = 'canary-of-production-4b7e'
+  const inEnvironment = (environment: string) => ({ ...definition, environment })
+  const production = () => ({ ...place, environment: 'Production' })
+  const keyOf = (ins: { steps: { secrets: Record<string, string> }[] }) => Buffer.from(ins.steps[1].secrets.KEY, 'base64').toString()
+
+  beforeEach(async () => {
+    await addEnvironment(place, admin.id, 'Production')
+    await addSecret(production(), admin.id, { name: 'KEY', value: { kind: 'text', text: PRODUCTION_KEY }, ...DESC })
+    await addVariable(production(), admin.id, 'STAGING_HOST', 'example.com')
+  })
+
+  it('runs on Default until a version naming another is approved, and on that one from then @SC-2652', async () => {
+    const { deps, sent } = standInSite()
+    await start(asPerson(member.id), deps)
+    expect(keyOf(sent[0].instruction)).toBe(CANARY)
+    expect(sent[0].instruction.definition).not.toHaveProperty('environment')
+    await expect(proposeAndApprove(inEnvironment('Production'), member.id)).rejects.toMatchObject({ statusCode: 403 })
+    await start(asPerson(member.id), deps)
+    expect(keyOf(sent[1].instruction)).toBe(CANARY)
+    await approveWorkflowVersion({ workflowId, hash: (await prisma.workflowVersion.findFirstOrThrow({ where: { workflowId, state: 'PROPOSED' } })).hash, via: 'review' }, { kind: 'person', userId: admin.id })
+    await start(asPerson(member.id), deps)
+    expect(keyOf(sent[2].instruction)).toBe(PRODUCTION_KEY)
+    expect(sent[2].instruction).toMatchObject({ definition: { environment: 'Production' }, variables: { STAGING_HOST: 'example.com' } })
+    expect(sent[2].instruction.versionHash).not.toBe(sent[1].instruction.versionHash)
+  })
+
+  it('refuses a stored version whose environment was changed after it was approved @SC-2652', async () => {
+    const { deps, sent } = standInSite()
+    const v = await prisma.workflowVersion.findFirstOrThrow({ where: { workflowId, state: 'APPROVED' } })
+    await prisma.workflowVersion.update({ where: { id: v.id }, data: { definition: { ...(v.definition as object), environment: 'Production' } } })
+    await expect(start(asPerson(member.id), deps)).rejects.toMatchObject({ statusCode: 409 })
+    expect(sent).toHaveLength(0)
+  })
+
+  it('stops, saying which name is missing and where, and never takes another environment’s @SC-2652', async () => {
+    const { deps, sent } = standInSite()
+    await proposeAndApprove(inEnvironment('Production'))
+    await prisma.placeSecret.deleteMany({ where: { placeId: place.id, environment: 'Production' } })
+    await expect(start(asPerson(member.id), deps)).rejects.toMatchObject({ statusCode: 409, message: expect.stringContaining('The environment Production no longer has the secret KEY') })
+    expect(sent).toHaveLength(0)
+    expect(await prisma.workflowRun.count({ where: { workflowId } })).toBe(0)
+  })
+
+  it('refuses to propose for an environment the place has not, or one without a name it uses @SC-2652', async () => {
+    await expect(proposeAndApprove(inEnvironment('Preview'))).rejects.toThrow('This place has no environment Preview')
+    await addEnvironment(place, admin.id, 'Staging')
+    await expect(proposeAndApprove(inEnvironment('Staging'))).rejects.toThrow(/The environment Staging has no secret KEY/)
+  })
+
+  it('gives a value replaced after approval to the next run, and leaves a run already going as it was @SC-2652', async () => {
+    const { deps, sent } = standInSite()
+    await proposeAndApprove(inEnvironment('Production'))
+    const { runId } = await start(asPerson(member.id), deps)
+    await replaceSecret(production(), admin.id, 'KEY', { kind: 'text', text: 'canary-replaced-9c1d' })
+    expect(await prisma.workflowRun.findUniqueOrThrow({ where: { id: runId } })).toMatchObject({ state: 'WAITING' })
+    await start(asPerson(member.id), deps)
+    expect(sent.map(x => keyOf(x.instruction))).toEqual([PRODUCTION_KEY, 'canary-replaced-9c1d'])
+  })
+
+  it('masks both values of the one name, and records a leak against the environment it came from @SC-2652', async () => {
+    const { deps, sent } = standInSite()
+    const { runId } = await start(asPerson(member.id), deps)
+    expect(new Set(sent[0].instruction.masking.forms.map((f) => f.secretName))).toEqual(new Set(['KEY', 'OTHER', 'KEY (Production)']))
+    const now = new Date().toISOString()
+    await handleWorkflowResultEvent(siteId, { runId, state: 'passed', startedAt: now, endedAt: now, failure: null, steps: [], printedSecretNames: ['KEY (Production)'], leaks: [], writeBack: null })
+    expect(await prisma.secretRecord.findMany({ where: { runId, action: 'PRINTED' }, select: { secretName: true, environment: true } })).toEqual([{ secretName: 'KEY', environment: 'Production' }])
+    expect(await prisma.secretRecord.findMany({ where: { runId, action: 'USED' }, select: { secretName: true, environment: true } })).toEqual([{ secretName: 'KEY', environment: 'Default' }])
   })
 })
 

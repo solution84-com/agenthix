@@ -37,6 +37,11 @@ describe('a run result off the wire @SC-1295', () => {
     expect(parseRunResult(result)).toEqual({ ...result, printedSecretNames: ['KEY'] })
   })
 
+  it('keeps a secret of a named environment, one whose name starts with _, and a file the site could not look into', () => {
+    const r = { ...result, printedSecretNames: ['KEY (Production)', '_KEY'], leaks: [{ path: 'a.pack', secretName: '(not scanned)' }, { path: 'b', secretName: 'KEY (EU west-2)' }] }
+    expect(parseRunResult(r)).toEqual(r)
+  })
+
   it('drops one with a failure, a leak or a state it does not know', () => {
     expect(parseRunResult({ ...result, state: 'running' })).toBeNull()
     expect(parseRunResult({ ...result, failure: { code: 'boom', message: 'm' } })).toBeNull()

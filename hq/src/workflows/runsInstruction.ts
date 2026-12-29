@@ -6,12 +6,14 @@
  */
 import {
   WORKFLOW_CONTAINER_LIMITS,
+  environmentOfWorkflow,
   type WorkflowDefinition,
   type WorkflowRunGitHub,
   type WorkflowRunInstruction,
   type WorkflowRunLivePreview,
   type WorkflowRunWorkspace,
 } from '@agenthix/core'
+import { labelOf } from '../secrets/place'
 import { buildMaskingMaterial } from './runsMasking'
 
 export type InstructionInput = {
@@ -24,8 +26,10 @@ export type InstructionInput = {
     executorImageDigest: string
   }
   workspace: WorkflowRunWorkspace
-  /** Every secret of the place, by name: the run's steps get those they name, masking gets them all. */
+  /** The secrets the version's steps name, from its environment. */
   placeSecrets: Map<string, Buffer>
+  /** Every secret of the place, of all its environments, for masking only. */
+  forMasking: { name: string; environment: string; value: Buffer }[]
   /** Values minted for this run, by name, such as GITHUB_TOKEN. */
   minted: Map<string, Buffer>
   /** Every unexpired minted value of the place, this run's included, for masking only. */
@@ -46,8 +50,11 @@ export function buildRunInstruction(input: InstructionInput): WorkflowRunInstruc
       return [name, value.toString('base64')]
     })),
   }))
+  // The version's own environment first: a value two environments share is told as the one this run was given.
+  const own = environmentOfWorkflow(v.definition)
+  const placeValues = [...input.forMasking.filter((m) => m.environment === own), ...input.forMasking.filter((m) => m.environment !== own)]
   const masking = buildMaskingMaterial([
-    ...[...input.placeSecrets].map(([name, value]) => ({ name, value })),
+    ...placeValues.map((m) => ({ name: labelOf(m.name, m.environment), value: m.value })),
     ...input.mintedForMasking,
     ...[...input.minted].map(([name, value]) => ({ name, value })),
   ])

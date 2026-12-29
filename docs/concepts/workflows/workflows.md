@@ -35,6 +35,7 @@ stateDiagram-v2
 | Steps | Run in order, each a command or one of the version's own files, each with an optional time limit |
 | Secrets, per step | The secrets that step gets, and no other step. A step with none gets none |
 | Variables | Plain settings every step gets as environment variables |
+| Environment | Which of the place's environments, such as Staging or Production, its secrets and variables come from. Default unless it names one. Part of what is approved |
 | Parameters | Values that change from run to run — a branch, a title — each matched against a pattern or a fixed list, or free text. A value reaches a step as a file, never pasted into a command |
 | Hosts | The `host:port` pairs the steps may reach. None means no network at all |
 | GitHub permissions | What the run's `GITHUB_TOKEN` may do, required when a step names it |
@@ -48,6 +49,7 @@ steps call.
 ```yaml
 name: deploy-staging
 description: Build, upload and restart the app on staging
+environment: Staging                    # whose secrets and variables it uses
 hosts: ["registry.npmjs.org:443", "staging.example.com:22"]
 variables: [STAGING_HOST, NODE_ENV]     # every step has these as $STAGING_HOST, $NODE_ENV
 timeout: 10m
@@ -73,6 +75,7 @@ steps:
 | `steps[]` | Each has a `name`, a `run` (a command, or one of the version's files), optional `secrets: [...]` and `timeout` | — |
 | `steps[].secrets` | The secrets this step gets, and no other step | None |
 | `variables` | The variables the workflow uses, listed once; every step has them as environment variables | None |
+| `environment` | The environment all its secrets and variables come from. A name missing there is never taken from another: the run is refused and says which | `Default` |
 | `parameters` | Each has a `name` and one of `pattern` (the whole value must match), `values` (a fixed list) or `text: true` | None |
 | `hosts` | `host:port` pairs the steps may reach | None: no network |
 | `github` | GitHub permissions, required when a step names `GITHUB_TOKEN` and refused otherwise; never empty, since GitHub gives a token asked for with none every permission | None |

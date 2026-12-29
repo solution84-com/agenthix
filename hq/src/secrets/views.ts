@@ -33,10 +33,25 @@ export type VariableView = {
 }
 
 export type PlaceSecretsView = { mayChange: boolean; secrets: SecretView[] }
+export type EnvironmentView = {
+  name: string
+  secrets: number
+  variables: number
+  /** Secrets past the day they were to be replaced, and those a week or less before it. */
+  overdue: number
+  dueSoon: number
+  /** Null while its project's Computers may not have it. */
+  forComputers: { by: PersonRef | null; at: Date } | null
+  /** How many of its Computers were given its values and still have them, allowed today or not. */
+  held: number
+}
+/** `computersOn`: whether the organisation has Computers. */
+export type PlaceEnvironmentsView = { mayChange: boolean; computersOn: boolean; environments: EnvironmentView[] }
+
 export type PlaceVariablesView = { mayChange: boolean; variables: VariableView[] }
 
 export type SecretRecordView = {
-  action: 'set' | 'replaced' | 'deleted' | 'used' | 'printed' | 'turned_off_users'
+  action: 'set' | 'replaced' | 'deleted' | 'used' | 'printed' | 'turned_off_users' | 'to_computer'
   by: PersonRef | null
   runId: string | null
   at: Date

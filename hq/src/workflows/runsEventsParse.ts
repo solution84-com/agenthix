@@ -19,7 +19,10 @@ import {
 const LIST_MAX = 1_000
 const PATH_MAX = 1_024
 const MESSAGE_MAX = 2_000
-const SECRET_NAME = /^[A-Z][A-Z0-9_]{0,127}$/
+/** `KEY`, or `KEY (Production)` for one of another environment (secrets/place.ts's `labelOf`). */
+const SECRET_NAME = /^[A-Z_][A-Z0-9_]{0,127}( \([A-Za-z][A-Za-z0-9 _-]{0,39}\))?$/
+/** What the site names a leak's secret when it could not look into the file: the changes are dropped all the same. */
+const NOT_SCANNED = '(not scanned)'
 
 type Rec = Record<string, unknown>
 const rec = (v: unknown): Rec | null => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Rec) : null)
@@ -78,7 +81,7 @@ function list<T>(v: unknown, each: (x: unknown) => T | null): T[] | null {
 function leakOf(v: unknown): WorkflowLeak | null {
   const d = rec(v)
   const path = str(d?.path, PATH_MAX)
-  const secretName = typeof d?.secretName === 'string' && SECRET_NAME.test(d.secretName) ? d.secretName : null
+  const secretName = typeof d?.secretName === 'string' && (d.secretName === NOT_SCANNED || SECRET_NAME.test(d.secretName)) ? d.secretName : null
   return path && secretName ? { path, secretName } : null
 }
 

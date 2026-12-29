@@ -3,7 +3,7 @@
  * *Approving*): each file added, removed or changed, a changed text file line by line, and the definition's
  * settings side by side. The plain checks read the same versions on their own; nothing here decides anything.
  */
-import type { WorkflowDefinition } from '@agenthix/core'
+import { environmentOfWorkflow, type WorkflowDefinition } from '@agenthix/core'
 
 export type DiffLine = { kind: 'same' | 'added' | 'removed'; text: string }
 
@@ -87,6 +87,7 @@ function settingsOf(d: WorkflowDefinition): Record<string, string> {
     name: d.name,
     description: d.description,
     hosts: d.hosts.map((h) => `${h.host}:${h.port}`).join(', '),
+    environment: environmentOfWorkflow(d),
     variables: d.variables.join(', '),
     github: Object.entries(d.github).map(([k, v]) => `${k}: ${v}`).sort().join(', '),
     timeout: `${d.timeoutSeconds}s`,

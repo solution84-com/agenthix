@@ -8,7 +8,7 @@
 import type { Prisma } from '@prisma/client'
 import { placeWhere, type Place } from './place'
 
-type Db = Pick<Prisma.TransactionClient, 'placeSecret' | 'secretRecord' | 'placeVariable' | 'placeVariableChange' | 'workflow'>
+type Db = Pick<Prisma.TransactionClient, 'placeSecret' | 'secretRecord' | 'placeVariable' | 'placeVariableChange' | 'placeEnvironment' | 'workflow'>
 
 export function deletePlaceRecordsOf(db: Db, places: Place[]): Prisma.PrismaPromise<Prisma.BatchPayload>[] {
   if (places.length === 0) return []
@@ -18,6 +18,7 @@ export function deletePlaceRecordsOf(db: Db, places: Place[]): Prisma.PrismaProm
     db.secretRecord.deleteMany({ where }),
     db.placeVariable.deleteMany({ where }),
     db.placeVariableChange.deleteMany({ where }),
+    db.placeEnvironment.deleteMany({ where }),
     db.workflow.deleteMany({ where }),
   ]
 }

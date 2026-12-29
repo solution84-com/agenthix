@@ -45,8 +45,7 @@ function sources(site: ReturnType<typeof standInSite>, over: Partial<ProposalSou
   return {
     sites: site.sites,
     readYaml: (text) => ({ ok: true, data: JSON.parse(text) }),
-    secretNames: async () => ['STAGING_DEPLOY_KEY', 'OTHER'],
-    variableNames: async () => ['STAGING_HOST'],
+    environment: async (name) => (name === 'Default' ? { secretNames: ['STAGING_DEPLOY_KEY', 'OTHER'], variableNames: ['STAGING_HOST'] } : null),
     executorImageDigest: DIGEST,
     ...over,
   }

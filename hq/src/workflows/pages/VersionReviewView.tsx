@@ -5,6 +5,7 @@ import {
 } from 'wasp/client/operations'
 import { Button, PanelHeaderContent, ViewHeaderRow } from '@agenthix/ui/primitives'
 import { DiffFileView } from '../components/DiffFileView'
+import { EnvironmentCard } from '../components/EnvironmentCard'
 import { StepsTab } from '../components/StepsTab'
 import { useWorkflowNames } from '../components/useWorkflowNames'
 import { TabNav } from '../../shared/components/ui/TabNav'
@@ -19,7 +20,7 @@ type Tab = 'changes' | 'files' | 'steps'
 type Points = { points?: { file: string; line: number; text: string }[]; note?: string } | null
 
 /**
- * The full review of a version (workflows spec part 5, U4): the reviewer's points first, then the checks, then Changes
+ * The full review of a version (workflows spec part 5, U4): the environment and secrets it is given, the reviewer's points, the checks, then Changes
  * (against the approved version, or against the one chosen), All files and Steps. Approve and Decline are in the header
  * for the place's administrators; the approved version keeps running until a decision. The answer carries the version's
  * hash, so it can only approve what is shown here.
@@ -62,6 +63,9 @@ export function VersionReviewView({ place, workflowId, number, against, onBack, 
   const comparison: WorkflowVersionView | null = against !== null ? (other ?? null) : null
   const diff = comparison ? compareVersions(comparison, version) : version.diff
   const baseline = comparison ? `version ${comparison.number}` : version.approvedNumber ? `version ${version.approvedNumber}, the approved one` : null
+  const comparedWith = comparison?.number ?? version.approvedNumber
+  const environmentBefore = diff.settings.find((s) => s.setting === 'environment')?.before
+  const was = comparedWith && environmentBefore ? { environment: environmentBefore, version: comparedWith } : null
   const review = (version.reviewPoints ?? null) as Points
 
   const decide = async (kind: 'approve' | 'decline') => {
@@ -99,6 +103,8 @@ export function VersionReviewView({ place, workflowId, number, against, onBack, 
       {read.nudge}
       <ShowAttention kind="alert" text={failure} title="The version was not decided" onClose={() => setFailure(null)} />
       {version.needsApprovalAgain && <p className="text-small text-text-primary">{version.needsApprovalAgain}</p>}
+
+      <EnvironmentCard definition={version.definition} was={was} />
 
       <section aria-label="The reviewer" className="rounded-xl border border-border bg-card px-3 py-2.5" data-testid="review-points">
         <h3 className="text-small font-medium text-text-primary">Reviewer · {levelWords(version.reviewLevel)}</h3>

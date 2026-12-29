@@ -26,8 +26,7 @@ function facts(over: Partial<RunStartFacts> = {}): RunStartFacts {
     approved: { number: 1, definition, approvedHere: true, contentMatches: true },
     parameters: { ref: 'main' },
     agentRunsInLastHour: 0,
-    secretNames: ['STAGING_DEPLOY_KEY'],
-    variableNames: ['STAGING_HOST'],
+    held: { secretNames: ['STAGING_DEPLOY_KEY'], variableNames: ['STAGING_HOST'] },
     ...over,
   }
 }
@@ -76,9 +75,18 @@ describe('the checks before a run @SC-1292', () => {
     expect(checkRunStart(facts({ agentRunsInLastHour: null })).ok).toBe(true)
   })
 
+  it('says which name is missing in which environment, and when the environment itself is gone', () => {
+    const inProduction = { ...facts().approved!, definition: { ...definition, environment: 'Production' } }
+    expect(checkRunStart(facts({ approved: inProduction })).ok).toBe(true)
+    const missing = checkRunStart(facts({ approved: inProduction, held: { secretNames: [], variableNames: [] } }))
+    expect(missing).toMatchObject({ ok: false, status: 409, message: expect.stringMatching(/^The environment Production no longer has the secret STAGING_DEPLOY_KEY .*Nothing was changed\.$/) })
+    const gone = checkRunStart(facts({ approved: inProduction, held: null }))
+    expect(gone).toMatchObject({ ok: false, status: 409, message: expect.stringMatching(/no longer has the environment Production .*Nothing was changed\.$/) })
+  })
+
   it('refuses when a secret or variable it names is gone, but not for an integration value', () => {
-    expect(checkRunStart(facts({ secretNames: [] }))).toMatchObject({ ok: false, status: 409 })
-    expect(checkRunStart(facts({ variableNames: [] }))).toMatchObject({ ok: false, status: 409 })
+    expect(checkRunStart(facts({ held: { secretNames: [], variableNames: ['STAGING_HOST'] } }))).toMatchObject({ ok: false, status: 409 })
+    expect(checkRunStart(facts({ held: { secretNames: ['STAGING_DEPLOY_KEY'], variableNames: [] } }))).toMatchObject({ ok: false, status: 409 })
     const withToken = { ...definition, steps: [{ ...definition.steps[0], secrets: ['GITHUB_TOKEN'] }] }
     expect(checkRunStart(facts({ approved: { ...facts().approved!, definition: withToken } })).ok).toBe(true)
   })

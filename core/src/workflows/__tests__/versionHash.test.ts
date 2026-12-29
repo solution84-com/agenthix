@@ -74,6 +74,8 @@ describe('the version hash @SC-1363', () => {
       c => { c.definition.steps[1].timeoutSeconds = 60 },
       c => { c.definition.steps.reverse() },
       c => { c.definition.variables = ['STAGING_HOST'] },
+      c => { c.definition.environment = 'Staging' },
+      c => { c.definition.environment = 'Production' },
       c => { c.definition.parameters = [{ name: 'ref', kind: 'pattern', pattern: '^.+$' }] },
       c => { c.definition.parameters = [{ name: 'ref', kind: 'text' }] },
       c => { c.definition.hosts = [{ host: 'staging.example.com', port: 2222 }] },
@@ -91,6 +93,20 @@ describe('the version hash @SC-1363', () => {
       const h = await hashWorkflowVersion(c)
       expect(seen.has(h), `change ${i}`).toBe(false)
       seen.add(h)
+    }
+  })
+
+  it('has a form of its own for a version that names an environment', async () => {
+    const named = minimal()
+    named.definition.environment = 'Production'
+    const e = hex(encodeWorkflowVersion(named))
+    expect(e).toContain(s('workflow-version/2'))
+    expect(e).toContain(s('environment') + s('Production'))
+    expect(e.startsWith(`72${u64(13)}`)).toBe(true)
+    // Default is what is used when none is named: it is never written, so no workflow has two hashes.
+    for (const bad of ['Default', '', 'a\nb', '../x']) {
+      named.definition.environment = bad
+      expect(() => encodeWorkflowVersion(named), bad).toThrow()
     }
   })
 

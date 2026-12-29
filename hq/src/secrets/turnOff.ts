@@ -7,7 +7,7 @@
 import { turnOffWorkflows } from '../workflows/switch'
 import { requireAdministerPlace } from './access'
 import { secretsDb } from './db'
-import type { Place } from './place'
+import type { Shelf } from './place'
 import { workflowsUsing, type UsingWorkflow, type ValueKind } from './usedBy'
 
 export type TurnedOff = {
@@ -17,7 +17,7 @@ export type TurnedOff = {
   next: string
 }
 
-export async function turnOffWhatUses(place: Place, byUserId: string, kind: ValueKind, name: string): Promise<TurnedOff> {
+export async function turnOffWhatUses(place: Shelf, byUserId: string, kind: ValueKind, name: string): Promise<TurnedOff> {
   await requireAdministerPlace(place, byUserId, 'Turning off what uses it')
   const workflows = (await workflowsUsing(place, kind, name)).filter(w => w.enabled)
   const next = kind === 'secret'

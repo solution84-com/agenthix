@@ -1,11 +1,11 @@
 /**
  * Whether the card in the conversation may offer Approve (workflows spec part 1, *Approving from the card*), decided
- * by the plain checks alone: no step newly gets a secret; no `run` changes in a step that holds one; no host, GitHub
+ * by the plain checks alone: no step newly gets a secret; the environment is the same; no `run` changes in a step that holds one; no host, GitHub
  * permission or parameter pattern changes; and no flag. With no approved version, the comparison is with nothing,
  * so a first version that gives any step a secret, or names a host, a permission or a parameter, needs the full
  * review. Steps are matched by name, since their order can change.
  */
-import type { WorkflowCheckFlag, WorkflowStep, WorkflowVersionContent } from '@agenthix/core'
+import { environmentOfWorkflow, type WorkflowCheckFlag, type WorkflowStep, type WorkflowVersionContent } from '@agenthix/core'
 import { filesReached } from './code'
 import { hostKey, stepWords } from './flag'
 
@@ -52,6 +52,7 @@ export function cardDecision(
   }
   const d = content.definition
   const a = approved?.definition
+  if (environmentOfWorkflow(d) !== environmentOfWorkflow(a ?? {})) return no(approved ? 'Its environment changed.' : `It uses the environment ${environmentOfWorkflow(d)}.`)
   if (sortedJson(d.hosts.map(hostKey).sort()) !== sortedJson((a?.hosts ?? []).map(hostKey).sort())) return no('The hosts it may reach changed.')
   if (sortedJson(d.github) !== sortedJson(a?.github ?? {})) return no('Its GitHub permissions changed.')
   if (sortedJson(d.parameters) !== sortedJson(a?.parameters ?? [])) return no('Its parameters changed.')

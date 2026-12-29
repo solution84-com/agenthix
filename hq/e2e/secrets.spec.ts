@@ -1,6 +1,7 @@
 import { test, expect, type Page } from '@playwright/test'
 import { signIn, ADMIN } from './fixtures/auth'
 import { at } from './fixtures/address'
+import { memberProjectKey } from './fixtures/memberProject'
 
 // The Vault screens (workflows spec part 5, U1 and U6): the entry in a place's panel, the two tabs
 // with the same columns, the Add forms, and the phone view. Your space is the place used, since every person has one
@@ -50,6 +51,45 @@ test.describe('The Vault on a wide window', () => {
     await expect(form.getByText('Say what it is and what it reaches.')).toBeVisible()
     await form.getByRole('button', { name: 'Cancel' }).click()
     await expect(form).toBeHidden()
+  })
+})
+
+test.describe("A project's environments @SC-2653", () => {
+  test('one is added, Computers are let in with the password only, and it is deleted once empty @SC-2653', async ({ page }) => {
+    await signIn(page, ADMIN)
+    // The switch is there once the organisation has Computers, which another file turns on and off.
+    await page.route('**/operations/get-place-environments', async (r) => {
+      const answer = await r.fetch()
+      const said = await answer.json()
+      await r.fulfill({ response: answer, json: { ...said, json: { ...said.json, computersOn: true } } })
+    })
+    const name = `Env ${Date.now()}`
+    await page.goto(`/projects/${await memberProjectKey(page)}?tool=secrets`)
+    await page.getByRole('button', { name: 'Add an environment' }).click()
+    const add = page.getByTestId('add-environment-dialog')
+    await add.getByLabel('Name').fill(name)
+    await add.getByRole('button', { name: 'Add' }).click()
+    await expect(page).toHaveURL(/env=Env/)
+    await expect(page.getByLabel('Environment', { exact: true })).toHaveValue(name)
+
+    const allowed = page.getByRole('switch', { name: 'Computers may use this environment' })
+    await expect(allowed).not.toBeChecked()
+    await allowed.click()
+    const dialog = page.getByRole('dialog', { name: `Let Computers use ${name}?` })
+    await dialog.getByLabel('Your password').fill('not the password')
+    await dialog.getByRole('button', { name: 'Let Computers use it' }).click()
+    await expect(dialog.getByText('Your password is not right.')).toBeVisible()
+    await dialog.getByLabel('Your password').fill(ADMIN.password)
+    await dialog.getByRole('button', { name: 'Let Computers use it' }).click()
+    await expect(dialog).toBeHidden()
+    await expect(allowed).toBeChecked()
+    await expect(page.getByTestId('for-computers')).toContainText('Turned on by')
+
+    await allowed.click()
+    await expect(allowed).not.toBeChecked()
+    await page.getByRole('button', { name: `Delete ${name}` }).click()
+    await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click()
+    await expect(page.getByLabel('Environment', { exact: true })).toHaveValue('Default')
   })
 })
 

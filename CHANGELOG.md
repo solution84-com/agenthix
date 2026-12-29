@@ -21,6 +21,8 @@ Agenthix, not for its developers. The rule for when an entry is written is in
 - **Projects can have Computers**: Linux machines of their own on the site, where agents build and run your apps with Docker and
   admin rights. Each piece of work has its own folder and branch there, and unsaved work is pushed before a Computer is
   released. A site isn't erased or moved while one runs on it, unless you choose to lose that work. You review and merge its branches in the workspace, as any other. You open an app that runs on one in your own browser. An organisation admin turns them on under **Settings → Computers**; they need a Linux site with virtualisation.
+- **Secrets and variables can be kept in environments**, such as Staging and Production, each with its own values. A workflow names the one it uses, and changing that needs a new approval. What you have today is in **Default** and works as before.
+- **A project admin can let Computers use one of its environments**, so that apps there have the settings they need. It is off until they turn it on with their password, because agents can then read those values.
 - **A site has a name of its own**, given when it is added and changed with **Rename…** on its page.
 - **An agent whose site has no room waits its turn** and says so.
 - **Recent errors lists the runs HQ refuses** before they reach a site, such as one for a closed project or a person without access, with what to do.

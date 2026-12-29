@@ -5,7 +5,7 @@
  * variable it names still exists. Each refusal says what is wrong, who can act, and that nothing was changed.
  */
 import {
-  AGENT_WORKFLOW_RUNS_PER_HOUR_DEFAULT, INTEGRATION_SECRET_NAMES, checkParameterValues, type WorkflowDefinition,
+  AGENT_WORKFLOW_RUNS_PER_HOUR_DEFAULT, INTEGRATION_SECRET_NAMES, checkParameterValues, environmentOfWorkflow, type WorkflowDefinition,
 } from '@agenthix/core'
 import type { WorkflowPlace } from './placeAccess'
 
@@ -29,8 +29,8 @@ export type RunStartFacts = {
   parameters: Record<string, unknown>
   /** Null for a person, whose runs aren't limited. */
   agentRunsInLastHour: number | null
-  secretNames: string[]
-  variableNames: string[]
+  /** What the environment the approved version uses holds; null when the place has no such environment. */
+  held: { secretNames: string[]; variableNames: string[] } | null
 }
 
 export function agentRunsPerHour(w: { agentRunsPerHour: number | null }): number {
@@ -60,14 +60,17 @@ export function checkRunStart(f: RunStartFacts): RunCheck {
       return no(429, `You have run ${w.name} ${f.agentRunsInLastHour} times in the last hour, its limit for an agent (${limit}); try again later, or ask a person who administers this place to raise it. Nothing was changed.`)
     }
   }
+  const environment = environmentOfWorkflow(v.definition)
+  if (!f.held) return no(409, `This place no longer has the environment ${environment} that ${w.name} uses; a person who administers this place adds it again. Nothing was changed.`)
+  const { secretNames, variableNames } = f.held
   const secrets = [...new Set(v.definition.steps.flatMap((s) => s.secrets))].filter((n) => !(INTEGRATION_SECRET_NAMES as readonly string[]).includes(n))
-  const missing = secrets.filter((n) => !f.secretNames.includes(n))
+  const missing = secrets.filter((n) => !secretNames.includes(n))
   if (missing.length) {
-    return no(409, `This place no longer has the secret ${missing.join(', ')} that ${w.name} uses; a person who administers this place adds it again. Nothing was changed.`)
+    return no(409, `The environment ${environment} no longer has the secret ${missing.join(', ')} that ${w.name} uses; a person who administers this place adds it again. Nothing was changed.`)
   }
-  const missingVars = v.definition.variables.filter((n) => !f.variableNames.includes(n))
+  const missingVars = v.definition.variables.filter((n) => !variableNames.includes(n))
   if (missingVars.length) {
-    return no(409, `This place no longer has the variable ${missingVars.join(', ')} that ${w.name} uses; a person who administers this place adds it again. Nothing was changed.`)
+    return no(409, `The environment ${environment} no longer has the variable ${missingVars.join(', ')} that ${w.name} uses; a person who administers this place adds it again. Nothing was changed.`)
   }
   return { ok: true, parameters: params.values }
 }

@@ -17,8 +17,36 @@ Names are capitals, digits and `_`, starting with a capital. Agents can't add or
 
 Open **Vault** in a project, beside Settings. In your own space and in a personal project it holds your own. Its
 count shows how many there are, or how many are **overdue** or **to rotate**. Everyone in the place can read the page;
-only its administrators (in your own space, you) change it. It has two tabs, **Secrets** and **Variables**, with the
+only its administrators (in your own space, you) change it. Below **Environment**, it has two tabs, **Secrets** and **Variables**, with the
 same columns: name and description, value, used by, changed, and actions.
+
+## Environments
+
+An **environment** is a named set of secrets and variables, such as Development, Staging or Production. The same name can
+have another value in each. Every place starts with one, **Default**, and you need no other until you want to keep values
+apart.
+
+- **Add one:** select **Add an environment** and enter a name. Workflows use the name, so it can't be changed later.
+- **Switch between them:** choose one under **Environment**. What you add, replace or delete is in the one shown.
+- **Delete one:** an empty one has a **Delete** button. **Default** can't be deleted.
+
+A workflow names the environment it uses, and gets values from no other. Changing it makes a new version that has to be
+approved: see [Approve a version](workflows.md#approve-a-version).
+
+### Let Computers use one
+
+A project's [Computers](../projects/computers.md) get none of its secrets until a project admin allows it, for one
+environment at a time. **Do it for test values, never for Production.** Agents, and code they write or install, can then
+read every value in it, and so can everyone who works in the project. What agents read can reach their model provider.
+
+1. Choose the environment, then turn on **Computers may use this environment**.
+2. Enter **Your password** and select **Let Computers use it**.
+
+The switch is there only when your organisation has Computers. The list under **Environment** marks each environment
+that Computers may use.
+
+Turning it off needs no password. It holds from the next Computer. One that already has the values keeps them until it is
+released, and whatever read them still knows them. To take a value back, replace it where it was issued.
 
 ## Add a secret
 

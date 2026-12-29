@@ -9,6 +9,7 @@
  */
 import type { GitHubPermissions } from './githubPermissions.js'
 import type { WorkflowHost } from './hosts.js'
+import { DEFAULT_ENVIRONMENT } from './names.js'
 
 export type WorkflowParameter =
   /** The whole value must match `pattern` (see `patterns.ts`). */
@@ -34,6 +35,11 @@ export type WorkflowDefinition = {
   name: string
   description: string
   steps: WorkflowStep[]
+  /**
+   * The environment its secrets and variables come from. Left out for the place's Default one, however it was written,
+   * so a definition from before there were environments is the same definition, with the same hash.
+   */
+  environment?: string
   /** Every step has these as environment variables. Sorted. */
   variables: string[]
   parameters: WorkflowParameter[]
@@ -49,6 +55,9 @@ export type WorkflowDefinition = {
    */
   files: string[]
 }
+
+/** The environment a workflow uses, by name. */
+export const environmentOfWorkflow = (d: Pick<WorkflowDefinition, 'environment'>): string => d.environment ?? DEFAULT_ENVIRONMENT
 
 export const WORKFLOW_RUN_TIMEOUT_DEFAULT_SECONDS = 600
 export const WORKFLOW_TIMEOUT_MAX_SECONDS = 6 * 60 * 60

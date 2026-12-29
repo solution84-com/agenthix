@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest'
+import { hashWorkflowVersion } from '@agenthix/core'
 import { checkInstruction } from '../instruction'
 import { b64, CANARY, CANARY_B, definition, instruction } from './fixtures'
 
@@ -34,6 +35,19 @@ describe('reading a run instruction @SC-1336', () => {
       const good = await instruction()
       const check = await checkInstruction({ ...good, files: [{ ...good.files[0]!, executable: false }] })
       expect(check).toMatchObject({ ok: false, reason: 'hash_mismatch' })
+    })
+
+    it('refuses another environment than the approved one, or one added or taken away', async () => {
+      const d = { ...definition(), environment: 'Staging' }
+      const good = await instruction()
+      const hash = await hashWorkflowVersion({
+        definition: d, files: good.files.map(f => ({ path: f.path, bytes: Buffer.from(f.contentBase64, 'base64'), executable: f.executable })),
+        githubSecretNames: good.githubSecretNames, executorImageDigest: good.executorImageDigest,
+      })
+      expect((await checkInstruction({ ...good, definition: d, versionHash: hash })).ok).toBe(true)
+      expect(await checkInstruction({ ...good, definition: { ...d, environment: 'Production' }, versionHash: hash })).toMatchObject({ ok: false, reason: 'hash_mismatch' })
+      expect(await checkInstruction({ ...good, definition: definition(), versionHash: hash })).toMatchObject({ ok: false, reason: 'hash_mismatch' })
+      expect(await checkInstruction({ ...good, definition: d })).toMatchObject({ ok: false, reason: 'hash_mismatch' })
     })
 
     it('refuses another executor image', async () => {

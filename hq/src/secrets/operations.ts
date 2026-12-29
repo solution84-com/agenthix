@@ -4,26 +4,30 @@
  * comes in once, with add or replace, and never goes out.
  */
 import { HttpError } from 'wasp/server'
+import { DEFAULT_ENVIRONMENT } from '@agenthix/core'
 import type {
   AddPlaceSecret, AddPlaceVariable, DeletePlaceSecret, DeletePlaceVariable, DescribePlaceSecret, EditPlaceVariable,
   GetPlaceSecretHistory, GetPlaceSecrets, GetPlaceVariableHistory, GetPlaceVariables, ReplacePlaceSecret,
   TurnOffWhatUsesIt,
+  AddPlaceEnvironment, DeletePlaceEnvironment, GetPlaceEnvironments, ProveMyself, SetEnvironmentForComputers,
 } from 'wasp/server/operations'
 import { requireReadPlace } from './access'
-import { isPlace, type Place } from './place'
-import { placeSecretsView, placeVariablesView, secretHistoryView, variableHistoryView } from './reads'
+import { environmentOf, isPlace, type Place, type Shelf } from './place'
+import { placeEnvironmentsView, placeSecretsView, placeVariablesView, secretHistoryView, variableHistoryView } from './reads'
 import { SecretsRefusal, type SecretsRefusalCode } from './refusal'
 import type { SecretDescription, SecretValueInput } from './rules'
 import { addSecret, deleteSecret, describeSecret, replaceSecret } from './store'
 import { turnOffWhatUses } from './turnOff'
 import { proposeGitHubSecretName, type StarterProposal } from '../workflows/starters/propose'
+import { addEnvironment, deleteEnvironment, setForComputers } from './environments'
+import { proveItIsMe, requireProof } from '../auth/freshProof'
 import { addVariable, deleteVariable, editVariable, type VariableSave } from './variables'
 import type {
-  PlaceSecretsView, PlaceVariablesView, SecretRecordView, TurnedOffView, ValueKind, VariableChangeView, VariableSaveView,
+  PlaceEnvironmentsView, PlaceSecretsView, PlaceVariablesView, SecretRecordView, TurnedOffView, ValueKind, VariableChangeView, VariableSaveView,
 } from './views'
 
 type Ctx = { user?: { id: string } | null }
-type PlaceArgs = { place: Place }
+type PlaceArgs = { place: Shelf }
 type Named = PlaceArgs & { name: string }
 type DescriptionArgs = { description?: string; issuer?: string; renewAt?: string; rotateBy?: Date | string | null }
 
@@ -45,10 +49,13 @@ function userOf(context: Ctx): string {
   return context.user.id
 }
 
-function placeOf(args: unknown): Place {
+/** Its Default environment, unless another is named. */
+function placeOf(args: unknown): Shelf {
   const place = (args as Partial<PlaceArgs> | undefined)?.place
   if (!isPlace(place)) throw new HttpError(400, 'Which project or own storage?')
-  return { type: place.type, id: place.id }
+  const { environment } = place as Shelf
+  if (environment !== undefined && typeof environment !== 'string') throw new HttpError(400, 'Which environment?')
+  return { type: place.type, id: place.id, ...(environment ? { environment } : {}) }
 }
 
 function nameOf(args: unknown): string {
@@ -121,6 +128,9 @@ export const addPlaceSecret: AddPlaceSecret<
     const place = placeOf(args)
     const s = await addSecret(place, userOf(context), { name: nameOf(args), value: valueOf(args), ...descriptionOf(args) })
     if (args?.alsoOnGitHub !== true) return { name: s.name, github: null }
+    if (environmentOf(place) !== DEFAULT_ENVIRONMENT) {
+      return { name: s.name, github: { workflow: 'set-github-secrets', proposed: false, message: `The secret was added, but only those of ${DEFAULT_ENVIRONMENT} can be set on GitHub from here.` } }
+    }
     try {
       return { name: s.name, github: await proposeGitHubSecretName(place, s.name) }
     } catch (err) {
@@ -164,3 +174,33 @@ export const turnOffWhatUsesIt: TurnOffWhatUsesIt<Named & { kind: ValueKind }, T
   const r = await turnOffWhatUses(placeOf(args), userOf(context), kindOf(args), nameOf(args))
   return { workflows: r.workflows, runsStopped: r.runsStopped.length, next: r.next }
 })
+
+export const getPlaceEnvironments: GetPlaceEnvironments<{ place: Place }, PlaceEnvironmentsView> = (args, context) => answering(async () => {
+  const userId = userOf(context)
+  const place = placeOf(args)
+  await requireReadPlace(place, userId, 'Reading this place’s environments')
+  return placeEnvironmentsView(place, userId)
+})
+
+export const addPlaceEnvironment: AddPlaceEnvironment<Named, { name: string }> = (args, context) => answering(async () => {
+  await addEnvironment(placeOf(args), userOf(context), nameOf(args))
+  return { name: nameOf(args) }
+})
+
+export const deletePlaceEnvironment: DeletePlaceEnvironment<Named, { ok: true }> = (args, context) => answering(async () => {
+  await deleteEnvironment({ ...placeOf(args), environment: nameOf(args) }, userOf(context))
+  return { ok: true as const }
+})
+
+/** `proof`: what `proveMyself` answered this browser. Turning it on needs one. */
+export const setEnvironmentForComputers: SetEnvironmentForComputers<Named & { on: boolean; proof?: string }, { on: boolean }> =
+  (args, context) => answering(async () => {
+    const userId = userOf(context)
+    const on = args?.on
+    if (typeof on !== 'boolean') throw new HttpError(400, 'On or off?')
+    await setForComputers({ ...placeOf(args), environment: nameOf(args) }, userId, on, () => requireProof(userId, args?.proof))
+    return { on }
+  })
+
+export const proveMyself: ProveMyself<{ password: string }, { proof: string; until: Date }> = (args, context) =>
+  proveItIsMe(userOf(context), args?.password)

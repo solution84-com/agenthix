@@ -7,7 +7,8 @@
 import { requireAdministerPlace } from './access'
 import { secretsDb, type VariableChangeRow, type VariableRow } from './db'
 import { looksLikeSecret } from './looksLikeSecret'
-import type { Place } from './place'
+import { environmentOf, type Shelf } from './place'
+import { requireEnvironment } from './environments'
 import { refuse } from './refusal'
 import { checkVariableName, checkVariableValue } from './rules'
 import { refuseDeleteWhileUsed } from './usedBy'
@@ -25,28 +26,29 @@ function heldBack(value: string, notASecret: boolean): VariableSave | null {
   return why ? { saved: false, looksLikeSecret: why, question: LOOKS_LIKE_A_SECRET_QUESTION } : null
 }
 
-async function existing(place: Place, name: string): Promise<VariableRow> {
+async function existing(place: Shelf, name: string): Promise<VariableRow> {
   const row = await secretsDb().variableByName(place, name)
-  if (!row) refuse('not_found', `This place has no variable ${name}: it may have been deleted. Reload the page.`)
+  if (!row) refuse('not_found', `The environment ${environmentOf(place)} has no variable ${name}: it may have been deleted. Reload the page.`)
   return row
 }
 
 export async function addVariable(
-  place: Place, byUserId: string, name: string, value: unknown, opts: { notASecret?: boolean } = {},
+  place: Shelf, byUserId: string, name: string, value: unknown, opts: { notASecret?: boolean } = {},
 ): Promise<VariableSave> {
   await requireAdministerPlace(place, byUserId, 'Adding a variable')
   checkVariableName(name)
+  await requireEnvironment(place)
   const v = checkVariableValue(value)
   const held = heldBack(v, opts.notASecret === true)
   if (held) return held
   if (!(await secretsDb().createVariable(place, name, v, byUserId))) {
-    refuse('exists', `This place already has a variable ${name}: edit it, or choose another name.`)
+    refuse('exists', `The environment ${environmentOf(place)} already has a variable ${name}: edit it, or choose another name.`)
   }
   return { saved: true, variable: await existing(place, name) }
 }
 
 export async function editVariable(
-  place: Place, byUserId: string, name: string, value: unknown, opts: { notASecret?: boolean } = {},
+  place: Shelf, byUserId: string, name: string, value: unknown, opts: { notASecret?: boolean } = {},
 ): Promise<VariableSave> {
   await requireAdministerPlace(place, byUserId, 'Editing a variable')
   const row = await existing(place, name)
@@ -59,7 +61,7 @@ export async function editVariable(
 }
 
 /** Refused while a switched-on workflow's approved version names it; the refusal names those workflows. */
-export async function deleteVariable(place: Place, byUserId: string, name: string): Promise<void> {
+export async function deleteVariable(place: Shelf, byUserId: string, name: string): Promise<void> {
   await requireAdministerPlace(place, byUserId, 'Deleting a variable')
   const row = await existing(place, name)
   await refuseDeleteWhileUsed(place, 'variable', name)
@@ -67,23 +69,23 @@ export async function deleteVariable(place: Place, byUserId: string, name: strin
 }
 
 /** Callers check who may read. */
-export function listVariables(place: Place): Promise<VariableRow[]> {
+export function listVariables(place: Shelf): Promise<VariableRow[]> {
   return secretsDb().variables(place)
 }
 
-export function variableHistory(place: Place, name: string): Promise<VariableChangeRow[]> {
+export function variableHistory(place: Shelf, name: string): Promise<VariableChangeRow[]> {
   return secretsDb().variableChanges(place, name)
 }
 
 /** For the library: the names a proposal may list in `variables` (3b). */
-export async function listPlaceVariableNames(place: Place): Promise<string[]> {
+export async function listPlaceVariableNames(place: Shelf): Promise<string[]> {
   return (await secretsDb().variables(place)).map(v => v.name)
 }
 
 /** For a run (3d): the value of each variable the definition names; a name the place lacks refuses the run. */
-export async function variableValuesForRun(place: Place, names: readonly string[]): Promise<Record<string, string>> {
+export async function variableValuesForRun(place: Shelf, names: readonly string[]): Promise<Record<string, string>> {
   const all = await secretsDb().variables(place)
   const missing = names.filter(n => !all.some(v => v.name === n))
-  if (missing.length) refuse('not_found', `This place has no variable ${missing.join(', ')}: an administrator of the place adds it, then the run is started again.`)
+  if (missing.length) refuse('not_found', `The environment ${environmentOf(place)} has no variable ${missing.join(', ')}: an administrator of the place adds it, then the run is started again.`)
   return Object.fromEntries(names.map(n => [n, all.find(v => v.name === n)!.value]))
 }
