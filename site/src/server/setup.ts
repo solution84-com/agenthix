@@ -35,7 +35,11 @@ import { Logger } from './utils/logger'
 
 const logger = new Logger('startup')
 
-export async function setupServer(): Promise<void> {
+/**
+ * Everything the site does before it listens. Gives what connects it to hq, which is called once it listens: hq may send
+ * work the moment the line is open, and that work calls the site.
+ */
+export async function setupServer(): Promise<() => Promise<void>> {
   const problems = validateEnv()
   if (problems.length > 0) {
     logger.error(`Missing required env vars:\n${problems.join('\n')}`)
@@ -48,7 +52,8 @@ export async function setupServer(): Promise<void> {
   setContainerSiteId(siteId)
   if (isUpgradeTrial(process.env)) {
     await startControlSocket()
-    return startOnTrial()
+    await startOnTrial()
+    return async () => {}
   }
   await startHomeLinks(siteId)
 
@@ -111,11 +116,6 @@ export async function setupServer(): Promise<void> {
   // Without HOST_FIGURES_SOCKET no host service runs this site, and this does nothing.
   await followHostFigures()
 
-  // hq's own site is paired by a shared secret and needs no registration.
-  await connectFromPairingSecretIfConfigured()
-  // A move of hq that a restart interrupted: carry on checking the new address (host-management spec §13).
-  await addressFollower.resume()
-
   // Branches whose copies had commits not yet back when the site stopped (live preview spec, *Commits, and the
   // branch coming back*): brought back once hq is reachable, so it hears that they moved. Once per process.
   bringBackOnceOpen()
@@ -144,6 +144,14 @@ export async function setupServer(): Promise<void> {
   // Usage reports an earlier run of the site left waiting for hq go out now (usageOutbox.ts).
   usageOutbox().start()
 
+  return connectToHq
+}
+
+async function connectToHq(): Promise<void> {
+  // hq's own site is paired by a shared secret and needs no registration.
+  await connectFromPairingSecretIfConfigured()
+  // A move of hq that a restart interrupted: carry on checking the new address (host-management spec §13).
+  await addressFollower.resume()
   // No-op until a credential exists; otherwise dials hq's control channel and
   // reconnects with backoff.
   await hqConnectionManager.start()

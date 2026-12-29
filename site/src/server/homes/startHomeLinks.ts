@@ -32,6 +32,7 @@ export async function startHomeLinks(siteId: string): Promise<() => void> {
   setProjectLocks(projectLocks)
   onLocksChanged(reportHealthNow)
   const door = new ComputersDoor()
+  // After setHomeLinks: a call that came before it would take another machine's project for one of this one's.
   await door.listen(CLUSTER_PORTS.computers)
   const stopUpkeep = await startHomeUpkeep()
   return () => { stopUpkeep(); door.stop(); links.stop() }
