@@ -7,6 +7,8 @@ Agenthix, not for its developers. The rule for when an entry is written is in
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-30
+
 ### Added
 
 - **A site can run on several Linux machines.** A fleet admin adds one on the site's page in the Fleet Console, and it stays
