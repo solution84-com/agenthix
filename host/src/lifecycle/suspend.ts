@@ -7,6 +7,8 @@ import type { HostTarget } from '@agenthix/core'
 import { installed, type Context } from '../service/context'
 import { Refusal } from '../owner/results'
 import { cmd } from '../cli/words'
+import { refuseWhileRestorePartway } from '../backups/partway'
+import { refuseWhileLocked } from './lock'
 import { listScheduled } from '../scheduled/scheduler'
 
 const FILE = 'suspended.json'
@@ -24,6 +26,12 @@ export function suspended(ctx: Context): Suspended {
 
 /** Whether anything here is suspended: a backup holds HQ and the site together, so it waits for both. */
 export const anySuspended = (ctx: Context): boolean => { const s = suspended(ctx); return !!(s.hq || s.site) }
+
+/** Why something that starts HQ or the site again isn't done, while one is suspended. */
+export function suspendedNow(ctx: Context): string {
+  const s = suspended(ctx)
+  return `${s.hq ? 'HQ' : 'the site'} is suspended, and this would start it again. Resume it first: ${cmd(`${s.hq ? 'hq' : 'site'} resume`)}.`
+}
 
 function record(ctx: Context, value: Suspended): void {
   ctx.state.writeJson([FILE], value)
@@ -48,6 +56,7 @@ function present(ctx: Context, target: HostTarget) {
 }
 
 export function suspendCheck(ctx: Context, target: HostTarget): void {
+  refuseWhileLocked(ctx)
   present(ctx, target)
   const s = suspended(ctx)
   if (s[target] || (target === 'site' && s.hq)) {
@@ -56,6 +65,8 @@ export function suspendCheck(ctx: Context, target: HostTarget): void {
 }
 
 export function resumeCheck(ctx: Context, target: HostTarget): void {
+  refuseWhileRestorePartway(ctx)
+  refuseWhileLocked(ctx)
   present(ctx, target)
   const s = suspended(ctx)
   // A resume may be set for after a suspension that is itself still ahead.

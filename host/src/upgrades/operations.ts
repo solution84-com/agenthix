@@ -144,12 +144,12 @@ registerScheduledChange('upgrade', {
   holdsMachine: true,
   // A version that needs the host service moved first can be scheduled while the launcher can move it.
   check: (ctx, r) => { checkUpgrade(ctx, r.target, r.version, { hostBehindOk: launcherOn(ctx) }) },
-  run: async (ctx, r, waiting) => {
+  run: async (ctx, r, waiting, id) => {
     if (hostServiceBehind(ctx, r.version)) {
       await refuseBeforeHostMoves(ctx)
       await moveHostServiceFirst(ctx, r.version)
     }
-    const outcome = await upgrade(ctx, r.target, r.version, () => {}, { onBusy: waiting })
+    const outcome = await upgrade(ctx, r.target, r.version, () => {}, { onBusy: waiting, scheduled: id })
     if (outcome.rolledBack) throw new Error(outcome.reason)
   },
 })

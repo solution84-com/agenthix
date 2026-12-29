@@ -193,9 +193,11 @@ export async function recordScheduledChangeNotice(data: unknown, source: NoticeS
   if (!notice) return false
   const row = await keep(notice, source)
   if (!row) return false
-  await tell(row).catch(err => logger.error('could not tell members of a scheduled change', err))
+  // One that began as a person asked for it is told to nobody: what is open on the project says it (projectSiteWarning.ts).
+  const told = !notice.change.atOnce
+  if (told) await tell(row).catch(err => logger.error('could not tell members of a scheduled change', err))
   await actOn(row).catch(err => logger.error('could not hold or release runs for a scheduled change', err))
-  await emailAbout(row).catch(err => logger.error('could not ask Agenthix Cloud to email members about a scheduled change', err))
+  if (told) await emailAbout(row).catch(err => logger.error('could not ask Agenthix Cloud to email members about a scheduled change', err))
   return true
 }
 

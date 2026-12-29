@@ -16,7 +16,7 @@ export async function scheduledBySite(sites: { siteId: string; isDefault: boolea
   const out = new Map<string, ScheduledOnSite>()
   for (const site of sites) {
     const next = rows.find(r => r.siteId === site.siteId || (site.isDefault && r.siteId === null))
-    if (next) out.set(site.siteId, { kind: next.kind as ScheduledChangeKind, at: next.at, expectedMinutes: next.expectedMinutes, detail: next.detail })
+    if (next) out.set(site.siteId, { kind: next.kind as ScheduledChangeKind, at: next.at, expectedMinutes: next.expectedMinutes, detail: next.detail, going: next.state === 'running' })
   }
   return out
 }

@@ -19,6 +19,7 @@ import { memberAliases, teamRows, type PanelRows } from './teamRows'
 import { ProjectAutomationTool } from './projectToolViews'
 import { retryUnlessDenied } from './retryUnlessDenied'
 import { boardsCount, runsCount, tasksCount } from './projectPlaceCounts'
+import { useComputersTool } from '../../computers/pages/useComputersTool'
 import { useWorkflowsTool } from '../../workflows/pages/useWorkflowsTool'
 import { useSecretsTool } from '../../secrets/pages/useSecretsTool'
 import { useGitHubTool } from '../../github/components/useGitHubTool'
@@ -29,6 +30,10 @@ import { ProjectRunControls } from './ProjectRunControls'
 import { PERSONAL_SECTION_ORDER, projectPlaceKind, type ProjectPlaceKind } from './placeKind'
 import { projectFacts } from './projectPlaceFacts'
 import { ClosedBanner } from '../screen/ClosingProject'
+import { FilesAwayNotice } from './FilesAwayNotice'
+import { WaitNotice } from './WaitNotice'
+import { unreachedWords, waitWords } from './waitWords'
+import type { ProjectLockShown, SiteChangeShown } from '@agenthix/core'
 import { RecordWorkroomOpen, useRecordProjectOpen } from './recordPlaceOpen'
 import { useProjectSpace, type ProjectSpaceRef } from '../screen/useProjectSpace'
 import { whenLine } from '../screen/projectDays'
@@ -36,6 +41,9 @@ import { RoadmapTool } from '../planning/components/roadmap/RoadmapTool'
 import { ROADMAP_SECTION } from '../planning/paths'
 import { EventsTool } from '../../events/components/EventsTool'
 import { StatusUpdateTool } from '../../placeArtefacts/components/StatusUpdateTool'
+
+/** So that a notice of what its runs wait for comes and goes by itself on an open page. */
+const WAITS_POLL_MS = 60_000
 
 /** What the place reads from `getProjectByKey`, cast at the boundary. */
 export interface ProjectPlaceData {
@@ -51,7 +59,7 @@ export interface ProjectPlaceData {
   accessLevel: 'OPEN' | 'PRIVATE' | 'SPACE'
   lead: { userId: string; username: string } | null
   /** `warning`: its machine is nearly out of disk or memory, in a sentence (spec §10). */
-  executionSite: { id: string; label: string; warning?: string | null } | null
+  executionSite: { id: string; label: string; warning?: string | null; filesAway?: { since: string; machine?: string }; lock?: ProjectLockShown; change?: SiteChangeShown } | null
   product: { id: string; name: string; slug: string } | null
   products?: Array<{ id: string; name: string; slug: string }>
   tasks: { state?: string | null; runState: string | null; archived?: boolean; doneAt?: Date | string | null }[]
@@ -70,7 +78,7 @@ type Member = { userId: string; role: 'ADMIN' | 'MEMBER' }
 
 /** A project's sections after Overview and Conversations (spec §7). */
 const PROJECT_SECTION_ORDER = [
-  'status', 'roadmap', 'tasks', 'boards', 'sprints', 'events', 'workroom', 'runs', 'routines', 'automation', 'workflows', 'skills', 'files', 'artefacts', 'knowledge', 'workspaces', 'members', 'github', 'secrets', 'settings',
+  'status', 'roadmap', 'tasks', 'boards', 'sprints', 'events', 'workroom', 'runs', 'computers', 'routines', 'automation', 'workflows', 'skills', 'files', 'artefacts', 'knowledge', 'workspaces', 'members', 'github', 'secrets', 'settings',
 ]
 
 /** The sections of each kind of project place, in order (Your space and a personal project share one menu). */
@@ -92,6 +100,7 @@ export function projectTools(project: ProjectPlaceData, extra: {
   space?: SpaceExtra
   runs: unknown[] | undefined
   filesCounts: FilesToolCounts
+  computers?: PlaceTool
   workflows: PlaceTool | undefined
   skills: PlaceTool | undefined
   secrets: PlaceTool | undefined
@@ -127,6 +136,7 @@ export function projectTools(project: ProjectPlaceData, extra: {
         render: () => <WorkroomTool projectId={project.id} projectKey={project.key} projectName={project.name} isProjectAdmin={extra.isProjectAdmin} />,
       }]),
       { id: 'runs', label: 'Runs', count: personal ? runs : undefined, tone: personal && runs ? 'live' : undefined, render: () => <>{space && <RecordWorkroomOpen projectId={project.id} />}<ProjectRunsTool projectKey={project.key} personal={personal} /></> },
+      ...(extra.computers ? [extra.computers] : []),
       {
         id: 'routines', label: 'Routines',
         render: () => (space
@@ -181,7 +191,7 @@ function overviewFacts(space: ProjectSpaceRef | null | undefined, project: Proje
  * Chat) are drawn the same way, less what concerns other people; Your space works in the person's own storage.
  */
 export function useProjectPlace(key: string | undefined) {
-  const read = useQuery(getProjectByKey, key ? { key } : undefined, { enabled: !!key, retry: retryUnlessDenied })
+  const read = useQuery(getProjectByKey, key ? { key } : undefined, { enabled: !!key, retry: retryUnlessDenied, refetchInterval: WAITS_POLL_MS })
   const project: ProjectPlaceData | undefined = read.data
   const projectId = project?.id
   const kind = project ? projectPlaceKind(project) : undefined
@@ -190,6 +200,8 @@ export function useProjectPlace(key: string | undefined) {
   const { data: authUser } = useAuth()
   // What is asked of its work is asked only for who reads it (access.md A7): to anyone else it is refused.
   const withWork = project?.seesWork === false ? undefined : project
+
+  const waits = project && waitWords(project)
 
   const { data: members } = useQuery(getProjectMembers, projectId ? { projectId } : undefined, { enabled: !!projectId && !personal })
   const { data: panelRows } = useQuery(getProjectPanelRows, projectId ? { projectId } : undefined, { enabled: !!projectId && !personal })
@@ -200,6 +212,7 @@ export function useProjectPlace(key: string | undefined) {
   usePlaceFileLinks()
   const filesCounts = useFilesToolCounts(ownerId ? { ownerType: 'user', ownerId } : withWork ? { ownerType: 'project', ownerId: withWork.id } : undefined)
   const storagePlace = ownerId ? { type: 'user' as const, id: ownerId } : withWork ? { type: 'project' as const, id: withWork.id } : undefined
+  const computers = useComputersTool(kind === 'space' ? undefined : withWork?.id)
   const workflows = useWorkflowsTool(storagePlace)
   const secrets = useSecretsTool(storagePlace)
   const skills = useSkillsTool(withWork ? {
@@ -245,7 +258,10 @@ export function useProjectPlace(key: string | undefined) {
     composerPlaceholder: 'Talk about this project…',
     noAgentsNotice: 'Add an agent to this project to talk to it',
     facts: projectFacts(project, defaultAgent, projectSpace?.kind === 'PERSON' ? 'Your space' : projectSpace?.name),
-    notice: project.closedAt ? <ClosedBanner project={project} closedAt={project.closedAt} isMember={isMember} /> : undefined,
+    notice: project.closedAt ? <ClosedBanner project={project} closedAt={project.closedAt} isMember={isMember} />
+      : project.executionSite?.filesAway ? <FilesAwayNotice name={project.name} away={project.executionSite.filesAway} />
+        : waits ? <WaitNotice words={waits} /> : undefined,
+    waits: unreachedWords(project),
     noConversations: !withWork,
     teamRows: personal || !withWork ? undefined : teamRows(project.id, panelRows as PanelRows | undefined),
     linkedTools: personal ? chatLinkedTools(project.id) : withWork ? memberAliases(project.id) : undefined,
@@ -254,6 +270,7 @@ export function useProjectPlace(key: string | undefined) {
       space,
       runs: runs as unknown[] | undefined,
       filesCounts,
+      computers,
       workflows,
       skills,
       secrets,

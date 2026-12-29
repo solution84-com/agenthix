@@ -1,5 +1,5 @@
 import fs from 'node:fs'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ScheduledChangeNotice } from '@agenthix/core'
 import { digestOf, fakeMachine, type FakeMachine } from '../../__tests__/fakeMachine'
 import { install } from '../../install/install'
@@ -9,8 +9,10 @@ import { BackupStore } from '../../backups/store'
 import { takeBackup } from '../../backups/take'
 import { listScheduled, scheduleChange, tickScheduled } from '../../scheduled/scheduler'
 import { readStore } from '../../scheduled/store'
-import type { HqStatusData } from '../../hq/control'
-import { finishUnderWay, upgrade } from '../upgrade'
+import { upgrade } from '../upgrade'
+import { changeLock, lock, readLock, takeOverUpgradeRecords } from '../../lifecycle/lock'
+import { writeProjects } from '../../compose/running'
+import { tryAgain } from '../../lifecycle/underLock'
 import { readUpgrades, writeUpgrades } from '../settings'
 import '../operations'
 import { KERNEL_STEP } from '../../install/landlock'
@@ -20,25 +22,20 @@ const tagged = (part: string, v: string) => `${REGISTRY}/agenthix-${part}:${v}`
 const pinned = (part: string, v: string) => `${REGISTRY}/agenthix-${part}@${digestOf(tagged(part, v))}`
 
 let m: FakeMachine
-let hqStatus: HqStatusData
-
-/** hq answering as `version`, or not at all. */
-function hqAnswers(version: string | null): void {
-  if (version === null) {
-    m.hq.status = null
-    return
-  }
-  hqStatus = { ...hqStatus, version }
-  m.hq.status = { ok: true, text: 'HQ', data: hqStatus }
-}
 
 const composeOf = (target: 'hq' | 'site') => fs.readFileSync(m.ctx.state.path(target, 'compose.json'), 'utf8')
+/** What an upgrade to `version` wrote before it was cut short. */
+async function written(version: string): Promise<void> {
+  const { hq, site } = installed(m.ctx)
+  const to = (images: object | undefined) => JSON.parse(JSON.stringify(images).replace(/agenthix-([a-z-]+)@sha256:[0-9a-f]+/g, (_, part) => pinned(part, version).split('/').pop()!))
+  await writeProjects(m.ctx, { ...hq!.settings, version, images: to(hq!.settings.images) }, { ...site!.settings, version, images: to(site!.settings.images) }, { state: '/home/sam/.agenthix' }, { door: 'trial' })
+}
+
 const actions = () => m.calls.filter(c => c[0] === 'compose' || c[0] === 'pull').map(c => (c[0] === 'pull' ? 'pull' : c.includes('stop') ? 'stop' : c.includes('up') ? 'up' : 'compose'))
 
 beforeEach(async () => {
   m = fakeMachine()
   await install(m.ctx, { address: 'https://hq.acme.example' }, () => {})
-  hqStatus = (m.hq.status as unknown as { data: HqStatusData }).data
   m.hq['scheduled-change'] = { ok: true, text: 'Taken.' }
   m.calls.length = 0
   m.checked.length = 0
@@ -53,7 +50,7 @@ describe('an upgrade of HQ and its site @SC-835', () => {
     expect(installed(m.ctx).hq!.settings.version).toBe('0.2.0')
     expect(composeOf('hq')).toContain(pinned('hq-server', '0.2.0'))
     expect(await new BackupStore(m.ctx.state).list()).toEqual([])
-    expect(readUpgrades(m.ctx.state).underWay).toBeNull()
+    expect(readLock(m.ctx)).toBeNull()
   })
 
   it("is refused before anything is fetched or stops when another program took HQ's port @SC-1244", async () => {
@@ -66,13 +63,12 @@ describe('an upgrade of HQ and its site @SC-835', () => {
   })
 
   it('checks, fetches, stops, backs up, then switches to the new pinned images and checks they are healthy', async () => {
-    hqAnswers('0.2.1')
     const steps: string[] = []
     const outcome = await upgrade(m.ctx, 'hq', '0.2.1', p => { if (p.event === 'step') steps.push(p.step) })
     expect(outcome).toEqual({ version: '0.2.1', rolledBack: false })
     expect(steps).toEqual([
       'Checking the images are signed by Agenthix', 'Pulling HQ 0.2.1 and its site', KERNEL_STEP, 'Stopping HQ and its site',
-      'Taking a sealed backup', 'Starting 0.2.1', 'Health check',
+      'Taking a sealed backup and checking it', 'Starting 0.2.1 to check it, with nobody let in', 'Health check', 'Starting HQ and its site', 'Letting people in',
     ])
     expect(m.checked.map(c => c[0])).toEqual(['hq-server', 'hq-web', 'relay', 'site-server', 'agent', 'executor', 'console'].map(p => tagged(p, '0.2.1')))
     const order = actions()
@@ -87,37 +83,48 @@ describe('an upgrade of HQ and its site @SC-835', () => {
     expect(backups[0].header.version).toBe('0.2.0')
     expect(backups[0].header.kind).toBe('beforeUpgrade')
     expect(backups[0].name).toMatch(/-upgrade-[0-9a-f]{8}\.sealed$/)
-    expect(readUpgrades(m.ctx.state).underWay).toBeNull()
+    expect(readLock(m.ctx)).toBeNull()
   })
 
   it('moves the Fleet Console beside HQ to the same version, once HQ passes its health check (#294) @SC-2170', async () => {
     expect(consoleHere(m.ctx)!.settings).toMatchObject({ version: '0.2.0', onHqMachine: true })
-    hqAnswers('0.2.1')
     expect(await upgrade(m.ctx, 'hq', '0.2.1', () => {})).toEqual({ version: '0.2.1', rolledBack: false })
     expect(consoleHere(m.ctx)!.settings).toMatchObject({ version: '0.2.1', images: { console: pinned('console', '0.2.1') } })
     expect(fs.readFileSync(m.ctx.state.path('console', 'compose.json'), 'utf8')).toContain(pinned('console', '0.2.1'))
   })
 
   it('leaves the Fleet Console on its version when HQ is rolled back (#294) @SC-2170', async () => {
-    m.ctx.hqControl.status = async () => null
+    m.broken.add('0.2.1')
     expect((await upgrade(m.ctx, 'hq', '0.2.1', () => {})).rolledBack).toBe(true)
     expect(consoleHere(m.ctx)!.settings).toMatchObject({ version: '0.2.0', images: { console: pinned('console', '0.2.0') } })
   })
 
-  it("leaves the agents running: they are a group of their own, which the site's project and its orphans never include @SC-1156", async () => {
+  it('stops the agents too, so that none writes past the backup, and never as orphans of the site @SC-1156', async () => {
     m.agentContainers.push('agenthix-agent-1')
-    hqAnswers('0.2.1')
     expect(await upgrade(m.ctx, 'hq', '0.2.1', () => {})).toEqual({ version: '0.2.1', rolledBack: false })
-    expect(m.agentContainers).toEqual(['agenthix-agent-1'])
-    expect(m.calls.filter(c => c[0] === 'rm' || c.includes('label=com.docker.compose.project=agenthix-agents'))).toEqual([])
+    expect(m.agentContainers).toEqual([])
     const site = JSON.parse(composeOf('site'))
     expect(site.name).toBe('agenthix-site')
     expect(site.services.site.environment.HOST_NAMESPACE).toBe('agenthix')
   })
 
+  it('checks the new version with nobody let in and nothing sent, then starts it closed, then open', async () => {
+    const seen: unknown[] = []
+    const up = m.ctx.docker.composeUp.bind(m.ctx.docker)
+    m.ctx.docker.composeUp = async (project, file) => {
+      const { services } = JSON.parse(fs.readFileSync(file, 'utf8'))
+      if (project === 'agenthix-hq') seen.push([services['hq-server'].environment.UPGRADE_TRIAL, !!services['hq-web'].ports, readLock(m.ctx)?.stage])
+      return up(project, file)
+    }
+    await upgrade(m.ctx, 'hq', '0.2.1', () => {})
+    expect(seen).toEqual([['true', false, 'trial'], [undefined, false, 'start'], [undefined, true, 'start']])
+  })
+
   it('rolls back to the previous images and the backup when HQ does not come up healthy, and says so', async () => {
     m.backups.databases.set('agenthix_hq', Buffer.from('rows at 0.2.0'))
+    const status = m.ctx.hqControl.status.bind(m.ctx.hqControl)
     m.ctx.hqControl.status = async () => {
+      if (!composeOf('hq').includes(pinned('hq-server', '0.2.1'))) return status()
       // The new version changes its database as it starts, then never answers.
       m.backups.databases.set('agenthix_hq', Buffer.from('migrated by 0.2.1'))
       return null
@@ -131,23 +138,31 @@ describe('an upgrade of HQ and its site @SC-835', () => {
     expect(composeOf('hq')).toContain(pinned('hq-web', '0.2.0'))
     expect(composeOf('site')).toContain(pinned('site-server', '0.2.0'))
     expect(m.up.has('agenthix-hq') && m.up.has('agenthix-site')).toBe(true)
-    const s = readUpgrades(m.ctx.state)
-    expect(s.underWay).toBeNull()
-    expect(s.rolledBack).toEqual(['hq@0.2.1'])
+    expect(readLock(m.ctx)).toBeNull()
+    expect(readUpgrades(m.ctx.state).rolledBack).toEqual(['hq@0.2.1'])
   })
 
   it('rolls back when HQ answers but its site does not connect', async () => {
-    hqAnswers('0.2.1')
-    hqStatus.hqSite = { state: 'notConnected', dockerRunning: true }
+    const connected = m.siteReport.value
+    m.siteReport.value = { type: 'status', status: { hq: { connected: false } } }
+    const restore = m.ctx.backupIO.restoreDatabase
+    m.ctx.backupIO.restoreDatabase = async (...a) => { m.siteReport.value = connected; return restore(...a) }
     const outcome = await upgrade(m.ctx, 'hq', '0.2.1', () => {})
     expect(outcome.rolledBack && outcome.reason).toContain('the site hq-box did not connect to HQ within 1 minute')
   })
 
-  it('goes back to what was there when the backup cannot be taken, and changes nothing', async () => {
-    m.backups.failDump.add('agenthix_hq')
-    await expect(upgrade(m.ctx, 'hq', '0.2.1', () => {})).rejects.toThrow(/^Not upgraded, since an upgrade takes a backup first: .* HQ is started again on 0\.2\.0\.$/)
+  it.each([
+    ['cannot be taken', () => { m.backups.failDump.add('agenthix_hq') }],
+    ['cannot be read back', () => { const bytes = BackupStore.prototype.bytes; vi.spyOn(BackupStore.prototype, 'bytes').mockImplementation(function (this: BackupStore, name: string) { fs.truncateSync(this.path(name), fs.statSync(this.path(name)).size - 20); return bytes.call(this, name) }) }],
+  ])('changes nothing and starts what was there when the backup %s', async (_, breakIt) => {
+    breakIt()
+    await expect(upgrade(m.ctx, 'hq', '0.2.1', () => {})).rejects.toThrow(/^Not upgraded: .* Nothing was changed\. HQ and its site are started again as before\.$/)
+    vi.restoreAllMocks()
     expect(installed(m.ctx).hq!.settings.version).toBe('0.2.0')
+    expect(composeOf('hq')).toContain(pinned('hq-server', '0.2.0'))
     expect(m.up.has('agenthix-hq')).toBe(true)
+    expect(readLock(m.ctx)).toBeNull()
+    expect(await new BackupStore(m.ctx.state).list()).toEqual([])
   })
 
   it('goes forward only, and not past the host service’s own version', async () => {
@@ -168,52 +183,58 @@ describe('an upgrade of HQ and its site @SC-835', () => {
 })
 
 describe('an upgrade a restart cut short @SC-835', () => {
-  async function cutShort(): Promise<void> {
-    const backup = await takeBackup(m.ctx, 'now')
-    const before = installed(m.ctx)
-    writeUpgrades(m.ctx.state, s => {
-      s.underWay = { target: 'hq', to: '0.2.1', from: '0.2.0', hq: before.hq!.settings, site: before.site!.settings, backupId: backup.id, backupTakenAt: backup.takenAt }
-    })
+  const change = { why: 'upgrade', target: 'hq', from: '0.2.0', to: '0.2.1' } as const
+  async function cutShort(stage: 'trial' | 'changing'): Promise<void> {
+    const backup = await takeBackup(m.ctx, 'beforeUpgrade')
+    changeLock(m.ctx, lock(m.ctx, change).id, (l) => { l.backup = backup; l.stage = stage })
   }
 
   it('is finished when HQ and its site come up as the new version', async () => {
-    await cutShort()
-    hqAnswers('0.2.1')
-    // As the switch left it: the site's container started as the new version.
-    m.containerEnvs.set('agenthix-site-server', ['APP_VERSION=0.2.1'])
-    expect(await finishUnderWay(m.ctx)).toEqual({ version: '0.2.1', rolledBack: false })
-    expect(readUpgrades(m.ctx.state).underWay).toBeNull()
+    await cutShort('trial')
+    await written('0.2.1')
+    await tryAgain(m.ctx, 'hq')
+    expect(readUpgrades(m.ctx.state).last).toMatchObject({ to: '0.2.1', rolledBack: false })
+    expect(readLock(m.ctx)).toBeNull()
   })
 
-  it('is put back when it does not', async () => {
-    await cutShort()
-    hqAnswers(null)
-    expect(await finishUnderWay(m.ctx)).toMatchObject({ version: '0.2.0', rolledBack: true })
+  it.each(['trial', 'changing'] as const)('is put back when it does not, or was being put back (%s)', async (stage) => {
+    m.backups.databases.set('agenthix_hq', Buffer.from('rows at 0.2.0'))
+    await cutShort(stage)
+    m.backups.databases.set('agenthix_hq', Buffer.from('migrated by 0.2.1'))
+    await written('0.2.1')
+    m.broken.add('0.2.1')
+    await tryAgain(m.ctx, 'hq')
+    expect(m.backups.databases.get('agenthix_hq')!.toString()).toBe('rows at 0.2.0')
+    expect(readUpgrades(m.ctx.state).last).toMatchObject({ to: '0.2.1', rolledBack: true })
+    expect(installed(m.ctx).hq!.settings.version).toBe('0.2.0')
   })
 
-  it('writes down what it stops before it stops anything', async () => {
-    const seen: unknown[] = []
-    const stop = m.ctx.docker.composeStop.bind(m.ctx.docker)
-    m.ctx.docker.composeStop = async (project, file) => {
-      seen.push(readUpgrades(m.ctx.state).stopping)
-      return stop(project, file)
-    }
-    hqAnswers('0.2.1')
-    await upgrade(m.ctx, 'hq', '0.2.1', () => {})
-    expect(seen[0]).toMatchObject({ target: 'hq', from: '0.2.0', to: '0.2.1' })
-    expect(readUpgrades(m.ctx.state).stopping).toBeNull()
-  })
-
-  it('starts HQ and its site again when a restart came while the backup was taken', async () => {
-    m.ctx.docker.composeStop = async () => { throw new Error('the host service stopped') }
-    await expect(upgrade(m.ctx, 'hq', '0.2.1', () => {})).rejects.toThrow('the host service stopped')
-    m.up.clear()
-    expect(await finishUnderWay(m.ctx)).toEqual({
-      version: '0.2.0', rolledBack: true,
-      reason: 'The upgrade to 0.2.1 stopped before its backup was taken, so nothing was changed; HQ and its site are started again on 0.2.0.',
+  it('ends one that an earlier host service left, whose record it takes over', async () => {
+    const backup = await takeBackup(m.ctx, 'now')
+    const before = installed(m.ctx)
+    writeUpgrades(m.ctx.state, (s) => {
+      s.underWay = { target: 'hq', to: '0.2.1', from: '0.2.0', hq: before.hq!.settings, site: before.site!.settings, backupId: backup.id, backupTakenAt: backup.takenAt }
     })
+    takeOverUpgradeRecords(m.ctx)
+    m.broken.add('0.2.1')
+    await tryAgain(m.ctx, 'hq')
+    expect(readUpgrades(m.ctx.state)).toMatchObject({ underWay: null, last: { to: '0.2.1', rolledBack: true } })
+  })
+
+  it('is locked before anything stops', async () => {
+    const seen: unknown[] = []
+    const stop = m.ctx.docker.stopSite.bind(m.ctx.docker)
+    m.ctx.docker.stopSite = async (...a) => { seen.push(readLock(m.ctx)); return stop(...a) }
+    await upgrade(m.ctx, 'hq', '0.2.1', () => {})
+    expect(seen[0]).toMatchObject({ target: 'hq', from: '0.2.0', to: '0.2.1', stage: 'start', backup: null })
+  })
+
+  it('starts HQ and its site again when it had only stopped them', async () => {
+    lock(m.ctx, change)
+    m.up.clear()
+    await tryAgain(m.ctx, 'hq')
     expect(m.up.has('agenthix-hq') && m.up.has('agenthix-site')).toBe(true)
-    expect(readUpgrades(m.ctx.state)).toMatchObject({ stopping: null, underWay: null, rolledBack: [] })
+    expect(readUpgrades(m.ctx.state)).toMatchObject({ rolledBack: [], last: { rolledBack: true, reason: 'The upgrade to 0.2.1 stopped before anything was changed, so HQ and its site are started again on 0.2.0.' } })
     expect(installed(m.ctx).hq!.settings.version).toBe('0.2.0')
   })
 })
@@ -226,7 +247,6 @@ describe('a scheduled upgrade @SC-839', () => {
   it('is a scheduled change HQ hears of, named with its version, and runs at its time', async () => {
     const change = await scheduleChange(m.ctx, { op: 'upgrade', target: 'hq', version: '0.2.1' }, inMinutes(60), { kind: 'machineAdmin' })
     expect(change).toMatchObject({ kind: 'upgrade', target: 'hq', detail: '0.2.1', expectedMinutes: 20 })
-    hqAnswers('0.2.1')
     await m.ctx.sleep(60 * MIN)
     await tickScheduled(m.ctx)
     expect(installed(m.ctx).hq!.settings.version).toBe('0.2.1')
@@ -242,13 +262,12 @@ describe('a scheduled upgrade @SC-839', () => {
   it('runs again after a restart cut it short, however long the host service was down', async () => {
     await scheduleChange(m.ctx, { op: 'upgrade', target: 'hq', version: '0.2.1' }, inMinutes(60), { kind: 'machineAdmin' })
     await m.ctx.sleep(60 * MIN)
-    // As a restart leaves it: the change still running, and the upgrade's record of what it stopped.
-    writeUpgrades(m.ctx.state, s => { s.stopping = { target: 'hq', to: '0.2.1', from: '0.2.0', at: m.ctx.now().toISOString() } })
+    // As a restart leaves it: the change still running, and what runs here locked and stopped.
+    lock(m.ctx, { why: 'upgrade', target: 'hq', from: '0.2.0', to: '0.2.1' })
     const store = readStore(m.ctx.state)
     store.entries[0].change.state = 'running'
     m.ctx.state.writeJson(['scheduled.json'], store)
     m.up.clear()
-    hqAnswers('0.2.1')
     await m.ctx.sleep(3 * 60 * MIN)
     await tickScheduled(m.ctx)
     expect(readStore(m.ctx.state).entries[0].change.state).toBe('done')
@@ -258,7 +277,7 @@ describe('a scheduled upgrade @SC-839', () => {
 
   it('tells HQ it failed and was rolled back, with why', async () => {
     await scheduleChange(m.ctx, { op: 'upgrade', target: 'hq', version: '0.2.1' }, inMinutes(60), { kind: 'machineAdmin' })
-    hqAnswers(null)
+    m.broken.add('0.2.1')
     await m.ctx.sleep(60 * MIN)
     await tickScheduled(m.ctx)
     const entry = readStore(m.ctx.state).entries[0]
@@ -269,12 +288,12 @@ describe('a scheduled upgrade @SC-839', () => {
 
   it('does not say it was put back as it was when putting it back failed too', async () => {
     await scheduleChange(m.ctx, { op: 'upgrade', target: 'hq', version: '0.2.1' }, inMinutes(60), { kind: 'machineAdmin' })
-    hqAnswers(null)
+    m.broken.add('0.2.1')
     m.ctx.backupIO.restoreDatabase = async () => { throw new Error('the database would not take the rows') }
     await m.ctx.sleep(60 * MIN)
     await tickScheduled(m.ctx)
     const reason = readStore(m.ctx.state).entries[0].notice?.reason
-    expect(reason).toContain('Putting it back failed too: the database would not take the rows')
+    expect(reason).toContain('Going back to the backup taken before the upgrade to 0.2.1 failed: the database would not take the rows')
     expect(reason).not.toContain('was put back as it was')
   })
 })

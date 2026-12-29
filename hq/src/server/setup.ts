@@ -38,7 +38,7 @@ import { startNoticeSweep } from '../notifications/noticeSweep'
 import { discardPlaintextSecrets } from './boot/discardPlaintextSecrets'
 import { ensureKernelDefinition } from '../packages/kernelPackage'
 import { ensureKernelSkills } from '../assets/templates/kernelSkills'
-import { HQ_SITE_CHANNEL_PATH } from '@agenthix/core'
+import { HQ_SITE_CHANNEL_PATH, isUpgradeTrial } from '@agenthix/core'
 import { startSiteChannel, markAllOfflineAtBoot } from '../sites/channel'
 import { startContentChannel } from '../sites/content'
 import { startFleetLinks } from '../fleet'
@@ -49,6 +49,7 @@ import { reconcileDanglingSessionsForOnlineSites } from '../sessions/danglingSes
 import { whenWaspHttpServerReady } from './waspHttpServer'
 import { registerUploadLinkRoute } from './files/uploadLinkDeps'
 import { startLivePreviewSweep } from '../livePreviews/reconcile'
+import { watchComputers } from '../computers/turns'
 import { provideLivePreviewWorkflowDelivery } from '../livePreviews/workflowSecrets'
 import { deliverLivePreviewWorkflow } from '../workflows/livePreviewRuns'
 import { startScheduler } from '../automation/scheduler'
@@ -270,6 +271,15 @@ export const setupServer: ServerSetupFn = async ({ app }) => {
     logger.error(`Org package not written: ${err instanceof Error ? err.message : String(err)}`)
   }
 
+  // While an upgrade is on trial (core's trial/setting.ts), hq has shown by here that it starts, and lets its sites reach
+  // it. All that follows cleans up, starts work or reaches people and other systems, which putting it back can't undo.
+  if (isUpgradeTrial(process.env)) {
+    await markAllOfflineAtBoot()
+    whenWaspHttpServerReady('Execution Site channel', server => startSiteChannel(server, { onTrial: true }))
+    logger.info('An upgrade is being checked: nothing else starts until that has ended.')
+    return
+  }
+
   // Content no package points at any more, kept a day for runs that started before an edit.
   startPackageContentSweep()
 
@@ -422,6 +432,8 @@ export const setupServer: ServerSetupFn = async ({ app }) => {
   // Live previews' idle stop and the openings never answered (livePreviews/reconcile.ts). Their apps are served
   // through the relays, never from hq's own origin (adr-0169).
   startLivePreviewSweep()
+  // Computers: each site's line, and what became of those it has (computers/turns.ts).
+  watchComputers()
   // A live preview's secrets reach its app's container only through the workflows' own run path (adr-0171).
   provideLivePreviewWorkflowDelivery(deliverLivePreviewWorkflow)
 }

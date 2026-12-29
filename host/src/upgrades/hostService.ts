@@ -18,7 +18,8 @@ import { hostSpec, recordHostContainer, shellCommand } from '../launcher/record'
 import { startSwitch } from '../launcher/start'
 import { MISSED_AFTER_MS } from '../scheduled/scheduler'
 import { readUpgrades } from './settings'
-import { compare, lineOf, newest, publishedVersions } from './versions'
+import { hostServiceNeeded } from './rules'
+import { compare, newest, publishedVersions } from './versions'
 
 export type HostServiceReady = {
   from: string
@@ -94,7 +95,7 @@ export async function switchHostService(ctx: Context, version?: string): Promise
  * not tried again by itself, so a scheduled upgrade the old host service runs again does not loop.
  */
 export async function moveHostServiceFirst(ctx: Context, version: string): Promise<never> {
-  const needs = `It needs the host service ${lineOf(version)} first`
+  const needs = `It needs the host service ${hostServiceNeeded(ctx, version)} first`
   if (!launcherOn(ctx)) throw new Refusal('conflict', `${needs}, and the launcher is off on this machine. To see how to switch it by hand: ${cmd('upgrades host')}`)
   const last = readSwitch(ctx.state)
   if (last && last.to === version && (last.phase === 'failed' || last.phase === 'refused') && last.endedAt

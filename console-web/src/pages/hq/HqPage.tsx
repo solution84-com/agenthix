@@ -9,8 +9,11 @@ import { useHqUpgradeUnderWay } from '../../forms/HqUpgradeNotice'
 import { navigate } from '../../router'
 import { HQ_PATH } from '../../shell/menu'
 import { useShellPanel } from '../../shell/useShellPanel'
+import { FailingBackups } from '../backups/FailingBackups'
 import type { FleetHost, FleetResponse } from '../dashboard/types'
-import { possessive, spanOf, whenIs } from '../dashboard/words'
+import { membersOf, possessive, spanOf, whenIs } from '../dashboard/words'
+import { lockOf, lockRefusal } from '../site/locked'
+import { LockedSection } from '../site/LockedSection'
 import { BackupsCard, HealthCard, ProtectionsCard, SystemCard, VersionCard } from '../site/SiteCards'
 import { EraseModal } from './EraseModal'
 import { RelayCard } from './RelayCard'
@@ -23,11 +26,12 @@ import { useHostCommand } from './useHostCommand'
  * about its own site — then the machine it runs on. Suspended or erased, the page leads with that while it lasts
  * (board *Suspend, resume and erase*).
  */
-export function HqPage({ fleet, host, now, meta, pollMs }: {
+export function HqPage({ fleet, host, now, meta, refresh, pollMs }: {
   fleet: FleetResponse
   host: FleetHost
   now: Date
   meta: ReactNode
+  refresh: () => void
   pollMs?: number
 }) {
   const address = fleet.hq?.address ?? null
@@ -41,6 +45,8 @@ export function HqPage({ fleet, host, now, meta, pollMs }: {
   const [scheduled, setScheduled] = useState(false)
   const suspendedHere = useHqSuspended()
   const upgrading = useHqUpgradeUnderWay(host)
+  const lock = lockOf(host)
+  const locked = lockRefusal(lock)
   const { openMaintenance } = useShellPanel()
 
   const install = host.figures?.installs.find(i => i.target === 'hq')
@@ -69,7 +75,7 @@ export function HqPage({ fleet, host, now, meta, pollMs }: {
   const machine = host.machineName
   const modals = (
     <>
-      <EraseModal open={dialog === 'erase'} machineName={machine} address={address} locationSet={host.figures?.backups.locationSet ?? false}
+      <EraseModal open={dialog === 'erase'} fingerprint={host.fingerprint} machineName={machine} address={address} locationSet={host.figures?.backups.locationSet ?? false}
         run={{ action: asked?.action === 'eraseLater' ? 'eraseLater' : 'erase', run: asked?.action === 'erase' || asked?.action === 'eraseLater' ? command.run : { phase: 'idle' } }}
         onErase={(request, later) => ask(later ? 'eraseLater' : 'erase', request)} onClose={() => setDialog(null)} />
     </>
@@ -119,34 +125,36 @@ export function HqPage({ fleet, host, now, meta, pollMs }: {
     )
   }
 
-  const health = hqHealth(install, host.online, !!host.figures)
+  const health = hqHealth(install, host.online, !!host.figures, lock)
   const f = host.figures
   return (
     <>
       <PageHeading
         title={title}
         badges={<>
-          {upgrading ? <StatePill tone="warning">Upgrading</StatePill> : <StatePill tone={health.tone}>{health.label}</StatePill>}
+          {upgrading && !lock?.stuck ? <StatePill tone="warning">Upgrading</StatePill> : <StatePill tone={health.tone}>{health.label}</StatePill>}
           {scheduled && <StatePill tone="warning">Erase scheduled</StatePill>}
         </>}
         meta={meta}
-        lede={[upgrading ? `Upgrading to ${upgrading.version}, asked ${whenIs(upgrading.at, now)}: HQ restarts and comes back by itself, and while it does nobody can sign in. If the new version does not come up healthy it rolls back` : health.sentence, install?.healthy && host.online ? `up ${spanOf(install.since, now)}` : null, where].filter(Boolean).join(' · ')}
+        lede={[upgrading && !lock?.stuck ? `Upgrading to ${upgrading.version}, asked ${whenIs(upgrading.at, now)}: HQ restarts and comes back by itself, and while it does nobody can sign in. If the new version does not come up healthy it rolls back` : health.sentence, install?.healthy && host.online ? `up ${spanOf(install.since, now)}` : null, where].filter(Boolean).join(' · ')}
       />
       <div className="mb-4 flex flex-wrap gap-2">
         {address && <HqLink address={address}>Open HQ ↗</HqLink>}
-        <Button variant="secondary" onClick={() => openMaintenance('hq')}>Plan maintenance…</Button>
-        <Button variant="secondary" onClick={go('backups')}>Back up now</Button>
-        <Button variant="danger" onClick={openErase}>Erase…</Button>
+        <Button variant="secondary" refusal={lock?.stuck ? undefined : locked} onClick={() => openMaintenance('hq')}>Plan maintenance…</Button>
+        <Button variant="secondary" refusal={locked} onClick={go('backups')}>Back up now</Button>
+        <Button variant="danger" refusal={locked} onClick={openErase}>Erase…</Button>
       </div>
       {modals}
       {saidNotice}
+      <LockedSection host={host} now={now} onChanged={refresh} pollMs={pollMs} />
+      <FailingBackups host={host} now={now} />
 
       <FactGroup tag="HQ" aside="what people sign in to">
         <ReachCard host={host} address={address} now={now} />
         {fleet.hqRelay && <RelayCard relay={fleet.hqRelay} />}
         <DependsCard hosts={fleet.hosts} />
         <VersionCard host={host} target="hq" now={now} />
-        <BackupsCard host={host} now={now} backupsTo={`${HQ_PATH}/backups`} next />
+        <BackupsCard host={host} members={membersOf(fleet.hosts, host.fingerprint)} now={now} backupsTo={`${HQ_PATH}/backups`} next />
         <HqSiteLine host={host} />
       </FactGroup>
       <CloudConnection org={org ?? null} />

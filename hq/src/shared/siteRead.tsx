@@ -4,6 +4,7 @@ import {
 } from '@agenthix/ui/attention'
 import { pressFailureWords } from './failureWords'
 import { isSiteUnreachable } from './siteSilence'
+import { PlaceWaits } from '../places/placeWaits'
 
 /**
  * The quiet retry for a read HQ answers from an Execution Site: a site that did not answer is not retried by the page,
@@ -13,11 +14,15 @@ export function siteReadRetry(failures: number, error: unknown): boolean {
   return !isSiteUnreachable(error) && backgroundRetry(failures, error)
 }
 
-/** HQ's words for a site that did not answer. A front door's own 503 carries none: it is HQ that gave no answer. */
-function siteWords(error: unknown): string {
+/**
+ * HQ's words for a site that did not answer, or the place's own when it knows why (`PlaceWaits`). A front door's own
+ * 503 carries none: it is HQ that gave no answer.
+ */
+function siteWords(error: unknown, waits: ((now: Date) => string) | null): string {
   const message = (error as { message?: unknown } | null)?.message
   if (typeof message !== 'string' || !message) return "The site holding it isn't answering."
-  return /^Request failed with status code/i.test(message) ? pressFailureWords(error) : message
+  if (/^Request failed with status code/i.test(message)) return pressFailureWords(error)
+  return waits ? waits(new Date()) : message
 }
 
 /**
@@ -27,17 +32,18 @@ function siteWords(error: unknown): string {
  */
 export function useSiteRead(query: BackgroundQuery, options: BackgroundReadOptions): BackgroundRead {
   const read = useBackgroundRead(query, options)
+  const waits = useContext(PlaceWaits)
   if (!isSiteUnreachable(query.error)) return read
   const action = { label: 'Try again', onClick: () => { void query.refetch() } }
   if (query.data === undefined) {
     return {
-      nudge: <Nudge place="content" title={`${options.what} could not be read`} action={action}>{siteWords(query.error)}</Nudge>,
+      nudge: <Nudge place="content" title={`${options.what} could not be read`} action={action}>{siteWords(query.error, waits)}</Nudge>,
       stale: false,
       failedWithoutData: true,
       retry: read.retry,
     }
   }
-  return { nudge: <Nudge place="meta" action={action}>{siteWords(query.error)}</Nudge>, stale: false, failedWithoutData: false, retry: read.retry }
+  return { nudge: <Nudge place="meta" action={action}>{siteWords(query.error, waits)}</Nudge>, stale: false, failedWithoutData: false, retry: read.retry }
 }
 
 /**
@@ -54,8 +60,9 @@ export function ReadNudge({ read, className = 'px-4 py-1' }: { read: BackgroundR
  * not answer in its own words, a final answer without Try again, anything else as `ReadFailure`.
  */
 export function ReadFailed({ error, what, retry }: { error: unknown; what: string; retry: () => void }): ReactNode {
+  const waits = useContext(PlaceWaits)
   if (isSiteUnreachable(error)) {
-    return <Nudge place="content" title={`${what} could not be read`} action={{ label: 'Try again', onClick: retry }}>{siteWords(error)}</Nudge>
+    return <Nudge place="content" title={`${what} could not be read`} action={{ label: 'Try again', onClick: retry }}>{siteWords(error, waits)}</Nudge>
   }
   return <ReadFailure what={what} error={error} retry={retry} />
 }

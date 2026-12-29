@@ -1,17 +1,17 @@
 /**
  * The scheduled changes a signed-in person is told of on screen (host-management spec §14): on each project of theirs
- * that runs where the change is, or on Home for a change to hq itself. Only what is ahead or going, and only the
- * kinds that pause runs for a while; never who scheduled it. The notifications (`scheduledChanges.ts`) are the
+ * that runs where the change is, or on Home for a change to hq itself. Only what is ahead, and only the
+ * kinds that pause runs for a while; never who scheduled it. One going is said by the project itself (goingChange.ts). The notifications (`scheduledChanges.ts`) are the
  * record; this is the notice the page shows until it is over or dismissed.
  */
 import { prisma } from 'wasp/server'
 import type { ScheduledChangeKind } from '@agenthix/core'
+import { PAUSING_KINDS } from './goingChange'
 import { holdEnds } from './runHold'
 import { projectsOnSite } from './scheduledChanges'
 import { sharedWorkProjectsFilter } from '../../projects/membership'
 
-const OPEN = ['scheduled', 'pausing', 'running']
-const PAUSING_KINDS: ScheduledChangeKind[] = ['upgrade', 'resize', 'restore', 'move']
+const AHEAD = ['scheduled', 'pausing']
 
 export type MemberNotice = {
   /** The change and the time it was told for, so a new time is a new notice that was not dismissed. */
@@ -31,7 +31,7 @@ export type MemberNotice = {
 
 export async function scheduledNoticesFor(userId: string, now = new Date()): Promise<MemberNotice[]> {
   const rows = (await prisma.scheduledChange.findMany({
-    where: { state: { in: OPEN }, kind: { in: PAUSING_KINDS } }, orderBy: { at: 'asc' }, include: { site: { select: { label: true } } },
+    where: { state: { in: AHEAD }, kind: { in: PAUSING_KINDS } }, orderBy: { at: 'asc' }, include: { site: { select: { label: true } } },
   })).filter(r => now.getTime() <= holdEnds(r))
   const out: MemberNotice[] = []
   for (const row of rows) {

@@ -94,9 +94,9 @@ export function OnIt({ site }: { site: SiteDetail }) {
 
 export function ScheduledChanges({ site, zone }: { site: SiteDetail; zone: string }) {
   return (
-    <Section title="Scheduled maintenance">
+    <Section title="Maintenance">
       {site.scheduled ? (
-        <Fact label="Scheduled">{scheduledSentence(site.scheduled, zone)}</Fact>
+        <Fact label={site.scheduled.going ? 'Now' : 'Scheduled'}>{scheduledSentence(site.scheduled, zone)}</Fact>
       ) : (
         <Fact label="None scheduled">Members are told on their projects when maintenance is scheduled.</Fact>
       )}

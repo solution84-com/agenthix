@@ -1,11 +1,13 @@
 import { useState, type ReactNode } from 'react'
 import { Button, HostingBadge, StatePill } from '@agenthix/ui/primitives'
 import { FactCard, FactGroup, KeyValueRow, PageHeading, Say } from '../../components'
-import { possessive } from '../dashboard/words'
+import { cardName, possessive } from '../dashboard/words'
 import type { FleetHost } from '../dashboard/types'
+import { lockOf, lockRefusal } from '../site/locked'
 import { useHost, useHostRead } from '../site/useHost'
 import { CloudOfferLine } from '../../cloud/CloudOfferLine'
 import { LocationCommand, TakeOutcome } from './BackupParts'
+import { HourlyCard, hourlyWords } from './hourly'
 import { useTakeBackup } from './commands'
 import { ExportPanel } from './ExportPanel'
 import { NightsCard } from './NightsCard'
@@ -29,20 +31,22 @@ export function SiteBackupsPage({ fingerprint, exporting = false, pollMs }: { fi
   }
   if (!host) return null
   const now = state.phase === 'ready' ? state.readAt : state.phase === 'failed' ? state.readAt ?? new Date() : new Date()
-  return <SiteBackups host={host} now={now} pollMs={pollMs} refresh={state.refresh} meta={read.nudge} exportFirst={exporting} />
+  return <SiteBackups host={host} members={state.phase === 'loading' ? [] : state.around.members} now={now} pollMs={pollMs} refresh={state.refresh} meta={read.nudge} exportFirst={exporting} />
 }
 
-function SiteBackups({ host, now, pollMs, refresh, meta, exportFirst }: { host: FleetHost; now: Date; pollMs?: number; refresh: () => void; meta: ReactNode; exportFirst: boolean }) {
-  const [exporting, setExporting] = useState(exportFirst && host.online)
+function SiteBackups({ host, members, now, pollMs, refresh, meta, exportFirst }: { host: FleetHost; members: FleetHost[]; now: Date; pollMs?: number; refresh: () => void; meta: ReactNode; exportFirst: boolean }) {
+  const [exporting, setExporting] = useState(exportFirst && host.online && !lockOf(host))
   const take = useTakeBackup(host.fingerprint, pollMs, refresh)
   const w = siteBackupWords(host, now)
+  const hourly = hourlyWords(host, members, now)
   const hq = carriesHq(host)
-  const title = `${possessive(hq ? 'HQ' : host.machineName)} backups`
+  const title = `${possessive(hq ? 'HQ' : cardName(host))} backups`
   const warning = exportWarning(host, now)
   const offline = host.online ? undefined : {
     reason: `${host.machineName} is not answering, so it cannot be asked to back up or export now.`,
     detail: `${host.machineName} is not answering, so it cannot be asked to back up or export now. It keeps backing up on its own each night.`,
   }
+  const refusal = offline ?? lockRefusal(lockOf(host))
   const b = host.figures?.backups
   return (
     <>
@@ -59,11 +63,12 @@ function SiteBackups({ host, now, pollMs, refresh, meta, exportFirst }: { host: 
         <>
           {warning && <div className="mb-3 max-w-3xl"><Say warn>{warning}</Say></div>}
           <div className="mb-4 flex flex-wrap items-center gap-2">
-            <Button variant="secondary" onClick={take.take} refusal={offline} disabled={host.online && take.state.phase === 'working'}>{take.state.phase === 'working' ? `Taking a sealed backup on ${host.machineName}…` : 'Take a backup now'}</Button>
-            <Button variant="secondary" onClick={() => { take.reset(); setExporting(true) }} refusal={offline} disabled={host.online && take.state.phase === 'working'}>Export a backup…</Button>
+            <Button variant="secondary" onClick={take.take} refusal={refusal} disabled={host.online && take.state.phase === 'working'}>{take.state.phase === 'working' ? `Taking a sealed backup on ${host.machineName}…` : 'Take a backup now'}</Button>
+            <Button variant="secondary" onClick={() => { take.reset(); setExporting(true) }} refusal={refusal} disabled={host.online && take.state.phase === 'working'}>Export a backup…</Button>
           </div>
           <TakeOutcome state={take.state} />
           <FactGroup tag="Backups" name={host.machineName} aside="each machine backs up on its own">
+            {hourly && <HourlyCard words={hourly} />}
             <NightsCard host={host} summary={w.last} schedule={w.schedule} aside={<StatePill tone={w.pill.tone}>{w.pill.label}</StatePill>} />
             <FactCard title="Backup location" aside={b ? <StatePill tone={b.locationSet ? 'neutral' : 'warning'}>{b.locationSet ? 'Set' : 'Not set'}</StatePill> : undefined}>
               {!b ? <p className="text-small text-text-secondary">Waiting for its first figures.</p> : b.locationSet ? (

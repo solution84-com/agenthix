@@ -7,17 +7,21 @@ import { postAndFollow } from '../api/command'
 import { becauseOf } from '../api/quietRead'
 import { useSearchParam } from '../router'
 import type { FleetHost } from '../pages/dashboard/types'
+import { cardName } from '../pages/dashboard/words'
 import { locationWords, nightLabel, nightName, useNights, whereWords } from '../pages/backups/nights'
+import { lockOf } from '../pages/site/locked'
 import { useDraft, useDraftsAlive } from './drafts'
 import { MaintenanceEnding } from './MaintenanceEnding'
 import { useWhenChoice, type ChangeRun } from './useChangeCommand'
 
 /** The words of what a restore does, in order, for HQ with its own site or for a site alone. */
-export function restoreSteps(hq: boolean, machineName: string, night: string | null): string[] {
-  const thing = hq ? 'HQ and its own site' : `The site ${machineName}`
+export function restoreSteps(hq: boolean, siteName: string, night: string | null, stuck = false): string[] {
+  const thing = hq ? 'HQ and its own site' : `The site ${siteName}`
   const to = night ? `the night of ${nightName(night)}` : 'that night'
   return [
-    `What is there now is backed up first, so this restore can be undone: that backup is listed here afterwards.`,
+    stuck
+      ? 'What is there now is backed up first if it is whole. If it is not, the backup taken before the change that did not end stays the one to go back to.'
+      : `What is there now is backed up first, so this restore can be undone: that backup is listed here afterwards.`,
     `${thing} ${hq ? 'are' : 'is'} stopped, restored to ${to}, and started again.`,
     hq
       ? 'Anything done in HQ since that night is lost: accounts, projects, runs and settings go back to how they were.'
@@ -38,6 +42,8 @@ const LOCATION_NOW = "A copy in the backup location is restored now, with its ke
  */
 export function RestoreChange({ host, pollMs = 1500 }: { host: FleetHost; pollMs?: number }) {
   const hq = host.hqMachine
+  // As it was when this was opened: what is said goes with what was asked.
+  const [stuck] = useDraft('stuck', !!lockOf(host)?.stuck)
   const nights = useNights(host.fingerprint)
   const asked = useSearchParam('night')
   const [chosenId, setChosen] = useDraft<string | null>('night', asked)
@@ -83,7 +89,7 @@ export function RestoreChange({ host, pollMs = 1500 }: { host: FleetHost; pollMs
 
   // HQ stops while it is restored, and the Fleet Console reaches HQ's machine through HQ: going quiet once asked is it.
   const quiet = hq && askedNow && run.phase === 'working' && askedOnline.current && !host.online
-  const thing = hq ? 'HQ' : host.machineName
+  const thing = hq ? 'HQ' : cardName(host)
 
   return (
     <form onSubmit={submit} noValidate aria-label="Restore a backup">
@@ -102,7 +108,7 @@ export function RestoreChange({ host, pollMs = 1500 }: { host: FleetHost; pollMs
           </>
         )}
         <ol aria-label="What happens" className="flex list-decimal flex-col gap-1.5 pl-5 text-small text-text-primary">
-          {restoreSteps(hq, host.machineName, chosen?.night ?? null).map(s => <li key={s}>{s}</li>)}
+          {restoreSteps(hq, cardName(host), chosen?.night ?? null, stuck).map(s => <li key={s}>{s}</li>)}
         </ol>
         {fromLocation && (
           <FormField label="The backup location's key" htmlFor="restore-key" error={errors.key}
@@ -116,8 +122,8 @@ export function RestoreChange({ host, pollMs = 1500 }: { host: FleetHost; pollMs
       </div>
       <MaintenanceEnding idPrefix="restore-when" laterHint={laterHint(host.figures?.backups.nightlyAt)} machineName={host.machineName} when={when} onWhen={setWhen} whenError={errors.when}
         run={run} danger refusedTitle="Not restored" nowOnly={fromLocation ? LOCATION_NOW : undefined}
-        nowHint={`Now: what is there is backed up, then ${thing} is restored to that night. Members are not told before.`}
-        done={{ title: 'Restored.', text: `${thing} is back to the night of ${chosen ? nightName(chosen.night) : 'the night chosen'}, and running. The state just before it is kept as a backup taken before a restore.` }} />
+        nowHint={`Now: ${stuck ? '' : 'what is there is backed up, then '}${thing} is restored to that night. Members are not told before.`}
+        done={{ title: 'Restored.', text: `${thing} is back to the night of ${chosen ? nightName(chosen.night) : 'the night chosen'}, and running.${stuck ? '' : ' The state just before it is kept as a backup taken before a restore.'}` }} />
     </form>
   )
 }

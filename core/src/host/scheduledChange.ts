@@ -59,6 +59,8 @@ export type ScheduledChange = {
   detail: string | null
   /** About how long it takes, in minutes, for the notice's "for about 20 minutes"; null when not known. */
   expectedMinutes: number | null
+  /** It began as a person asked for it, so nobody was told ahead, and nobody is told after. Its end is told all the same, for what waits. */
+  atOnce?: true
 }
 
 /** What happened to the change, which is why this notice was sent. */
@@ -132,6 +134,7 @@ function parseChange(v: unknown): ScheduledChange | null {
     detail: text(r.detail),
     expectedMinutes: typeof r.expectedMinutes === 'number' && Number.isInteger(r.expectedMinutes) &&
       r.expectedMinutes > 0 && r.expectedMinutes <= MAX_MINUTES ? r.expectedMinutes : null,
+    ...(r.atOnce === true ? { atOnce: true as const } : {}),
   }
 }
 

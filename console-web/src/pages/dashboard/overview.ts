@@ -22,7 +22,7 @@ export const changeWords = (c: ScheduledChange): string => `${KIND[c.kind]}${c.d
 
 const STATE_WORDS: Record<Exclude<HostState, 'empty'>, string> = {
   healthy: 'healthy', starting: 'starting', attention: 'needs attention', left: 'needs attention', notAnswering: 'needs attention',
-  moving: 'moving', stopped: 'stopped', notHeard: 'not heard from',
+  moving: 'moving', leaving: 'healthy', locked: 'locked', stopped: 'stopped', notHeard: 'not heard from',
 }
 
 export type Overview = {
@@ -38,7 +38,7 @@ export function overviewOf(all: FleetHost[], now: Date): Overview {
   // A machine with no site — or one still receiving its site — is no site: it counts in no tile, and its backup log
   // may be an earlier site's.
   const hosts = all.filter(runsSite)
-  const empty = all.length - hosts.length
+  const empty = all.filter(h => !runsSite(h) && !h.memberOf).length
   const counts = new Map<string, number>()
   const reasons: Overview['attention']['reasons'] = []
   for (const h of hosts) {
@@ -48,7 +48,7 @@ export function overviewOf(all: FleetHost[], now: Date): Overview {
     counts.set(key, (counts.get(key) ?? 0) + 1)
     if (words.attention) reasons.push({ siteName: h.siteName, reason: words.attention })
   }
-  const order = ['healthy', 'needs attention', 'starting', 'moving', 'stopped', 'not heard from']
+  const order = ['healthy', 'needs attention', 'starting', 'moving', 'locked', 'stopped', 'not heard from']
   const breakdown = [
     ...order.filter(k => counts.has(k)).map(k => `${counts.get(k)} ${counts.get(k) === 1 ? k : k.replace(/^needs /, 'need ')}`),
     ...(empty > 0 ? [`${empty} ${empty === 1 ? 'machine' : 'machines'} with no site`] : []),

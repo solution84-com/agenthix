@@ -20,7 +20,6 @@ vi.mock('../../../server/socket', () => ({ emitTaskUpdated: vi.fn() }))
 import type { ScheduledChangeNotice } from '@agenthix/core'
 import { cancelledRuns, cancelRun } from '../../../test/fakes/siteRuntimeStore'
 import { recordScheduledChangeNotice } from '../scheduledChanges'
-import { SCHEDULED_CHANGE_REASON_PREFIX } from '../noticeWords'
 
 let seq = 0
 const uniq = (p: string) => `${p}-${++seq}-${Date.now()}`
@@ -62,10 +61,10 @@ describe('task runs around a scheduled change @SC-932', () => {
     const { site, task, runId, session } = await runningTask('1.0')
     await recordScheduledChangeNotice(pausing(uniq('c')), { from: 'site', siteId: site.siteId })
 
-    expect(cancelledRuns).toEqual([{ siteId: site.siteId, runId, reason: 'paused', by: `the scheduled upgrade of ${site.label}` }])
+    expect(cancelledRuns).toEqual([{ siteId: site.siteId, runId, reason: 'paused', by: `the upgrade of ${site.label}` }])
     const row = await prisma.task.findUniqueOrThrow({ where: { id: task.id } })
     expect(row).toMatchObject({ runState: 'RUN_ACTIVE', runId })
-    expect(row.runStateReason).toBe(`Pausing for the scheduled upgrade of ${site.label}: it stops at the end of its current step, and carries on by itself when that is done.`)
+    expect(row.runStateReason).toBe(`Pausing for the upgrade of ${site.label}: it stops at the end of its current step, and carries on by itself when that is done.`)
     // Marked only once the run has paused (taskStatusListener.ts): it may yet finish on its own.
     expect(await marked(session.id)).toBe(false)
   })
@@ -75,7 +74,7 @@ describe('task runs around a scheduled change @SC-932', () => {
     cancelRun.mockRejectedValueOnce(new Error('unknown reason'))
     await recordScheduledChangeNotice(pausing(uniq('c')), { from: 'site', siteId: site.siteId })
 
-    expect(cancelledRuns).toEqual([{ siteId: site.siteId, runId, by: `the scheduled upgrade of ${site.label}` }])
+    expect(cancelledRuns).toEqual([{ siteId: site.siteId, runId, by: `the upgrade of ${site.label}` }])
     expect(await prisma.task.findUniqueOrThrow({ where: { id: task.id } })).toMatchObject({ runState: 'RUN_QUEUED', runId: null })
     expect(await marked(session.id)).toBe(true)
   })

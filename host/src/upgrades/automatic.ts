@@ -8,7 +8,10 @@ import type { ScheduledChange } from '@agenthix/core'
 import { installed, type Context } from '../service/context'
 import { cancelScheduled, changeScheduled, listScheduled, scheduleChange } from '../scheduled/scheduler'
 import { isPublishedVersion } from '../images/published'
-import { finishUnderWay } from './upgrade'
+import { launcherOn } from './hostService'
+import { hostServiceBehind } from './rules'
+import { readLock } from '../lifecycle/lock'
+import { anySuspended } from '../lifecycle/suspend'
 import { nextWindowStart, readUpgrades, writeUpgrades, type LastCheck, type MaintenanceWindow } from './settings'
 import { isFixOf, newest, PARTS_OF, publishedVersions, sameLine } from './versions'
 
@@ -48,12 +51,13 @@ const automaticAhead = (ctx: Context): ScheduledChange[] => {
 export async function scheduleFix(ctx: Context, versions: string[]): Promise<ScheduledChange | null> {
   const s = readUpgrades(ctx.state)
   const target = upgradeTarget(ctx)
-  if (!s.auto || !target) return null
+  if (!s.auto || !target || anySuspended(ctx)) return null
   const current = installed(ctx)[target]!.settings.version
   const host = ctx.machine.hostServiceVersion
   if (!isPublishedVersion(current) || !isPublishedVersion(host)) return null
   const fix = newest(versions.filter(v => isFixOf(v, current) && sameLine(v, host) && !s.rolledBack.includes(`${target}@${v}`)))
-  if (!fix) return null
+  // Scheduled where the host service can move itself first; elsewhere a person switches it, then the fix comes.
+  if (!fix || (hostServiceBehind(ctx, fix) && !launcherOn(ctx))) return null
   if (listScheduled(ctx).some(c => c.kind === 'upgrade' && c.target === target)) return null
   const at = nextWindowStart(s.window, ctx.now(), FIX_NOTICE_MS)
   const change = await scheduleChange(ctx, { op: 'upgrade', target, version: fix }, at.toISOString(), WINDOW)
@@ -64,11 +68,10 @@ export async function scheduleFix(ctx: Context, versions: string[]): Promise<Sch
   return change
 }
 
-/** One pass: finishes an upgrade a restart cut short, then looks for a fix and schedules it. */
+/** One pass: looks for a fix and schedules it. */
 export async function upgradesTick(ctx: Context): Promise<void> {
-  await finishUnderWay(ctx)
   const { versions } = await checkPublished(ctx)
-  await scheduleFix(ctx, versions)
+  if (!readLock(ctx)) await scheduleFix(ctx, versions)
 }
 
 /**

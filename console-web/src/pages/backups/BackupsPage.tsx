@@ -5,6 +5,7 @@ import { navigate } from '../../router'
 import { useFleet, useFleetRead } from '../dashboard/useFleet'
 import type { FleetHost } from '../dashboard/types'
 import { runsSite } from '../dashboard/words'
+import { lockOf, lockRefusal } from '../site/locked'
 import { TakeOutcome } from './BackupParts'
 import { useTakeBackup } from './commands'
 import { backupsLede, carriesHq, siteBackupWords } from './words'
@@ -49,7 +50,7 @@ function BackupRow({ host, now, pollMs, onTaken }: { host: FleetHost; now: Date;
   const take = useTakeBackup(host.fingerprint, pollMs, onTaken)
   const nameId = useId()
   const busy = take.state.phase === 'working'
-  const refusal = w.canAsk ? undefined : { reason: `${host.machineName} is not answering, so it cannot be asked to back up or export now.` }
+  const refusal = w.canAsk ? lockRefusal(lockOf(host)) : { reason: `${host.machineName} is not answering, so it cannot be asked to back up or export now.` }
   return (
     <article aria-label={w.name} className="mb-2 rounded-[14px] border border-border bg-card">
       <div className="flex flex-wrap items-center gap-3 pr-5">

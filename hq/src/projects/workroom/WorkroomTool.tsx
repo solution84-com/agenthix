@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useContext, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import {
   useAction, useQuery, getWorkroom, reorderWorkroomAgents, runTask, startAgentInProject, startAllAgents, stopAgentInProject,
@@ -9,6 +9,7 @@ import { Button, EmptyState, Scorecards, UnansweredSitesNotice, FOCUS_RING } fro
 import { useMayWork, useWhyNotWork } from '../../shared/hooks/useMayWork'
 import { usePhoneActions, type PhoneAction } from '../../shared/layouts/phoneActions'
 import { unansweredSitesCopy } from '../../shared/siteSilence'
+import { PlaceWaits } from '../../places/placeWaits'
 import { AgentCards, type CardEntry } from './AgentCards'
 import type { CardControls } from './AgentCard'
 import { StartAgentDialog, StartAllDialog } from './StartDialogs'
@@ -38,6 +39,7 @@ export function WorkroomTool({ projectId, projectKey, projectName, isProjectAdmi
   projectName: string
   isProjectAdmin: boolean
 }) {
+  const waits = useContext(PlaceWaits)
   const navigate = useNavigate()
   const { now, todayFrom } = useWorkroomClock()
   const query = useQuery(getWorkroom, { projectId, todayFrom })
@@ -138,7 +140,7 @@ export function WorkroomTool({ projectId, projectKey, projectName, isProjectAdmi
 
         {read.nudge}
         <PageRoleLine projectId={projectId} when={!!viewer} className="pt-2" />
-        <UnansweredSitesNotice copy={unansweredSitesCopy(room.unanswered, "today's runs")} className="mt-3" />
+        <UnansweredSitesNotice copy={unansweredSitesCopy(room.unanswered, "today's runs", waits)} className="mt-3" />
         <Scorecards label="Runs today" items={cards} className="pt-4 max-lg:pt-3" />
         <div className="mt-4 border-t border-border-subtle" />
 

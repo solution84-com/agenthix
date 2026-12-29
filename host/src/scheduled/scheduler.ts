@@ -235,20 +235,33 @@ export async function tickScheduled(ctx: Context): Promise<void> {
       runner.check(ctx, request)
       // What it said it waits for may have ended since: it says so before it runs, and again as it waits.
       if (runner.holdsMachine) await waiting(ctx, id, holding())
-      await runner.run(ctx, request, holder => waiting(ctx, id, holder))
+      await runner.run(ctx, request, holder => waiting(ctx, id, holder), id)
     } catch (err) {
       failure = err instanceof Error ? err.message : String(err)
       partway = err instanceof EndedPartway
     }
     await withStore(ctx.state, file => {
       const entry = file.entries.find(e => e.change.id === id)
-      if (!entry) return
-      const done = ctx.now()
-      if (failure === null) end(entry, 'done', 'completed', done)
-      else end(entry, 'rolledBack', 'failed', done, `${cap(changeName(entry.change, true))} did not complete${partway ? '' : ', and was put back as it was'}: ${failure}`)
+      if (entry && !entry.endedAt) endRun(entry, failure, partway, ctx.now())
     }).finally(() => running.delete(key))
     await deliverNotices(ctx).catch(() => {})
   }
+}
+
+function endRun(entry: ScheduledEntry, failure: string | null, partway: boolean, now: Date): void {
+  if (failure === null) end(entry, 'done', 'completed', now)
+  else end(entry, 'rolledBack', 'failed', now, `${cap(changeName(entry.change, true))} did not complete${partway ? '' : ', and was put back as it was'}: ${failure}`)
+}
+
+/**
+ * Ends the change `id` while its lock (`lifecycle/lock.ts`) still holds, so that a restart right after the unlock never
+ * runs it a second time, over what people did since. `failure`: why it was undone.
+ */
+export async function endLocked(ctx: Context, id: string, failure: string | null): Promise<void> {
+  await withStore(ctx.state, (file) => {
+    const entry = file.entries.find(e => e.change.id === id)
+    if (entry && !entry.endedAt) endRun(entry, failure, false, ctx.now())
+  })
 }
 
 /** Tells hq and the Fleet Console that a change that is due waits for what holds the machine, and when it no longer does. */

@@ -20,7 +20,7 @@ import type { OverrideBoundary } from './overrides/agentOverrideService'
 import { chooseBoundaryRun, type RunChoice } from './runModel'
 import { parseChoiceValue } from '../conversations/access/talkingModel'
 import * as siteRuntimeStore from '../sessions/siteRuntimeStore'
-import { takePausedMark } from '../sites/scheduled/runHold'
+import { readPausedMark } from '../sites/scheduled/runHold'
 import { resolveSiteIdForTask } from './dispatchSiteResolution'
 import { Logger } from '../server/utils/logger'
 
@@ -72,15 +72,15 @@ async function replaceTaskSession(taskId: string, session: AgentSession): Promis
 }
 
 /**
- * Readies the task's session for a run on `choice` before it is opened (dispatchService.ts's upsert): takes off the
- * mark of a run paused for a scheduled change, replaces a session on another runtime that nothing carries on in, and
- * gives a session it keeps on the run's runtime the run's model — the credential is resolved for the session's model.
+ * Readies the task's session for a run on `choice` before it is opened (dispatchService.ts's upsert): replaces a
+ * session on another runtime that nothing carries on in, and gives a session it keeps on the run's runtime the run's
+ * model — the credential is resolved for the session's model.
  * Returns whether the last run had paused.
  */
 export async function readyTaskSession(taskId: string, choice: TaskRunChoice): Promise<{ paused: boolean }> {
   const existing = await prisma.agentSession.findUnique({ where: { taskId } })
   if (!existing) return { paused: false }
-  const { session, paused } = await takePausedMark(existing)
+  const { session, paused } = readPausedMark(existing)
   const sessionRuntime = session.runtime ?? choice.runtime
   if (sessionRuntime !== choice.runtime) {
     const newestRun = paused ? null : await newestRunOf(taskId, session.id)

@@ -20,7 +20,8 @@
  *     or ended on a tool request     → RUN_BLOCKED, with the reason (both, when
  *                                      it was both); its person is told
  *                                      (taskWaitingNotification.ts)
- *   - paused for a scheduled change  → RUN_QUEUED, waiting for the change, its
+ *   - paused for a change to its site,
+ *     or a move of its files         → RUN_QUEUED, with the run's own reason, its
  *                                      conversation marked to carry on
  *                                      (sites/scheduled/runHold.ts)
  *
@@ -52,7 +53,7 @@ import { nudgeScheduler } from '../automation/schedulerNudge'
 import { notifyBoardsOfTasks } from '../projects/boardNotify'
 import { notifyApprovalWaiting } from './approvalNotification'
 import { notifyTaskWaiting } from './taskWaitingNotification'
-import { PAUSED_WAITING_REASON, markTaskConversationPaused, pausedTaskReason } from '../sites/scheduled/runHold'
+import { markTaskConversationPaused } from '../sites/scheduled/runHold'
 import { shortRunSentence, siteNameOf } from '../sites/resources/runResourceWords'
 import { recordTaskActivity } from '../projects/taskActivity'
 import { approvalReasonOfRun } from './approvalReason'
@@ -87,8 +88,9 @@ export function settledRunState(e: RunStatusEvent): { runState: TaskRunState; re
   }
   // Retrying a run stopped at its limit would only reach the limit again.
   if (e.status === 'CANCELLED' && isRunLimitReason(e.error)) return { runState: 'RUN_BLOCKED', reason: e.error }
-  // Paused at the end of a step for a scheduled change: it waits, and carries on afterwards.
-  if (e.status === 'CANCELLED' && isRunPausedReason(e.error)) return { runState: 'RUN_QUEUED', reason: PAUSED_WAITING_REASON }
+  // Paused for a change to its site or a move of its files: it waits, and carries on afterwards. The reason begins as
+  // the run's own does, by which what ends the wait finds it (TaskRunner's drain, runHold's `waitingFor`).
+  if (e.status === 'CANCELLED' && isRunPausedReason(e.error)) return { runState: 'RUN_QUEUED', reason: `${e.error} It carries on by itself.` }
   if (e.status === 'FAILED') return { runState: 'RUN_FAILED', reason: e.error ?? 'run failed' }
   return { runState: 'RUN_NONE', reason: null }
 }
@@ -127,7 +129,6 @@ async function processTaskStatus(e: RunStatusEvent, taskId: string, siteId: stri
   // A run that asked another agent or a person waits, its session kept, and is woken with the answer (agent conversations).
   const awaited = await answersAwaitedBy(taskId, e)
   const settled = awaited ?? settledRunState(e)
-  if (settled.runState === 'RUN_QUEUED') settled.reason = await pausedTaskReason(siteId)
   // A run that stopped for lack of resources says so, with the limit it hit and who was told (spec §10).
   if (settled.runState === 'RUN_FAILED' && e.resource) settled.reason = shortRunSentence(e.resource, await siteNameOf(siteId)) ?? settled.reason
   const { count } = await prisma.task.updateMany({

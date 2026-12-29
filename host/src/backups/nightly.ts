@@ -11,6 +11,8 @@
  */
 import type { Context } from '../service/context'
 import { installed } from '../service/context'
+import { readLock } from '../lifecycle/lock'
+import { restorePartway } from './partway'
 import { BackupStore } from './store'
 import { anySuspended } from '../lifecycle/suspend'
 import { exclusive, holding, nightOf, takeBackup } from './take'
@@ -53,6 +55,8 @@ export async function nightlyTick(ctx: Context): Promise<boolean> {
   if (isDemoInstallation(ctx.state)) return false
   // Stopped databases cannot be dumped; the night is left untried, so a resume soon enough still backs up.
   if (anySuspended(ctx)) return false
+  // Half of a restore or of an upgrade is no backup, and would push a good night out.
+  if (restorePartway(ctx) || readLock(ctx)) return false
   const store = new BackupStore(ctx.state)
   const now = ctx.now()
   const time = store.time()
@@ -86,7 +90,7 @@ export async function nightlyTick(ctx: Context): Promise<boolean> {
   store.record({ triedNight: night })
   const before = JSON.stringify(store.log().last ?? null)
   try {
-    await exclusive('backup', () => takeBackup(ctx, 'nightly'))
+    await exclusive(ctx, 'backup', () => takeBackup(ctx, 'nightly'))
     return true
   } catch (err) {
     // A backup that fails part-way is logged by takeBackup; one refused before it began is logged here.

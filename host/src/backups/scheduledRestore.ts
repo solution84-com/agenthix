@@ -8,9 +8,13 @@ import type { BackupSource, HostTarget } from '@agenthix/core'
 import { installed, type Context } from '../service/context'
 import { Refusal } from '../owner/results'
 import { registerScheduledChange } from '../scheduled/registry'
+import { readLock } from '../lifecycle/lock'
+import { stepsOf } from '../lifecycle/steps'
+import { endLock } from '../lifecycle/underLock'
+import { hasEnded } from '../scheduled/store'
 import { restoreHere } from './restore'
 import { BackupStore, isBackupFileName } from './store'
-import { nightOf } from './take'
+import { exclusive, nightOf } from './take'
 
 /** How long a restore due now waits for a backup or another restore that holds the machine, such as the nightly one. */
 const BUSY_WAIT_MS = 30 * 60_000
@@ -50,12 +54,16 @@ registerScheduledChange('backup.restore', {
     checkRestoreTarget(ctx, r.target)
     if (!onMachine(ctx, backupId)) throw new Refusal('not_found', `There is no such backup on ${ctx.machine.name}: it may have been removed as older nights are. Nothing was changed.`)
   },
-  run: async (ctx, r) => {
+  run: async (ctx, r, _waiting, id) => {
     const { name } = onMachine(ctx, machineSource(r.source).backupId)!
     const until = ctx.now().getTime() + BUSY_WAIT_MS
     for (;;) {
       try {
-        await restoreHere(ctx, { kind: 'machine', name }, undefined, () => {})
+        // A restart cut it short: that one is ended, and only one that had changed nothing is done anew.
+        const mine = readLock(ctx)
+        if (mine?.scheduled === id) await exclusive(ctx, 'restore', () => endLock(ctx, mine.id, stepsOf(ctx, 'Restore')), { lockIsMine: true })
+        if (hasEnded(ctx.state, id)) return
+        await restoreHere(ctx, { kind: 'machine', name }, undefined, () => {}, id)
         return
       } catch (err) {
         if (!(err instanceof Refusal && err.code === 'busy') || ctx.now().getTime() >= until) throw err

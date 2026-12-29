@@ -44,6 +44,13 @@ Agenthix, not for its developers. The rule for when an entry is written is in
   `DOCKER_AUTH_CONFIG`, `DOCKER_DEFAULT_PLATFORM`, `DOCKER_CUSTOM_HEADERS`, and any that starts with `DOCKER_CLI_` or
   `DOCKER_CONTENT_TRUST`. `DOCKER_HOST` was refused already. A workflow that uses one no longer starts: add the variable under
   another name, and approve a version that uses it.
+- **An upgrade or a restore that goes wrong is taken back.** HQ or the site is locked and its agents stopped, a
+  backup is taken and checked, and nobody is let in until what was changed runs well. Otherwise it goes back by itself. HQ's address shows
+  a page meanwhile, and tasks whose agents were stopped start again by themselves. If it can't go back, it stays locked and says why:
+  `agenthix hq unlock` tries again, and `agenthix hq restore` lets you choose a backup.
+- **A project's page says why its runs wait** while its site is upgraded or restored, or its files move to another machine, and since
+  when. Tasks that wait start again by themselves.
+- **An HQ or a site that is suspended isn't upgraded or restored** until it is resumed.
 - **A Mac is for one person, and Windows isn't supported yet.** Teams run HQ on Linux. An installation moves from a Mac to
   Linux by backup and restore.
 - **"For" on a task is now Owner**, and anyone who works in the project can change it. An agent doesn't start with a new owner's access until they have read the task, unless they took it themselves.
@@ -62,6 +69,8 @@ Agenthix, not for its developers. The rule for when an entry is written is in
   their access.
 - **Closing a project that fails part-way leaves it as it was**: open, with its tasks back in line and their start times kept.
 - **One skill proposal can't be published twice** when two reviewers accept it at the same moment.
+- **A restore that stops partway can be run again.** The machine no longer counts as installed, and `agenthix status` says what to do instead of suggesting an install.
+- **A restore says how to give HQ this machine's address**, where HQ's was the number of the machine it came from.
 - **A workflow run ends in HQ even when some of its output could not be scanned for secrets.** It used to stay running.
 - **The limit of 24 unsent photos and files holds** when several are uploaded at once.
 - **Removing someone from a closed project no longer asks where their tasks go**: they wait, as the project does.
@@ -69,6 +78,7 @@ Agenthix, not for its developers. The rule for when an entry is written is in
 - **A request that reaches a closed conversation is declined at once**, and after HQ restarts a read you had approved runs without asking again.
 - **A refused request to another agent leaves no empty conversation behind.**
 - **A restored night stays as it was restored**, also when an upgrade before it had failed and could not be put back.
+- **HQ or a site doesn't move while an upgrade of it has not ended**; it says how to end it first.
 - **A malformed New project request gets a clear refusal** instead of a server error.
 - **A task held because its person lost access needs only the project's admins.** It no longer counts as needing the
   person who lost access, nor in the counts across projects; its admins see it in that project's Workroom, boards and card.

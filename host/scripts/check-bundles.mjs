@@ -10,12 +10,16 @@ import path from 'node:path'
 const dist = path.resolve(import.meta.dirname, '..', 'dist')
 const LOAD_FAILURE = /Dynamic require|is not supported|ERR_MODULE_NOT_FOUND|ERR_REQUIRE|SyntaxError|ReferenceError|Cannot find (module|package)/
 // How each bundle may end on its own, before the kill, with nothing to run against: host.js refuses to start with its
-// own words (no figures volume, no Docker), launcher.js with its usage (no command), cli.js prints its help. Any other
-// early end, such as a TypeError thrown at load, is a failure the fixed list above does not name.
+// own words (no figures volume, no Docker), launcher.js with its usage (no command), cli.js prints its help,
+// admission.js finds no certificate, files.js is told no folder,
+// waiting.js nothing to say. Any other early end, such as a TypeError thrown at load, is a failure the fixed list above does not name.
 const MAY_END = {
   'host.js': { code: 1, says: /The host service could not start:/ },
   'launcher.js': { code: 2 },
   'cli.js': { code: 0 },
+  'admission.js': { code: 1, says: /ENOENT.*\/etc\/admission\/tls\.crt/ },
+  'files.js': { code: 1, says: /SITE_ROOT is not/ },
+  'waiting.js': { code: 1, says: /It was not told/ },
 }
 const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'host-bundles-'))
 
@@ -37,7 +41,7 @@ function start(bundle) {
 
 let failed = false
 try {
-  for (const bundle of ['host.js', 'launcher.js', 'cli.js']) {
+  for (const bundle of ['host.js', 'launcher.js', 'cli.js', 'admission.js', 'files.js', 'waiting.js']) {
     const { output, endedBy } = await start(bundle)
     const failure = output.split('\n').find(line => LOAD_FAILURE.test(line))
     const may = MAY_END[bundle]

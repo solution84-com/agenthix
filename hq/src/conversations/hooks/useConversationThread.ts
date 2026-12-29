@@ -1,10 +1,12 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import {
   useQuery, getConversation, getConversationMessages, sendConversationMessage, stopConversationTurn,
   sendWaitingConversationMessageNow, cancelWaitingConversationMessage, switchConversationAccess,
   getConversationActivity, answerConversationApproval, cancelConversationOperation,
 } from 'wasp/client/operations'
 import { useSocket } from 'wasp/client/webSocket'
+import { PlaceWaits } from '../../places/placeWaits'
+import { isSiteUnreachable } from '../../shared/siteSilence'
 import { isRemoval } from './removal'
 import type { AttachmentView, ConversationPartRef, PickedSkill } from '@agenthix/core'
 import {
@@ -63,6 +65,7 @@ export function useConversationThread(conversationId: string) {
   const [pressHeld, setPressHeld] = useState(false)
   // Why the message in the box was not sent: said in the box's own slot, the words kept in it.
   const [sendError, setSendError] = useState<string | null>(null)
+  const waits = useContext(PlaceWaits)
   const [sending, setSending] = useState(false)
   const [answering, setAnswering] = useState(false)
   const [liveLines, setLiveLines] = useState<LiveLines>({})
@@ -297,13 +300,13 @@ export function useConversationThread(conversationId: string) {
     try {
       await post(text, skill, shared, comments, to)
     } catch (err) {
-      setSendError(actionErrorText(err))
+      setSendError(waits && isSiteUnreachable(err) ? waits(new Date()) : actionErrorText(err))
       return false
     }
     // Sent: a re-read that fails now is quiet, never "Not sent", so the message is not sent twice.
     reread()
     return true
-  }, [post, reread])
+  }, [post, reread, waits])
 
   /**
    * The viewer lost these channels: nothing the screen holds may stay, so every record, the reply being written and

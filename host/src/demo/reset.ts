@@ -125,7 +125,7 @@ export async function resetDemo(ctx: Context, confirmed: boolean, progress: (p: 
   if (resetting) throw new Refusal('busy', 'The demo is already being reset. Wait for it to finish.')
   resetting = true
   try {
-    await exclusive('demo reset', () => removeAndStart(ctx, progress))
+    await exclusive(ctx, 'demo reset', () => removeAndStart(ctx, progress))
   } finally {
     resetting = false
   }

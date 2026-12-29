@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type ReactNode } from 'react'
+import { useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router'
 import { useAction, useQuery, approveManifest, getRunPage, rejectManifest, runTask, stopTask, stopTaskSession } from 'wasp/client/operations'
 import { useSocketListener } from 'wasp/client/webSocket'
@@ -11,6 +11,7 @@ import { useMayWorkWhere, VIEWER_CANNOT_WORK } from '../../shared/hooks/useMayWo
 import { usePhoneActions, type PhoneAction } from '../../shared/layouts/phoneActions'
 import { refusalText } from '../../shared/refusal'
 import { unreachableSiteCopy } from '../../shared/siteSilence'
+import { PlaceWaits } from '../../places/placeWaits'
 import type { RunRequestDetail } from '../screenTypes'
 import type { RunNeighbour, RunPageView } from '../runPageTypes'
 import { clockText } from './runFormat'
@@ -63,6 +64,7 @@ export function RunView({ runId, sessionId, runHref }: {
   /** Where another run of the same task opens. */
   runHref: (n: { runId: string; sessionId: string }) => string
 }) {
+  const waits = useContext(PlaceWaits)
   const query = useQuery(getRunPage, { runId, ...(sessionId ? { sessionId } : {}) })
   const { data, isLoading, error, refetch } = query
   const read = useBackgroundRead(query, { what: 'The run', pollMs: LIVE_TICK_MS })
@@ -77,7 +79,7 @@ export function RunView({ runId, sessionId, runHref }: {
 
   if (isLoading) return <p className="py-8 text-small text-text-muted">Reading the run…</p>
   if (read.failedWithoutData) {
-    const siteCopy = unreachableSiteCopy(error, 'this run')
+    const siteCopy = unreachableSiteCopy(error, 'this run', waits)
     return siteCopy ? <SiteSilentRead copy={siteCopy} retry={() => void refetch()} /> : read.nudge
   }
   if (!view) return <NotFound words={noRecord('run')} />

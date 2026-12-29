@@ -84,7 +84,7 @@ describe('ExecutionSitesPage — Where work runs, as an admin sees it @SC-637 @S
   })
 
   it('shows a scheduled change on the row, in words', () => {
-    given([site({ scheduled: { kind: 'upgrade', at: new Date(Date.UTC(2026, 9, 18, 2, 0)), expectedMinutes: 20, detail: null } })])
+    given([site({ scheduled: { kind: 'upgrade', at: new Date(Date.UTC(2026, 9, 18, 2, 0)), expectedMinutes: 20, detail: null, going: false } })])
     renderPage()
     expect(screen.getByTestId('site-row').textContent).toMatch(/Scheduled maintenance: upgrade .*, about 20 minutes/)
   })

@@ -13,7 +13,6 @@ import type { UpgradesStatus } from '../upgrades/status'
 import { builtHostCommand } from './builtSwitch'
 import { atTime, scheduledDone } from './scheduled'
 import { cmd, nextStep, wrap } from './words'
-import { partwayLines } from './partwayText'
 import { IMAGE_TAG, builtText } from '../upgrades/builtUpgrade'
 import type { UpgradeOutcome } from '../upgrades/upgrade'
 
@@ -87,7 +86,7 @@ const lineOf = (v: string) => v.split('.').slice(0, 2).join('.')
 /** The lines `status` puts under HQ, or under the site on a machine without HQ; none while nothing is ready. */
 export function upgradeLines(u: UpgradesStatus | null | undefined, target: 'hq' | 'site', now = new Date()): string[] {
   if (!u) return []
-  const lines: string[] = u.partway?.target === target ? partwayLines(u.partway, now, IN) : []
+  const lines: string[] = []
   if (u.target !== target) return lines
   const r = u.ready
   const again = cmd(`${target} upgrade`)

@@ -6,10 +6,10 @@ import { installed } from '../../service/context'
 import { BackupStore } from '../../backups/store'
 import { upgrade } from '../upgrade'
 import { readUpgrades } from '../settings'
-import { upgradePartway } from '../status'
+import { machineLock } from '../../lifecycle/lock'
 import { parseOwnerRequest } from '../../owner/requests'
 import { parseCommand } from '../../cli/commands'
-import { partwayLines } from '../../cli/partwayText'
+import { lockLines } from '../../cli/lockText'
 import '../operations'
 import { KERNEL_STEP } from '../../install/landlock'
 
@@ -71,14 +71,14 @@ describe('a development build upgrades to the images built here under a tag', ()
     const outcome = await upgrade(m.ctx, 'hq', 'dev', p => { if (p.event === 'step') steps.push(p.step) }, { built: 'next' })
     expect(outcome).toEqual({ version: 'dev', rolledBack: false })
     expect(steps).toEqual([
-      'Finding the images tagged next on this machine', KERNEL_STEP, 'Stopping HQ and its site', 'Taking a sealed backup', 'Starting the images tagged next', 'Health check',
+      'Finding the images tagged next on this machine', KERNEL_STEP, 'Stopping HQ and its site', 'Taking a sealed backup and checking it', 'Starting the images tagged next to check it, with nobody let in', 'Health check', 'Starting HQ and its site', 'Letting people in',
     ])
     expect(m.checked).toEqual([])
     expect(actions()).not.toContain('pull')
     expect(hqImages()).toEqual({ 'hq-server': 'agenthix-hq-server:next', 'hq-web': 'agenthix-hq-web:next', relay: 'agenthix-relay:next' })
     expect(installed(m.ctx).site!.settings.images!['site-server']).toBe('agenthix-site-server:next')
     expect(await new BackupStore(m.ctx.state).list()).toHaveLength(1)
-    expect(readUpgrades(m.ctx.state)).toMatchObject({ underWay: null, rolledBack: [], last: { to: 'the images tagged next', rolledBack: false } })
+    expect(readUpgrades(m.ctx.state)).toMatchObject({ rolledBack: [], last: { to: 'the images tagged next', rolledBack: false } })
     expect(log).toContain('Upgrade of HQ to the images tagged next: Health check: passes.')
     expect(ids['hq-server']).toMatch(/^sha256:/)
   })
@@ -86,7 +86,9 @@ describe('a development build upgrades to the images built here under a tag', ()
   it('puts back the images it ran before, from the backup, when the new ones do not come up healthy', async () => {
     built('broken')
     m.backups.databases.set('agenthix_hq', Buffer.from('rows before'))
+    const status = m.ctx.hqControl.status.bind(m.ctx.hqControl)
     m.ctx.hqControl.status = async () => {
+      if (hqImages()!['hq-server'] !== 'agenthix-hq-server:broken') return status()
       m.backups.databases.set('agenthix_hq', Buffer.from('changed by the new build'))
       return null
     }
@@ -117,14 +119,12 @@ describe('a development build upgrades to the images built here under a tag', ()
     await expect(upgrade(m.ctx, 'hq', 'dev', () => {}, { built: 'next' })).rejects.toThrow('a published version: it upgrades only to published versions')
   })
 
-  it('says the command that finishes or puts back one left part-way', async () => {
+  it('says what it was upgraded to while it stays locked', async () => {
     built('next')
     m.ctx.hqControl.status = async () => null
     m.ctx.backupIO.restoreDatabase = async () => { throw new Error('the database would not take the rows') }
-    await expect(upgrade(m.ctx, 'hq', 'dev', () => {}, { built: 'next' })).rejects.toThrow('to try again now: agenthix hq upgrade --image-tag next')
-    const p = upgradePartway(m.ctx)
-    expect(p).toMatchObject({ to: 'dev', built: 'next' })
-    expect(partwayLines(p, m.ctx.now()).join(' ').replace(/\s+/g, ' ')).toContain('The upgrade to the images tagged next, from the images it ran before, ended part-way.')
+    await expect(upgrade(m.ctx, 'hq', 'dev', () => {}, { built: 'next' })).rejects.toThrow('To try now: agenthix hq unlock')
+    expect(lockLines(machineLock(m.ctx), m.ctx.now()).join(' ').replace(/\s+/g, ' ')).toContain('Why the upgrade to the images tagged next has not ended. HQ did not pass its health check')
   })
 })
 

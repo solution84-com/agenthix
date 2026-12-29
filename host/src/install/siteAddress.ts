@@ -4,6 +4,7 @@
  * credential, which this machine made and keeps; only when it passes is the site started again with the new
  * address. An address that fails it is sent nothing more, and the site is left as it was.
  */
+import { readLock } from '../lifecycle/lock'
 import type { MoveCheckOutcome } from '@agenthix/core'
 import { runMoveCheck, type MoveCheckOptions } from '@agenthix/core/host-crypto'
 import type { Progress } from '../sockets/lineServer'
@@ -69,6 +70,7 @@ export async function followSiteAddress(ctx: Context, from: string, to: string):
   const paths = await ctx.machinePaths()
   const pointed: StoredSite = { ...site, hqUrl: to.trim().replace(/\/+$/, '') }
   ctx.state.writeJson(['site', 'settings.json'], pointed)
-  if (paths) ctx.state.writePrivate(['site', 'compose.json'], composeJson(siteComposeProject(ctx.state, ctx.names, pointed, installSecrets(ctx.state), paths, await installSubnets(ctx))))
+  // Locked, the change that has it writes this file, from these settings, when it starts the site for good.
+  if (paths && !readLock(ctx)) ctx.state.writePrivate(['site', 'compose.json'], composeJson(siteComposeProject(ctx.state, ctx.names, pointed, installSecrets(ctx.state), paths, await installSubnets(ctx))))
   return true
 }

@@ -7,6 +7,7 @@ import { movePath } from '../../forms/MoveChange'
 import { navigate, setSearchParams, useSearchParam } from '../../router'
 import { useShellPanel } from '../../shell/useShellPanel'
 import { useFleet, useFleetRead } from '../dashboard/useFleet'
+import { lockOf, lockRefusal } from '../site/locked'
 import { KindForm } from './KindForm'
 import { CHANGE_WORDS, isKind, notOffered, thingFor, thingsOf, type ChangeKind, type Thing } from './things'
 
@@ -91,6 +92,8 @@ export function PlanMaintenancePanel({ pollMs }: { pollMs?: number }) {
 /** Why a kind of work cannot be chosen for this thing now, with what the person can do about it. */
 function refusalOf(thing: Thing | null, kind: ChangeKind): Refusal | undefined {
   if (!thing) return undefined
+  // Restoring a backup is one of the ways out.
+  if (kind !== 'restore' && lockOf(thing.host)?.stuck) return lockRefusal(lockOf(thing.host))
   if (kind === 'capacity' && !thing.host.figures?.ceilings) {
     return { reason: `Waiting for ${thing.host.machineName}'s first figures; its limits show here once it has sent them.` }
   }

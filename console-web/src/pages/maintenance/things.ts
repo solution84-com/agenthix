@@ -1,9 +1,10 @@
 /**
- * What *Plan maintenance* offers (board *Changes flow*, proposal): HQ and every site, each named after its machine, and
+ * What *Plan maintenance* offers (board *Changes flow*, proposal): HQ and every site, and
  * the kinds of work each allows — only those the machines carry out today.
  */
 import type { FleetHost, FleetResponse } from '../dashboard/types'
 import { runsSite } from '../dashboard/words'
+import { lockOf, lockRefusal } from '../site/locked'
 
 export type ChangeKind = 'upgrade' | 'capacity' | 'move' | 'suspend' | 'restore'
 
@@ -14,7 +15,7 @@ export const HQ_KEY = 'hq'
 export type Thing = {
   key: ThingKey
   kind: 'hq' | 'site'
-  /** "HQ", or the site's machine's name. */
+  /** "HQ", or the site's name. */
   name: string
   tag: 'HQ' | "HQ's site" | 'Site'
   host: FleetHost
@@ -35,6 +36,8 @@ const hqSuspended = (h: FleetHost) => h.figures?.installs.some(i => i.target ===
 
 function unavailable(h: FleetHost, name: string): string | null {
   if (!h.online) return `${name} is not answering, so nothing can reach it now.`
+  const lock = lockOf(h)
+  if (lock && !lock.stuck) return lockRefusal(lock)!.reason
   if (h.move) return `${name} is in a move; other work waits until it ends.`
   return null
 }

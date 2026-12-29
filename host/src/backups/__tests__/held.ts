@@ -29,7 +29,7 @@ export function openAt(ctx: Context, at: Date, g: Gate, freed: Promise<unknown>)
 }
 
 /** Holds the machine as `what` until `g` opens; resolves once it is free again. */
-export const hold = (what: string, g: Gate): Promise<void> => exclusive(what, () => g.opened)
+export const hold = (ctx: Context, what: string, g: Gate): Promise<void> => exclusive(ctx, what, () => g.opened)
 
 /** A nightly backup whose dump of the databases waits for `g`, so it holds the machine meanwhile. */
 export function slowDump(ctx: Context, g: Gate): void {

@@ -138,6 +138,9 @@ Its environment, set by the host service:
   notice is hq's own *not heard from* (10 minutes, to fleet admins), so `src/hosts/silence.ts` sends no notice: it
   tells hq the two facts per machine — the setting and the stop — with `host.silenceFacts`, a notification
   preference that gives hq no authority. Nothing is ever done to a machine either way.
+- **Which projects have no new backup is asked, not kept.** Which projects can't be backed up, and which file is
+  the cause, is asked of the site's first machine while its page is open (`GET /api/hosts/:fp/failing-backups`) and
+  written nowhere. The figures only say how many.
 - **The API carries only the closed set**: a command is checked with core's `parseHostRequest` before it is sent.
 - **Restoring a night** is `src/http/routes/backups.ts`: `GET /api/hosts/:fp/backups` answers the machine's sealed
   `backup.list`, and `POST /api/hosts/:fp/restore` takes the machine's name typed to confirm, finds the night in the

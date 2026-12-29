@@ -45,6 +45,12 @@ describe('where a site is listed @SC-632', () => {
 })
 
 describe('what needs an admin @SC-632 @SC-631', () => {
+  it('a machine of it that keeps projects and does not answer, while it is connected', () => {
+    const health = { ...healthy, machinesAway: [{ machine: 'office-2', since: minutesAgo(3).toISOString(), projectIds: ['p1', 'p2'] }] }
+    expect(standing({ health })).toEqual({ group: 'needsYou', problems: [{ kind: 'machineAway', machine: 'office-2', since: minutesAgo(3), projects: 2 }] })
+    expect(standing({ health, status: 'OFFLINE', lastSeenAt: minutesAgo(60) }).problems).toEqual([])
+  })
+
   it('a refused site, at once, with its version and the side that must upgrade', () => {
     expect(standing({ status: 'VERSION_MISMATCH', protocolVersion: '', lastSeenAt: now }).problems)
       .toEqual([{ kind: 'upgrade', protocolVersion: '', side: 'site' }])
@@ -112,5 +118,14 @@ describe('a site away for less than the grace @SC-632', () => {
     expect(within({ status: 'ONLINE', lastSeenAt: new Date(now.getTime() - 10_000) })).toBe(false)
     expect(within({ status: 'VERSION_MISMATCH', lastSeenAt: new Date(now.getTime() - 10_000) })).toBe(false)
     expect(within({ status: 'REVOKED', revoked: true, lastSeenAt: new Date(now.getTime() - 10_000) })).toBe(false)
+  })
+})
+
+describe('a site away because it is being changed', () => {
+  it('is not said to be away while the change goes on, and is once it no longer counts as going', () => {
+    const away = { status: 'OFFLINE', lastSeenAt: minutesAgo(20), waiting: { runs: 2, changes: 0 } }
+    expect(standing({ ...away, changing: true }).problems).toEqual([])
+    expect(standing({ ...away, isDefault: true, changing: true }).problems).toEqual([])
+    expect(standing({ ...away, changing: false }).problems).toMatchObject([{ kind: 'notConnectedWithWork' }])
   })
 })

@@ -37,6 +37,7 @@ describe('the Runs history: where a run sits @RU5 @SC-1814', () => {
   })
 
   it('a stopped run says who stopped it, never “Did not finish”', () => {
+    expect(placeRun(run({ status: 'CANCELLED', error: 'Paused for the upgrade of Home.' }), null)).toMatchObject({ group: 'finished', note: { tone: 'muted', text: 'Paused for the upgrade of Home' } })
     expect(placeRun(run({ status: 'CANCELLED', error: 'stopped by Sam Okafor' }), null).note).toEqual({ tone: 'muted', lead: null, text: 'Stopped by Sam Okafor' })
     expect(placeRun(run({ status: 'CANCELLED', error: 'Cancelled by user' }), null).note?.text).toBe('Stopped')
   })

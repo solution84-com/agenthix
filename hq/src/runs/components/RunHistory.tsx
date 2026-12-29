@@ -1,4 +1,4 @@
-import { useCallback } from 'react'
+import { useCallback, useContext } from 'react'
 import { useAction, useQuery, getRunHistory, stopTask, stopTaskSession } from 'wasp/client/operations'
 import { useSocketListener } from 'wasp/client/webSocket'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
@@ -8,6 +8,7 @@ import { useAttention } from '../../shared/components/AttentionDialog'
 import { useMayWorkWhere, VIEWER_CANNOT_WORK } from '../../shared/hooks/useMayWork'
 import { refusalText } from '../../shared/refusal'
 import { unansweredSitesCopy, unreachableSiteCopy } from '../../shared/siteSilence'
+import { PlaceWaits } from '../../places/placeWaits'
 import type { HistoryState, RunHistoryResult, RunHistoryRow as Row } from '../historyTypes'
 import { RunHistoryRow, HISTORY_COLUMNS } from './RunHistoryRow'
 import { RunHistoryToolbar } from './RunHistoryToolbar'
@@ -30,6 +31,7 @@ export function RunHistory({ projectKey, onOpenRun, onOpenTarget }: {
   onOpenRun: (row: Row) => void
   onOpenTarget: (href: string) => void
 }) {
+  const waits = useContext(PlaceWaits)
   const scope = projectKey ? 'project' : 'mine'
   const params = useHistoryParams(projectKey)
   const { args, set, clear } = params
@@ -61,7 +63,7 @@ export function RunHistory({ projectKey, onOpenRun, onOpenTarget }: {
     ]
   }
 
-  const siteCopy = unreachableSiteCopy(error, 'these runs')
+  const siteCopy = unreachableSiteCopy(error, 'these runs', waits)
 
   const counts = result?.counts
   const needs = result && counts ? needsLine(counts, result.needs) : null
@@ -74,7 +76,7 @@ export function RunHistory({ projectKey, onOpenRun, onOpenTarget }: {
       {needs && <p className="pt-1 text-micro text-text-muted">{needs}</p>}
       <RunHistoryToolbar scope={scope} params={params} names={result?.names} taskChoices={result?.taskChoices} />
       {read.failedWithoutData ? null : read.nudge}
-      <UnansweredSitesNotice copy={result ? unansweredSitesCopy(result.unanswered, 'these runs') : null} className="mt-3" />
+      <UnansweredSitesNotice copy={result ? unansweredSitesCopy(result.unanswered, 'these runs', waits) : null} className="mt-3" />
 
       <div className="pt-3">
         <div className={`hidden gap-x-3 border-b border-border-subtle px-2 py-1.5 text-micro font-medium uppercase tracking-wide text-text-muted lg:grid ${HISTORY_COLUMNS}`}>

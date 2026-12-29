@@ -45,6 +45,7 @@ const ok = (text = 'done', data: Record<string, unknown> = {}) => ({ ok: true as
 export async function hqMachines(): Promise<HqTwo> {
   const old = fakeMachine()
   const fresh = fakeMachine()
+  for (const m of [old, fresh]) m.siteReport.value = null
   old.ctx.machine.name = 'hq-box'
   fresh.ctx.machine.name = 'new-server'
   await install(old.ctx, { address: OLD }, () => {})

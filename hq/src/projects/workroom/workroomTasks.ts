@@ -7,6 +7,8 @@ import { prisma } from 'wasp/server'
 import type { Prisma } from '@prisma/client'
 import { LINE_ORDER } from '../../agents/agentLineOrder'
 import { displaySiteName } from '../../shared/siteName'
+import { filesAwayOf } from '../../sites/filesAway'
+import { waitsOfProjects } from '../projectWaits'
 import { readyWhere } from '../agentStartPlan'
 
 /** The most tasks one read takes per kind; a Workroom far past it is a bigger problem than its counts. */
@@ -31,6 +33,9 @@ export type WorkroomProjectRow = {
   siteName: string | null
   /** The site's own label, as a silent site is named. */
   siteLabel: string | null
+  filesAway: boolean
+  /** Why its runs wait for a change to the site, or a move of its files, going on now. */
+  waits: string | null
   agents: WorkroomAgentRow[]
 }
 
@@ -41,7 +46,7 @@ export function mineTasks(me: string): Prisma.TaskWhereInput {
 
 /** The projects with their agents, each project's in its Workroom order (dragged first, then when it was added). */
 export async function workroomProjects(projectIds: string[]): Promise<WorkroomProjectRow[]> {
-  const site = { select: { label: true, isDefault: true } } as const
+  const site = { select: { siteId: true, label: true, isDefault: true, status: true, health: true } } as const
   const rows = await prisma.project.findMany({
     where: { id: { in: projectIds } },
     select: {
@@ -53,14 +58,17 @@ export async function workroomProjects(projectIds: string[]): Promise<WorkroomPr
     },
   })
   const byId = new Map(rows.map(r => [r.id, r]))
+  const siteOf = (r: typeof rows[number]) => r.executionSite ?? r.personalOwner?.storagePlacement?.site ?? null
+  const waits = await waitsOfProjects(rows.map(r => ({ id: r.id, site: siteOf(r) })))
   return projectIds.flatMap((id) => {
     const r = byId.get(id)
     if (!r) return []
-    const s = r.executionSite ?? r.personalOwner?.storagePlacement?.site ?? null
+    const s = siteOf(r)
     const agents = [...r.agents].sort((a, b) =>
       (a.position ?? Number.MAX_SAFE_INTEGER) - (b.position ?? Number.MAX_SAFE_INTEGER) || a.createdAt.getTime() - b.createdAt.getTime())
     return [{
       id: r.id, key: r.key, name: r.name, personal: r.personalOwnerId !== null, siteName: s ? displaySiteName(s) : null, siteLabel: s?.label ?? null,
+      filesAway: filesAwayOf(s, r.id) !== null, waits: waits.get(r.id) ?? null,
       agents: agents.map(a => ({ agentId: a.agent.id, name: a.agent.name, handle: a.agent.handle, avatarUrl: a.agent.avatarUrl, role: a.agent.role })),
     }]
   })

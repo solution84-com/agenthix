@@ -4,7 +4,7 @@ import { siteLineFact } from './noticeWords'
 const zone = () => Intl.DateTimeFormat().resolvedOptions().timeZone
 
 /**
- * " · maintenance at 22:00" after a project's site, while a change to that site is ahead or going (decision 5 of the
+ * " · maintenance at 22:00" after a project's site, while a change to that site is ahead (decision 5 of the
  * error-message kinds): part of the site line, so the page says it while the notification tells the person. Nothing
  * when no change touches the project.
  */

@@ -10,7 +10,7 @@ import { moveCodeAnswered } from '../code'
 import { parseCommand } from '../../cli/commands'
 import { runCommand, type Send } from '../../cli/run'
 import { ownerHandler } from '../../owner/dispatch'
-import { restoreOnNewMachine } from '../../backups/restore'
+import { restoreOnNewMachine } from '../../backups/restoreEmpty'
 import { deliver } from '../wire'
 import { siteAnswersHq, timePassesUntil, twoMachines, until, type Two } from './twoMachines'
 import { gate, hold, openAt } from '../../backups/__tests__/held'
@@ -26,14 +26,13 @@ const moveEntry = () => readStore(two.old.ctx.state).entries.find(e => e.change.
 const reports = (from: 'old' | 'new') => two.told[from].flatMap(m => (m.kind === 'move' ? [m.report.state] : []))
 
 describe('a site moves to a new machine @SC-858', () => {
-  it("arrives with its credential, its database and its workspaces, named after its new machine, and hq reads none of it", async () => {
+  it("arrives with its credential, its database and its workspaces, under its own name, and hq reads none of it", async () => {
     siteAnswersHq(two.fresh, true)
     const seen: string[] = []
     two.hq.act = (_from, _type, payload) => {
       seen.push(JSON.stringify(payload))
       return payload
     }
-    // The Fleet Console asks no name when it adds a site: the host service names it after its machine.
     expect(two.old.ctx.state.readJson('site', 'settings.json')).toMatchObject({ name: 'office-server' })
     expect(await two.arm()).toMatchObject({ ok: true, result: { transferId: 'transfer-0001' } })
     expect(await two.sendNow()).toMatchObject({ ok: true, result: { transferId: 'transfer-0001' } })
@@ -46,8 +45,7 @@ describe('a site moves to a new machine @SC-858', () => {
     expect(two.old.up.has(SITE)).toBe(false)
     const credential = readSiteCredential(two.old.ctx.state)!
     expect(readSiteCredential(two.fresh.ctx.state)).toBe(credential)
-    // One machine, one site, named after the machine: the site takes the new machine's name.
-    expect(two.fresh.ctx.state.readJson('site', 'settings.json')).toMatchObject({ name: 'new-server', hqUrl: 'https://hq.acme.example' })
+    expect(two.fresh.ctx.state.readJson('site', 'settings.json')).toMatchObject({ name: 'office-server', hqUrl: 'https://hq.acme.example' })
     expect(two.fresh.backups.databases.get('agenthix_site')?.toString()).toBe('the site rows')
     expect(two.fresh.backups.folders.get('path:/home/sam/.agenthix/site/data')?.toString()).toBe('the workspaces')
 
@@ -91,7 +89,7 @@ describe('a site moves to a new machine @SC-858', () => {
   it('waits for a backup that holds the old machine, such as the nightly one, rather than failing', async () => {
     siteAnswersHq(two.fresh, true)
     const backup = gate()
-    const held = hold('backup', backup)
+    const held = hold(two.old.ctx, 'backup', backup)
     // The two machines' clocks keep together while the old one waits, as real clocks do.
     const oldSleep = two.old.ctx.sleep
     two.old.ctx.sleep = async ms => { await two.fresh.ctx.sleep(ms); await oldSleep(ms) }

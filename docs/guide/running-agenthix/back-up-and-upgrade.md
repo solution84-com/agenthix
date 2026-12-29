@@ -58,20 +58,25 @@ agenthix site upgrade --at "tomorrow 02:00"
 3. **Every new image's signature is checked** before anything stops. An *image* is the packaged program Docker runs;
    each is signed when Agenthix publishes it, and the host service refuses one whose signature does not check, so
    nothing altered on the way can run on your machine.
-4. **A sealed backup is taken**, encrypted so only its key opens it, then the new version starts.
-5. **If it does not come up healthy** within 10 minutes (HQ answering as the new version, or the site connecting), the
+4. **Everything stops and is locked.** HQ's address shows a page that says HQ is being upgraded, and since when. Agents still
+   at work are stopped too, and their tasks start again by themselves afterwards. An upgrade of a site alone leaves HQ open.
+5. **A sealed backup is taken and checked**, encrypted so only its key opens it, then the new version starts. While it is checked,
+   nobody is let in, and it sends nothing out.
+6. **If it does not come up healthy** within 10 minutes (HQ answering as the new version, or the site connecting), the
    host service goes back to the version before, from that backup, by itself. `agenthix status` says so afterwards.
-   If the new version could not even be started, it goes back at once, with Docker's reason.
+   If the new version could not even be started, it goes back at once, with Docker's reason. On a site of several
+   machines, no project moves to another machine until the upgrade has ended.
 
 Each step and how it ended is written to the host service's log (`docker logs agenthix-host`), with why a health check
-failed. If going back fails too, the upgrade has not ended: HQ's and the site's databases are left running, the backup
-stays on the machine, and `agenthix status` and `agenthix scheduled` say which version it was going to, from which,
-why it stopped, and the command that finishes it or puts it back, such as `agenthix hq upgrade 0.2.1`. The host
-service also tries again by itself when it next restarts.
+failed. If going back fails too, HQ stays locked, so that nothing is lost. `agenthix status` and `agenthix scheduled` say why,
+and when the host service tries again by itself. To try at once, run `agenthix hq unlock`. To choose a backup instead, run
+`agenthix hq restore`, which lists those on the machine, first the one taken before the upgrade. On a machine with only a
+site, they are `agenthix site unlock` and `agenthix site restore`.
 
 An upgrade is refused before anything stops if the host service could not write the services it would start, or the
 ones it would go back to, such as on a machine installed by an older host service whose record lacks HQ's port.
-`agenthix install` run again records what is missing; then upgrade.
+`agenthix install` run again records what is missing; then upgrade. An HQ or a site that is [suspended](#suspend-and-resume) is
+not upgraded either, since that would start it: resume it first.
 
 ## What members see
 
@@ -79,6 +84,8 @@ The people whose work runs on what it affects get a notification under the bell,
 its time and what it affects; they can dismiss it, and it goes by itself once the maintenance is done. While it is ahead,
 the project's **Site** line says so too, as in *hq-box · maintenance at 22:00*. When it starts, runs on what it affects
 pause. They carry on when the maintenance ends. Nothing is lost, and nobody has to do anything.
+
+An upgrade of a site that starts at once notifies nobody. The page of each project on the site says that it is being upgraded, and since when.
 
 ## Automatic fixes
 
@@ -115,7 +122,8 @@ Moving HQ to another machine takes HQ and its site with it, and the Fleet Consol
 fleet admins then carry on at `http://127.0.0.1:7801` on the new machine. The new machine joins with a one-time code,
 as a new site's does, and waits for HQ. HQ becomes read-only from the moment the move's backup starts, so nothing is
 lost (a line under every screen's bar says so while it lasts), and removes its copy on the old machine once it answers on the new one. If it does not answer, HQ starts again
-on the old machine.
+on the old machine. While a Computer runs on HQ's own site the move is refused, as
+[for any site](add-a-site.md#move-a-site-to-a-new-machine).
 
 - **If HQ's address is a domain name**, it keeps it: point the domain at the new machine in DNS, and every site and
   machine reconnects to the same address.

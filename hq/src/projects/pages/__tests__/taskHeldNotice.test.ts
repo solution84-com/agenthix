@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { heldTaskNotice, lostAccessRunNotice, NO_SITE_AVAILABLE_NOTICE } from '../taskHeldNotice'
-import { HELD_FOR_RECONNECT_REASON, LOST_ACCESS_REASON, LOST_ACCESS_RUN_REFUSAL } from '../../../agents/taskExecutionReasons'
+import { HELD_FOR_MOVE_REASON, HELD_FOR_RECONNECT_REASON, LOST_ACCESS_REASON, LOST_ACCESS_RUN_REFUSAL } from '../../../agents/taskExecutionReasons'
 import { HELD_FOR_UPGRADE_DISPLAY } from '../../../agents/taskDisplayReason'
 
 describe('heldTaskNotice', () => {
@@ -54,4 +54,9 @@ describe('lostAccessRunNotice', () => {
     expect(lostAccessRunNotice({ runState: 'RUN_BLOCKED', runStateReason: 'Awaiting tool approval' })).toBeNull()
     expect(lostAccessRunNotice({ runState: 'RUN_FAILED', runStateReason: LOST_ACCESS_REASON })).toBeNull()
   })
+})
+
+it('says what a paused task was paused for, in its own reason', () => {
+  expect(heldTaskNotice({ runState: 'RUN_QUEUED', runStateReason: HELD_FOR_MOVE_REASON })).toBe(HELD_FOR_MOVE_REASON)
+  expect(heldTaskNotice({ runState: 'RUN_ACTIVE', runStateReason: HELD_FOR_MOVE_REASON })).toBeNull()
 })

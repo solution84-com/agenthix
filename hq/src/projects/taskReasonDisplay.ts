@@ -1,6 +1,8 @@
 import { prisma } from 'wasp/server'
 import { displayRunStateReason } from '../agents/taskDisplayReason'
 import { REWORDED_REASON, rewordedReason } from '../agents/taskExecutionReasons'
+import { filesAwayOf } from '../sites/filesAway'
+import { waitsOfProjects } from './projectWaits'
 import { rewordersOf } from './taskWords'
 
 interface ReasonTask {
@@ -16,9 +18,9 @@ const VERSION_MISMATCH = 'VERSION_MISMATCH'
  * Swaps each held task's stored reason for the one a person should read
  *. The stored reason is untouched in the database; only the copy that
  * leaves hq changes. A held task on a site hq refuses for its protocol version
- * is waiting for an upgrade, not a reconnect, and only the project's site
- * knows which — so the site's status is looked up, and only when some task in
- * the batch is actually held, which is rare enough that the ordinary read pays
+ * is waiting for an upgrade, not a reconnect; one whose site can't reach the project's files waits for those, and one
+ * whose site is being changed, or whose files move, for that. Only the project's site knows which, so the site is
+ * looked up, and only when some task in the batch is actually held, which is rare enough that the ordinary read pays
  * nothing.
  */
 export async function withDisplayReasons<T extends ReasonTask>(tasks: T[]): Promise<T[]> {
@@ -42,16 +44,17 @@ async function withSiteReasons<T extends ReasonTask>(tasks: T[]): Promise<T[]> {
   }
   if (heldProjectIds.size === 0) return tasks
 
-  const mismatched = await prisma.project.findMany({
-    where: { id: { in: [...heldProjectIds] }, executionSite: { status: VERSION_MISMATCH } },
-    select: { id: true },
+  const projects = await prisma.project.findMany({
+    where: { id: { in: [...heldProjectIds] }, executionSite: { isNot: null } },
+    select: { id: true, executionSite: { select: { siteId: true, status: true, health: true } } },
   })
-  if (mismatched.length === 0) return tasks
-  const mismatchedIds = new Set(mismatched.map((p: { id: string }) => p.id))
+  const waits = await waitsOfProjects(projects.map(p => ({ id: p.id, site: p.executionSite })))
+  const siteOf = new Map(projects.map(p => [p.id, { status: p.executionSite?.status, filesAway: filesAwayOf(p.executionSite, p.id) !== null, waits: waits.get(p.id) ?? null }]))
 
-  return tasks.map(t => mismatchedIds.has(t.projectId)
-    ? { ...t, runStateReason: displayRunStateReason(t, VERSION_MISMATCH) }
-    : t)
+  return tasks.map((t) => {
+    const site = siteOf.get(t.projectId)
+    return site ? { ...t, runStateReason: displayRunStateReason(t, site.status, site.filesAway, site.waits) } : t
+  })
 }
 
 export async function withDisplayReason<T extends ReasonTask>(task: T | null): Promise<T | null> {

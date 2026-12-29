@@ -4,6 +4,7 @@ import { FactCard, HowThisWorks, Say } from '../../components'
 import { useShellPanel } from '../../shell/useShellPanel'
 import type { FleetHost } from '../dashboard/types'
 import { HQ_KEY } from '../maintenance/things'
+import { lockOf, lockRefusal } from '../site/locked'
 import { locationWords, nightLine, nightName, useNights, whereWords } from './nights'
 
 const SHOWN = 7
@@ -16,6 +17,7 @@ export function NightsCard({ host, summary, schedule, aside }: { host: FleetHost
   const nights = useNights(host.fingerprint, host.online)
   const { openRestore } = useShellPanel()
   const [all, setAll] = useState(false)
+  const lock = lockOf(host)
   const which = host.hqMachine ? HQ_KEY : host.fingerprint
   const list = nights.phase === 'ready' ? nights.list.backups : []
   const shown = all ? list : list.slice(0, SHOWN)
@@ -42,7 +44,7 @@ export function NightsCard({ host, summary, schedule, aside }: { host: FleetHost
                     <p className="text-body text-text-primary">{nightName(b.night)}</p>
                     <p className="text-small text-text-secondary">{nightLine(b)} · {whereWords(b, host.machineName)}</p>
                   </div>
-                  <Button variant="secondary" aria-label={`Restore the night of ${nightName(b.night)}…`} onClick={() => openRestore(which, b.id)}>Restore…</Button>
+                  <Button variant="secondary" aria-label={`Restore the night of ${nightName(b.night)}…`} refusal={lock?.stuck ? undefined : lockRefusal(lock)} onClick={() => openRestore(which, b.id)}>Restore…</Button>
                 </li>
               ))}
             </ul>

@@ -37,7 +37,7 @@ export function HqRoute({ part, pollMs }: { part: string | null; pollMs?: number
   const now = state.phase === 'loading' ? new Date() : state.readAt ?? new Date()
   switch (part) {
     case null:
-      return <HqPage fleet={fleet} host={host} now={now} meta={read.nudge} pollMs={pollMs} />
+      return <HqPage fleet={fleet} host={host} now={now} meta={read.nudge} refresh={state.refresh} pollMs={pollMs} />
     case 'address':
       return <AddressPage fingerprint={host.fingerprint} pollMs={pollMs} />
     case 'backups':

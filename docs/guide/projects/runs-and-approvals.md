@@ -53,6 +53,17 @@ task and **Run again**; **Dismiss** in the task's page clears one you don't want
 An organisation administrator can select **Stop all** in the Runs panel to stop every active run in the organisation. For the
 limits on what agents may start, see [Limits, and stopping everything](../automation/limits-and-stopping.md).
 
+## When a project's runs wait
+
+Now and then a project's site is upgraded, or the project's files move to another machine. The project's page then says so, and since when. You
+don't have to do anything for its tasks: they wait, and start by themselves afterwards.
+
+- **While files move**, the project is locked, usually for a few minutes. Its files can't be opened, and work you
+  ask for in a conversation can't start: ask again afterwards. Before that, agents at work have until the time shown. A task whose
+  agent was stopped carries on by itself. In a conversation, ask again.
+- **While a site is upgraded or goes back to a backup**, the page of every project on it says so. If it takes long, your fleet admins can see
+  why in the Fleet Console. Here too, ask again afterwards for work you asked for in a conversation.
+
 ## Agents asking agents
 
 While it works on a task or a routine, an agent can ask another agent, in an **agent conversation**, and its run waits and

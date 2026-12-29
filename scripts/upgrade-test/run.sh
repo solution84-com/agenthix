@@ -86,9 +86,10 @@ ours() { # <containers|volumes|networks|tags>: what here carries the namespace
 }
 tag() { guard "$2"; docker tag "$1" "$2"; }
 running_all() { # every container of the installation runs: none created, exited or restarting, but for the
-  # one-shot ones: the host's launcher and uninstaller, and hq's storage folders set up once (exited with 0)
+  # one-shot ones: the host's launcher and uninstaller, hq's storage folders set up once (exited with 0), and the
+  # host's check of the kernel while Docker takes it away
   local stopped
-  stopped="$(docker ps --all --filter "name=^$NS-" --format '{{.Names}} {{.State}} {{.Status}}' | grep -v ' running ' | grep -vE "^$NS-host-(launcher|uninstall) " | grep -vE "^$NS-hq-storage-folders exited Exited \(0\)" || true)"
+  stopped="$(docker ps --all --filter "name=^$NS-" --format '{{.Names}} {{.State}} {{.Status}}' | grep -v ' running ' | grep -vE "^$NS-host-(launcher|uninstall) " | grep -vE "^$NS-hq-storage-folders exited Exited \(0\)" | grep -vE "^$NS-landlock-check (dead|removing) " || true)"
   [ -z "$stopped" ] || fail "left not running: $stopped"
 }
 
@@ -265,7 +266,7 @@ rows check one two || fail 'rows were lost in the put-back.'
 running_all
 counts put-back
 no_rows_lost before-failure put-back
-docker logs "$NS-host" 2>&1 | grep -q 'Upgrade of HQ to the images tagged '"$NS"'-broken: rolled back' || fail "the host service's log does not say the upgrade was rolled back."
+docker logs "$NS-host" 2>&1 | grep -q 'Rolled back\. HQ did not pass its health check' || fail "the host service's log does not say the upgrade was rolled back."
 
 # --- Erase and uninstall, as a person would -------------------------------------------------------------------------
 say 'Erasing HQ and uninstalling'

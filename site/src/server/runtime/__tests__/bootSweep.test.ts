@@ -3,7 +3,7 @@
  * buffered, flushed as FAILED frames on the channel's next open, and the
  * buffer is cleared after flushing.
  */
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { afterEach, describe, it, expect, vi, beforeEach } from 'vitest'
 
 const mockAgentRunFindMany = vi.hoisted(() => vi.fn())
 const mockAgentRunUpdateMany = vi.hoisted(() => vi.fn())
@@ -60,7 +60,7 @@ describe('runCrashRecoverySweep @SC-342', () => {
 
     expect(swept).toBe(2)
     expect(mockAgentRunUpdateMany).toHaveBeenCalledWith({
-      where: { status: { in: ['PENDING', 'RUNNING'] } },
+      where: { id: { in: ['run-1', 'run-2'] }, status: { in: ['PENDING', 'RUNNING'] } },
       data: { status: 'FAILED', error: BOOT_SWEEP_ERROR, endedAt: expect.any(Date) },
     })
     expect(bootSweepBuffer).toHaveLength(2)
@@ -69,6 +69,23 @@ describe('runCrashRecoverySweep @SC-342', () => {
       status: 'FAILED', error: BOOT_SWEEP_ERROR, sessionPatch: null, manifestPending: null,
     })
     expect(bootSweepBuffer[1]).toMatchObject({ runId: 'run-2', agentHandle: 'agent-2' })
+  })
+})
+
+describe('runs that an upgrade or a restore ended @SC-342', () => {
+  afterEach(() => { delete process.env.STOPPED_FOR })
+
+  it('are paused for it, so hq carries them on, and one that began since then failed', async () => {
+    process.env.STOPPED_FOR = '2026-10-14T09:05:00.000Z the upgrade of Home server'
+    const run = { sessionId: 's', taskId: 't', agentId: 'a' }
+    mockAgentRunFindMany.mockResolvedValue([
+      { ...run, id: 'before', createdAt: new Date('2026-10-14T09:00:00.000Z') }, { ...run, id: 'since', createdAt: new Date('2026-10-14T10:00:00.000Z') },
+    ])
+    expect(await runCrashRecoverySweep()).toEqual({ swept: 2 })
+    const said = Object.fromEntries(bootSweepBuffer.map(e => [e.runId, e]))
+    expect(said.before).toMatchObject({ status: 'CANCELLED', error: 'Paused for the upgrade of Home server.' })
+    expect(said.since).toMatchObject({ status: 'FAILED', error: BOOT_SWEEP_ERROR })
+    expect(mockTranscriptCreateMany).toHaveBeenCalledWith({ data: [expect.objectContaining({ runId: 'before', kind: 'RUN_STOPPED', detail: { cause: 'paused', by: 'the upgrade of Home server' } })] })
   })
 })
 

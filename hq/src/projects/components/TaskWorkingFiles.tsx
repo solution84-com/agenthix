@@ -1,8 +1,9 @@
-import { useState } from 'react'
+import { useContext, useState } from 'react'
 import { FileText, Folder } from 'lucide-react'
 import type { LocationRef } from '@agenthix/core'
 import { FOCUS_RING_INSET, ROW_CHOSEN, ROW_ITEM, FOCUS_RING } from '@agenthix/ui/primitives'
 import { isSiteUnreachable } from '../../shared/siteSilence'
+import { PlaceWaits } from '../../places/placeWaits'
 import { useTaskFolder } from '../hooks/useTaskFiles'
 import { Nudge, useBackgroundRead } from '@agenthix/ui/attention'
 import type { ListedEntry } from '@agenthix/ui/projects'
@@ -39,6 +40,7 @@ export function TaskWorkingFiles({ loc, selected, onOpen, mayWork = false }: {
   selected?: string
   onOpen: (path: string) => void
 }) {
+  const waits = useContext(PlaceWaits)
   const [dir, setDir] = useState(() => (selected ? parentOf(selected) : ''))
   const folder = useTaskFolder(loc, dir)
   const entries = shownEntries(folder.entries)
@@ -56,7 +58,7 @@ export function TaskWorkingFiles({ loc, selected, onOpen, mayWork = false }: {
         {up}
         {!isSiteUnreachable(folder.error) ? read.nudge : (
           <Nudge place="meta" action={{ label: 'Try again', onClick: () => void folder.refetch() }}>
-            The site holding this task's files isn't answering.
+            {waits ? waits(new Date()) : "The site holding this task's files isn't answering."}
           </Nudge>
         )}
       </>

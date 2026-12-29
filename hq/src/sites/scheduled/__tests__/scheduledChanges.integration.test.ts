@@ -17,7 +17,6 @@ import { cancelRun, cancelledRuns } from '../../../test/fakes/siteRuntimeStore'
 import { startedTasks } from '../../../test/fakes/TaskRunner'
 import { recordScheduledChangeNotice, SCHEDULED_CHANGE_NOTIFICATION, sweepScheduledChanges } from '../scheduledChanges'
 import { scheduledChangeHold } from '../runHold'
-import { SCHEDULED_CHANGE_REASON_PREFIX } from '../noticeWords'
 
 let seq = 0
 const uniq = (p: string) => `${p}-${++seq}-${Date.now()}`
@@ -96,7 +95,7 @@ describe('runs around a scheduled change @SC-932', () => {
 
     await recordScheduledChangeNotice(notice('scheduled', '2026-10-14T09:00:00.000Z', { id: '9' }), from)
     expect(await scheduledChangeHold(site.siteId, new Date('2026-10-18T01:50:00Z'))).toBeNull()
-    expect((await scheduledChangeHold(site.siteId, new Date('2026-10-18T01:56:00Z')))?.reason).toMatch(/^Paused for scheduled maintenance: the upgrade of /)
+    expect((await scheduledChangeHold(site.siteId, new Date('2026-10-18T01:56:00Z')))?.reason).toMatch(/^Paused for the upgrade of /)
 
     // The site cannot be asked to pause at the end of the step (runPause.integration.test.ts covers that), so the run
     // is stopped at once and its task waits for the change.
@@ -104,7 +103,7 @@ describe('runs around a scheduled change @SC-932', () => {
     await recordScheduledChangeNotice(notice('pausing', '2026-10-18T01:55:00.000Z', { id: '9' }), from)
     const paused = await prisma.task.findUniqueOrThrow({ where: { id: going.id } })
     expect(paused).toMatchObject({ runState: 'RUN_QUEUED', runId: null })
-    expect(paused.runStateReason?.startsWith(SCHEDULED_CHANGE_REASON_PREFIX)).toBe(true)
+    expect(paused.runStateReason).toBe(`Paused for the upgrade of ${site.label}. It carries on by itself when that is done.`)
     expect(cancelledRuns).toEqual([expect.objectContaining({ siteId: site.siteId, runId: 'run-1' })])
 
     await recordScheduledChangeNotice(notice('completed', '2026-10-18T02:18:00.000Z', { id: '9' }), from)
@@ -121,5 +120,29 @@ describe('runs around a scheduled change @SC-932', () => {
     expect((await prisma.task.findUniqueOrThrow({ where: { id: waiting.id } })).runState).toBe('RUN_QUEUED')
     await sweepScheduledChanges(new Date('2026-10-18T05:00:00Z'))
     expect(startedTasks.map(t => t.taskId)).toContain(waiting.id)
+  })
+})
+
+describe('a change that began as a person asked for it', () => {
+  it.each(['completed', 'failed'] as const)('holds runs until it is %s and then lets them go, and nobody is notified of any of it', async (end) => {
+    const { site, project, member } = await siteWithMember()
+    const agent = await createAgent()
+    const going = await createTestTask({ data: { title: 'Calibrate gripper', projectId: project.id, number: ++seq, assignedAgentId: agent.id, runState: 'RUN_ACTIVE', runId: uniq('run'), runStartedBy: 'person', onBehalfOfUserId: member.id } })
+    const from = { from: 'site' as const, siteId: site.siteId }
+    const began = new Date()
+    const id = uniq('at-once')
+    const said = (update: 'started' | 'completed' | 'failed', state: ScheduledChangeNotice['change']['state'], after: number) => notice(update, new Date(began.getTime() + after).toISOString(), {
+      id, at: began.toISOString(), scheduledAt: began.toISOString(), atOnce: true, state,
+    })
+    cancelRun.mockRejectedValueOnce(new Error('it is going down'))
+
+    await recordScheduledChangeNotice(said('started', 'running', 0), from)
+    expect((await scheduledChangeHold(site.siteId))?.message).toBe(`${site.label} is being upgraded, so no new runs start there until that is done. Send it again afterwards.`)
+    expect(await prisma.task.findUniqueOrThrow({ where: { id: going.id } })).toMatchObject({ runState: 'RUN_QUEUED' })
+
+    await recordScheduledChangeNotice(said(end, end === 'failed' ? 'rolledBack' : 'done', 60_000), from)
+    expect(await scheduledChangeHold(site.siteId)).toBeNull()
+    expect(startedTasks.map(t => t.taskId)).toEqual([going.id])
+    expect(await notifications(member.id)).toEqual([])
   })
 })

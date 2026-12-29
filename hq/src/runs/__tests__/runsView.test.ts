@@ -78,6 +78,7 @@ describe('a run on the Runs screen @SC-530', () => {
     expect(outcomeText({ status: 'FAILED', error: 'exited with code 137' })).toBe("failed — The agent's process stopped unexpectedly.")
     expect(outcomeText({ status: 'FAILED' })).toBe('failed')
     expect(outcomeText({ status: 'CANCELLED', error: 'Stopped by Ana' })).toBe('stopped by Ana')
+    expect(outcomeText({ status: 'CANCELLED', error: 'Paused for the restore of HQ.' })).toBe('paused for the restore of HQ')
     expect(outcomeText({ status: 'CANCELLED', error: 'Cancelled by user' })).toBe('stopped')
     expect(outcomeText({ status: 'RUNNING' })).toBeNull()
   })

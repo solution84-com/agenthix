@@ -11,9 +11,11 @@ import type { BackupSummary } from '@agenthix/core'
 import { installed, type Context } from '../service/context'
 import { Refusal } from '../owner/results'
 import { cmd } from '../cli/words'
+import { refuseWhileLocked } from '../lifecycle/lock'
 import { locationLabel } from './cloudLocation'
 import { machineHolder } from './keys'
 import { renameDurably } from './durable'
+import { refuseWhileRestorePartway } from './partway'
 import { backupRecords, manifestOf } from './parts'
 import { newHeader, rewrapBackup, sealBackup, type BackupHeader } from './seal'
 import { BackupStore, LOCATION_NIGHTS_KEPT, fileNameOf, nightlyOf, summaryOf } from './store'
@@ -23,9 +25,13 @@ let running: string | null = null
 /** What holds the machine now — `backup`, `restore`, `move`, `erase` … — or null when nothing does. */
 export const holding = (): string | null => running
 
-/** Runs one backup or restore at a time; another is refused in words while it runs. */
-export async function exclusive<T>(what: string, work: () => Promise<T>): Promise<T> {
+/**
+ * Runs one backup, restore or other change at a time; another is refused in words while it runs, and while what is here
+ * is locked by an upgrade or a restore that has not ended. `lockIsMine`: what ends the lock, or is allowed beside it.
+ */
+export async function exclusive<T>(ctx: Pick<Context, 'state'>, what: string, work: () => Promise<T>, { lockIsMine = false } = {}): Promise<T> {
   if (running) throw new Refusal('busy', `A ${running} is running on this machine. Wait for it to finish, then try again.`)
+  if (!lockIsMine) refuseWhileLocked(ctx)
   running = what
   try {
     return await work()
@@ -51,7 +57,7 @@ export const waitingText = (holder: string) =>
  * words saying why.
  */
 export async function exclusiveWhenFree<T>(
-  ctx: Pick<Context, 'now' | 'sleep'>, what: string, work: () => Promise<T>, onWait: OnWait = () => {},
+  ctx: Pick<Context, 'state' | 'now' | 'sleep'>, what: string, work: () => Promise<T>, onWait: OnWait = () => {}, opts: { lockIsMine?: boolean } = {},
 ): Promise<T> {
   const until = ctx.now().getTime() + BUSY_WAIT_MS
   let told = false
@@ -59,10 +65,10 @@ export async function exclusiveWhenFree<T>(
     const holder = running
     // Nothing awaits between this check and `exclusive` taking the machine, so nothing can take it in between.
     if (!holder) {
-      return exclusive(what, async () => {
+      return exclusive(ctx, what, async () => {
         if (told) await onWait(null)
         return work()
-      })
+      }, opts)
     }
     const left = until - ctx.now().getTime()
     if (left <= 0) {
@@ -84,7 +90,9 @@ export function nightOf(at: Date): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
 }
 
-export async function takeBackup(ctx: Context, kind: BackupHeader['kind']): Promise<BackupSummary> {
+/** `copy: false`: its copy to the backup location is the caller's to make, once nobody waits for it. */
+export async function takeBackup(ctx: Context, kind: BackupHeader['kind'], { copy = true } = {}): Promise<BackupSummary> {
+  refuseWhileRestorePartway(ctx)
   const { hq, site } = installed(ctx)
   if (!site) throw new Refusal('not_installed', `No site runs on ${ctx.machine.name}, so there is nothing to back up. To install HQ and its site here: ${cmd('install')}`)
   const paths = await ctx.machinePaths()
@@ -105,7 +113,7 @@ export async function takeBackup(ctx: Context, kind: BackupHeader['kind']): Prom
   })
   const name = fileNameOf(header)
   const tmp = store.path(`.${name}.part`)
-  const records = backupRecords(ctx.backupIO, ctx.names, paths, manifestOf(ctx, hq?.settings ?? null, site.settings))
+  const records = backupRecords(ctx.backupIO, ctx.names, paths, await manifestOf(ctx, hq?.settings ?? null, site.settings))
   try {
     await pipeline(Readable.from(sealBackup(header, machineHolder(ctx.state).publicKey, records)), fs.createWriteStream(tmp, { mode: 0o600 }))
     renameDurably(tmp, store.path(name))
@@ -118,7 +126,7 @@ export async function takeBackup(ctx: Context, kind: BackupHeader['kind']): Prom
   const sizeBytes = fs.statSync(store.path(name)).size
   store.record({ last: { at: at.toISOString(), ok: true, id: header.id, sizeBytes } })
   await store.prune(at)
-  const copied = await copyToLocation(ctx, store, name)
+  const copied = copy && await copyToLocation(ctx, store, name)
   return summaryOf(header, sizeBytes, copied)
 }
 

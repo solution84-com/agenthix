@@ -1,6 +1,5 @@
 /** `scheduled`, `schedule cancel | change` and `schedule`: the changes set for later on this machine. */
-import type { HostFigures, ScheduledChange } from '@agenthix/core'
-import type { UpgradePartway } from '../upgrades/status'
+import type { HostFigures, MachineLock, ScheduledChange } from '@agenthix/core'
 import type { Command } from './commands'
 import { atTime, resizeRequest, scheduleCancelled, scheduleChanged, scheduledDone, scheduledText } from './scheduled'
 import { wrap } from './words'
@@ -8,8 +7,8 @@ import { call, type Io, type Send } from './hostCall'
 
 export async function scheduled(command: Extract<Command, { kind: 'scheduled' | 'scheduleCancel' | 'scheduleChange' | 'schedule' }>, send: Send, io: Io, now: Date): Promise<number> {
   if (command.kind === 'scheduled') {
-    const r = await call<{ machine: string; changes: ScheduledChange[]; upgradePartway?: UpgradePartway | null }>(send, io, { op: 'scheduled.list' })
-    io.out(scheduledText(r.changes, r.machine, now, r.upgradePartway))
+    const r = await call<{ machine: string; changes: ScheduledChange[]; lock?: MachineLock | null }>(send, io, { op: 'scheduled.list' })
+    io.out(scheduledText(r.changes, r.machine, now, r.lock))
     return 0
   }
   if (command.kind === 'scheduleCancel') {

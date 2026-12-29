@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { availability, causeExplanation, figureFacts, loadText, rowDetail, runLimitsText, scheduledLine } from '../whereWorkRunsWords'
+import { availability, causeExplanation, figureFacts, loadText, rowDetail, runLimitsText, scheduledLine, scheduledSentence } from '../whereWorkRunsWords'
 import type { SiteListEntry } from '../../siteViews'
 
 const GIB = 1024 ** 3
@@ -87,7 +87,7 @@ describe('the explanation of hq\'s own site not being connected', () => {
 describe('the second line and the load', () => {
   it("lists HQ's site's projects, what each run gets and the scheduled change", () => {
     const at = new Date(Date.UTC(2026, 9, 18, 2, 0))
-    const s = entry({ isDefault: true, projectCount: 2, scheduled: { kind: 'upgrade', at, expectedMinutes: 20, detail: null } })
+    const s = entry({ isDefault: true, projectCount: 2, scheduled: { kind: 'upgrade', at, expectedMinutes: 20, detail: null, going: false } })
     expect(rowDetail(s, 'UTC')).toBe('2 projects · runs get 8 GB memory, 4 processors · Scheduled maintenance: upgrade Sun 18 Oct at 02:00, about 20 minutes')
   })
 
@@ -99,7 +99,7 @@ describe('the second line and the load', () => {
   it('writes the limits in the machine\'s units and the scheduled change in the reader\'s zone', () => {
     expect(runLimitsText({ memoryBytesPerContainer: GIB / 2, cpusPerContainer: 1, processesPerContainer: 1, containersAtOnce: 1 })).toBe('512 MB memory, 1 processor')
     const at = new Date(Date.UTC(2026, 9, 18, 2, 0))
-    expect(scheduledLine({ kind: 'resize', at, expectedMinutes: null, detail: null }, 'Asia/Tokyo')).toBe('Scheduled maintenance: resize Sun 18 Oct at 11:00')
+    expect(scheduledLine({ kind: 'resize', at, expectedMinutes: null, detail: null, going: false }, 'Asia/Tokyo')).toBe('Scheduled maintenance: resize Sun 18 Oct at 11:00')
   })
 
   it('runs against capacity and how many wait', () => {
@@ -128,5 +128,21 @@ describe('machine figures are a fleet admin\'s alone (spec §10) @SC-939', () =>
 
   it('anyone else\'s entry, and a Cloud site\'s, gives none', () => {
     expect(figureFacts(entry({ figures: false, health: null, protocolVersion: null }))).toEqual([])
+  })
+})
+
+describe('a change going on now, scheduled or not', () => {
+  const at = new Date(2026, 9, 15, 14, 2)
+  const scheduled = { kind: 'upgrade' as const, at, expectedMinutes: null, detail: null, going: true }
+
+  it('is why the site is unavailable, not that its machine is not answering', () => {
+    const away = { connected: false, status: 'OFFLINE', lastSeenAt: at }
+    expect(availability(entry({ ...away, scheduled }), NOW).sentence).toMatch(/^Unavailable since .*: it is being upgraded\.$/)
+    expect(availability(entry(away), NOW).sentence).toContain("isn't answering")
+  })
+
+  it('is never called scheduled, nor said to have been told ahead', () => {
+    const words = scheduledSentence(scheduled, 'UTC')
+    expect(words).toMatch(/^It is being upgraded, since .*\. Runs there wait, and start by themselves afterwards\.$/)
   })
 })

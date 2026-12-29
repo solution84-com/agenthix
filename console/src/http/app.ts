@@ -38,6 +38,7 @@ import { MoveError, type Moves } from '../move/moves'
 import { cloudRoutes } from './routes/cloud'
 import { remoteSignInRoutes } from './routes/remoteSignIn'
 import { exportFileRoutes, exportRoutes } from './routes/exports'
+import { failingBackupsRoutes } from './routes/failingBackups'
 import { ExportDownloads } from '../exports/downloads'
 import { defaultWebRoot, webRoutes } from './web'
 
@@ -88,7 +89,7 @@ export function createApp(ctx: ConsoleContext, options: AppOptions = {}): expres
   app.use('/api', remoteSignInRoutes(ctx))
   app.use('/api', sessionRoutes(ctx, authed))
   app.use('/api', cloudRoutes(ctx, authed))
-  app.use('/api', authed, fleetRoutes(ctx), joinRoutes(ctx), commandRoutes(ctx), backupRoutes(ctx), fleetAdminRoutes(ctx), moveRoutes(ctx), activityRoutes(ctx), featureRoutes(ctx), livePreviewRoutes(ctx), exportRoutes(ctx, downloads))
+  app.use('/api', authed, fleetRoutes(ctx), joinRoutes(ctx), commandRoutes(ctx), backupRoutes(ctx), failingBackupsRoutes(ctx), fleetAdminRoutes(ctx), moveRoutes(ctx), activityRoutes(ctx), featureRoutes(ctx), livePreviewRoutes(ctx), exportRoutes(ctx, downloads))
   app.use('/api', notFound)
   app.use(webRoutes(options.webRoot ?? defaultWebRoot()))
   app.use(notFound)

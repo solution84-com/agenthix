@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { displayRunStateReason } from '../taskDisplayReason'
+import { displayRunStateReason, HELD_FOR_FILES_DISPLAY } from '../taskDisplayReason'
 import { HELD_FOR_RECONNECT_REASON, SITE_REVOKED_REASON } from '../taskExecutionReasons'
 
 const HELD = { runState: 'RUN_QUEUED', runStateReason: HELD_FOR_RECONNECT_REASON }
@@ -30,4 +30,10 @@ describe('displayRunStateReason', () => {
   it('the stored string the drain, claim, re-hold and sweep match on is unchanged', () => {
     expect(HELD_FOR_RECONNECT_REASON).toBe('site unreachable — held for reconnect')
   })
+})
+
+it('says what a held task waits for when hq knows it: files that cannot be reached first, then a move or a change to the site', () => {
+  expect(displayRunStateReason(HELD, 'OFFLINE', false, 'Paused for the upgrade of Home.')).toBe('Paused for the upgrade of Home.')
+  expect(displayRunStateReason(HELD, 'ONLINE', true, 'Paused for the upgrade of Home.')).toBe(HELD_FOR_FILES_DISPLAY)
+  expect(displayRunStateReason({ runState: 'RUN_FAILED', runStateReason: 'boom' }, 'ONLINE', false, 'Paused for the upgrade of Home.')).toBe('boom')
 })

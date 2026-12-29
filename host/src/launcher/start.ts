@@ -62,7 +62,7 @@ export async function startSwitch(ctx: Context, to: string, ref: string, built =
   let started!: () => void
   let notStarted!: (err: unknown) => void
   const ready = new Promise<void>((resolve, reject) => { started = resolve; notStarted = reject })
-  const ended = exclusive('switch of the host service', async () => {
+  const ended = exclusive(ctx, 'switch of the host service', async () => {
     const record = await recordHostContainer(ctx.containers, ctx.state, ctx.now(), ctx.names.hostContainer)
     if ('problem' in record) throw new Refusal('failed', `The host service cannot read back the settings it runs with: ${record.problem}. Nothing was changed.`)
     const image = await ctx.containers.image(ref)

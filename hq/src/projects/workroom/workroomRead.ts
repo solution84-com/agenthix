@@ -78,7 +78,7 @@ function agentCard(project: WorkroomProjectRow, agent: WorkroomAgentRow, tasks: 
     || (t.runState === 'RUN_NONE' && !!t.scheduleNextDueAt && t.scheduleNextDueAt.getTime() > c.now.getTime()))
   const line: WorkroomLineItem[] = lineTasks.map((t, i) => ({
     taskId: t.id, taskKey: taskKey(project.key, t), title: t.title, href: `/tasks/${taskKey(project.key, t)}`,
-    why: lineWhy(lineTasks, i, atWork[0]?.title ?? null, project.siteName, c.now),
+    why: lineWhy(lineTasks, i, atWork[0]?.title ?? null, project.siteName, c.now, project.filesAway, project.waits),
   }))
 
   const needs: WorkroomNeed[] = tasks.flatMap((t) => {
