@@ -85,8 +85,8 @@ Agenthix, not for its developers. The rule for when an entry is written is in
 - **A restored night stays as it was restored**, also when an upgrade before it had failed and could not be put back.
 - **HQ or a site doesn't move while an upgrade of it has not ended**; it says how to end it first.
 - **A malformed New project request gets a clear refusal** instead of a server error.
-- **A task held because its person lost access needs only the project's admins.** It no longer counts as needing the
-  person who lost access, nor in the counts across projects; its admins see it in that project's Workroom, boards and card.
+- **A task held because its person lost access needs only those who work in the project.** It no longer counts as needing the
+  person who lost access, nor in the counts across projects; they see it in that project's Workroom, boards and card.
 - **On a phone, going back straight after closing the menu**, or after choosing the page you are already on in it, takes you to the page before. A quick back used to stay on the same page.
 - **The GitHub page says “Waiting for GitHub…”** while it checks for the installation you just made.
 - **Importing an agent from a file that isn't a readable ZIP archive says so**, instead of a server error. An archive in the ZIP64 format is refused; make it again as a plain ZIP.
@@ -108,6 +108,10 @@ Agenthix, not for its developers. The rule for when an entry is written is in
 - **With dark chosen, HQ is dark from the start**, without a light flash while it loads.
 - **The workflow reviewer no longer warns about a token set for one command**, as HQ's own starters do.
 - **The workflow reviewer answers with models that think first.** With some it gave no answer, so the version was marked to look at closely.
+- **An erased site can be brought back within its 30 days**, with `agenthix site restore`. Its own backup was refused. An erase that was cut short now lists the backups it had put away.
+- **A model changed through a connection shows in Activity**, and what **Change tasks** allows is said in full.
+- **New task says when a project's sprints or fields can't be read**, with **Try again**, instead of leaving them out.
+- **The count of records shown for a large JSON file is right** when the file holds several lists.
 
 ## [0.2.1] - 2026-12-20
 
