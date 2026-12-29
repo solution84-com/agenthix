@@ -2020,13 +2020,13 @@ As a person, I want an unreachable machine to say so, so that I never mistake si
 
 ## Machines (added 2026-09-26)
 
-### US-179 — Approve a machine that wants to join
+### ~~US-179 — Approve a machine that wants to join~~ *(Retired 2026-12-29)*
 
 As an admin, I want to approve a machine only when the person at it and I agree, so that no unknown machine runs my organisation's work.
 
 **Acceptance criteria:**
-- AC-179a: I approve a request by typing the code shown on that machine; a wrong or used code gets one refusal; only admins can see or decide requests.
-- AC-179b: I am shown what the machine says about itself beside what hq saw, and warned when it registered before.
+- ~~AC-179a: I approve a request by typing the code shown on that machine; a wrong or used code gets one refusal; only admins can see or decide requests.~~ *(Retired 2026-12-29)*
+- ~~AC-179b: I am shown what the machine says about itself beside what hq saw, and warned when it registered before.~~ *(Retired 2026-12-29)*
 
 ---
 
