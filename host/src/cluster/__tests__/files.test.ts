@@ -96,6 +96,27 @@ describe('keeping it @SC-2625', () => {
     expect(said).toEqual([expect.stringMatching(/agenthix-3 could not be reached.*no answer/)])
   })
 
+  it("waits for the network to let it through to a machine that joins, a minute at most", async () => {
+    vi.useFakeTimers()
+    const third = { machine: 'agenthix-3', address: '192.168.1.22', fingerprint: 'b'.repeat(64), membershipId: 'b'.repeat(8) }
+    const mounts = () => ran.filter(l => l.includes(failsAt)).length
+    at({ ...first, others: [second, third] })
+    fails = 'mount() failed: No route to host'
+    failsAt = 'data-homes/agenthix-3 '
+    let ended: unknown = null
+    const joins = () => { ended = null; void keepFiles(m.ctx, 'agenthix-3').then(() => { ended = 'mounted' }, (err: Error) => { ended = err.message }) }
+    joins()
+    await vi.advanceTimersByTimeAsync(7000)
+    expect([ended, mounts()]).toEqual([null, 3])
+    fails = null
+    await vi.advanceTimersByTimeAsync(3000)
+    expect([ended, mounts()]).toEqual(['mounted', 4])
+    fails = 'mount() failed: No route to host'
+    joins()
+    await vi.advanceTimersByTimeAsync(65_000)
+    expect(ended).toContain('No route to host')
+  })
+
   it('is taken away once the Site has one machine', async () => {
     at({ ...first, others: [] })
     await keepFiles(m.ctx)

@@ -9,7 +9,8 @@ const backup = vi.hoisted(() => ({ taken: true as boolean | Error }))
 vi.mock('../../backups/beforeOneMachine', () => ({ backedUpFirst: async () => { if (backup.taken instanceof Error) throw backup.taken; return backup.taken } }))
 vi.mock('../downloads', () => ({ download: () => Promise.resolve() }))
 const removedTables: string[] = []
-vi.mock('../../protections/protections', () => ({ clusterRecorded: () => Promise.resolve(null), removeTable: (_: unknown, table: string) => { removedTables.push(table); return Promise.resolve('removed') } }))
+let firewallFails = false
+vi.mock('../../protections/protections', () => ({ clusterRecorded: () => Promise.resolve(null), removeTable: (_: unknown, table: string) => { if (firewallFails) return Promise.reject(new Error('the firewall table could not be removed')); removedTables.push(table); return Promise.resolve('removed') } }))
 
 let presses = 0
 
@@ -67,6 +68,18 @@ describe("a Site's machines once they have joined", () => {
     await leave(next.ctx, { op: 'cluster.leave', ...itsMember(first) })
     expect(clusterOf(next)).toBeUndefined()
     expect(next.ran.slice(-3)).toEqual(['script /home/sam/.agenthix/site/data', 'script /home/sam/.agenthix/site/data-homes', 'script /home/sam/.agenthix/site/data-homes/agenthix-2'])
+    expect(removedTables).toEqual(['agenthix_cluster'])
+  })
+
+  it('that could not remove their rules when they left do so when they are asked again @SC-2624', async () => {
+    const [first, next] = await two()
+    await removing(first)
+    next.said.k3s = 'ours'
+    firewallFails = true
+    await expect(leave(next.ctx, { op: 'cluster.leave', ...itsMember(first) })).rejects.toThrow('could not be removed')
+    firewallFails = false
+    expect(removedTables).toEqual([])
+    await leave(next.ctx, { op: 'cluster.leave', ...itsMember(first) })
     expect(removedTables).toEqual(['agenthix_cluster'])
   })
 

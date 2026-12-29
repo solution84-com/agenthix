@@ -10,6 +10,7 @@
 import { siteImagesWanted, siteRefs } from '../images/siteImages'
 import { checkImages, fetchImages } from '../images/images'
 import { isPublishedVersion } from '../images/published'
+import { holding } from '../backups/take'
 import { installed, type Context } from '../service/context'
 import { installationOf, type ClusterMachine } from '../state/installation'
 import { readLock } from '../lifecycle/lock'
@@ -21,7 +22,8 @@ import { Kubectl } from './kubectl'
 import type { Machine } from './machine'
 import { reportBehind } from './machineWatch'
 import { K3S } from './pins'
-import { k3sVersion, raiseK3s } from './raiseK3s'
+import { stepUnderWay } from './joining'
+import { k3sVersion, raiseK3s, settleIfStopped } from './raiseK3s'
 
 /** On each further machine, by the first: what it is to run. */
 export const WANTED = 'agenthix.io/version-wanted'
@@ -97,6 +99,9 @@ export async function followVersion(ctx: Context): Promise<void> {
   const machine = ctx.machineItself
   const own = ctx.machine.hostServiceVersion
   if (!machine || !here?.joined) return
+  // The cluster is asked through this machine's own K3s, so one that an upgrade left stopped is started first. Joining,
+  // leaving and an uninstall start and stop it themselves.
+  if (!stepUnderWay() && holding() !== 'uninstall') await settleIfStopped(machine, 'k3s-agent')
   const asked = ['k3s', 'kubectl', '--kubeconfig', OWN_CREDENTIAL]
   if (!isPublishedVersion(own)) {
     // A development build is switched by hand on each machine. Its K3s follows the first machine's, never before it.

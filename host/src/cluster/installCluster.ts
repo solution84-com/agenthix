@@ -160,9 +160,30 @@ export async function installSigningCheck(kubectl: Kubectl, image: string, here:
   await kubectl.call(['-n', ADMISSION_NAMESPACE, 'rollout', 'status', 'deployment/image-signatures', '--timeout=300s'], { timeoutMs: 330_000 })
 }
 
-/** K3s and all it holds, taken off the machine; false when this installation has none here. */
+/**
+ * K3s's own script removes itself however it ends, and early on the folder with what says that this K3s is ours. While
+ * K3s is still there both are put back, or nothing here would ever touch it again. An install that was cut short may have
+ * left the program alone, with no script yet. `set -x` lines are not its reason.
+ */
+const REMOVE_K3S = `
+unit() { [ -e /etc/systemd/system/k3s.service ] || [ -e /etc/systemd/system/k3s-agent.service ]; }
+left() { [ -e /usr/local/bin/k3s ] || unit; }
+said=$(mktemp); script=
+for u in k3s-uninstall.sh k3s-agent-uninstall.sh; do
+  f=/usr/local/bin/$u; [ -x $f ] || continue
+  script=yes; cp -p $f $f.kept; $f >"$said" 2>&1 || true
+  if left; then mv $f.kept $f; else rm -f $f.kept; fi
+done
+if [ -z "$script" ]; then unit && echo "its own uninstall script is missing" >"$said" || rm -f /usr/local/bin/k3s; fi
+if left; then
+  mkdir -p /etc/rancher/k3s; printf '%s' "$1" > ${OWNER}
+  echo "K3s could not be removed from this machine: $(grep -v '^+' "$said" | tail -n 1)" >&2; rm -f "$said"; exit 1
+fi
+rm -rf "$said" ${OWNER} ${JOIN_TOKEN} "/var/lib/$1-signing-check"`
+
+/** K3s and all it holds, taken off the machine; false when this installation has none here. Throws when it is still there. */
 export async function removeK3s(machine: Machine, namespace: string): Promise<boolean> {
   if ((await machineFacts(machine, namespace)).k3s !== 'ours') return false
-  await machine.script(`for u in k3s-uninstall.sh k3s-agent-uninstall.sh; do [ ! -x /usr/local/bin/$u ] || /usr/local/bin/$u >/dev/null 2>&1 || true; done; rm -rf ${OWNER} ${JOIN_TOKEN} "/var/lib/$1-signing-check"`, [namespace], { timeoutMs: 5 * 60_000 })
+  await machine.script(REMOVE_K3S, [namespace], { timeoutMs: 5 * 60_000 })
   return true
 }
