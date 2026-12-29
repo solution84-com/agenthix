@@ -216,6 +216,7 @@ describe("a site's page, with its machines", () => {
     render(<SitePage fingerprint={box2.fingerprint} />)
     fireEvent.click(await screen.findByRole('button', { name: 'Remove from the site…' }))
     expect(await screen.findByText('Shop, 12 GB, moves to box-1')).toBeTruthy()
+    expect(screen.getByText(/If this leaves the site with one machine, any copies of projects' files on it stay, with the site's encrypted backups, until you uninstall Agenthix there\.$/)).toBeTruthy()
     expect(screen.getByText('One that HQ did not name, 1 MB, moves to box-3')).toBeTruthy()
     expect((screen.getByRole('button', { name: 'Remove box-2' }) as HTMLButtonElement).disabled).toBe(false)
     expect(screen.getByText(/^Each project is locked while it moves, one after the other\. Agents at work get ten minutes to finish, then they are stopped\..*Tasks start again by themselves, and in a conversation people ask again\.$/)).toBeTruthy()
@@ -311,7 +312,9 @@ describe("a site's page, with its machines", () => {
     fakeServer({ ...page2, [`POST /hosts/${box2.fingerprint}/leave-site`]: { status: 409, body: { error: 'conflict', message: why } } })
     render(<SitePage fingerprint={box2.fingerprint} />)
     fireEvent.click(await screen.findByRole('button', { name: 'Remove from the site…' }))
-    expect(await screen.findByText("No project's files are on it.")).toBeTruthy()
+    expect(await screen.findByText('No project needs to move.')).toBeTruthy()
+    // Also then: an earlier try may have moved them, and what they left stays.
+    expect(screen.getByText(/any copies of projects' files on it stay/)).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Remove box-2' }))
     expect(await screen.findByText(why)).toBeTruthy()
     expect(screen.getAllByRole('dialog')).toHaveLength(1)

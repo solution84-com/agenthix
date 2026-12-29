@@ -58,13 +58,17 @@ export function RemoveMachineModal({ host, first, open, onClose, onLeaving, onFa
   // Nobody is asked to agree to what could not be read.
   return (
     <ConfirmDialog open={open} title={`Remove ${name} from ${site}?`} confirmLabel={`Remove ${name}`} destructive busy={busy} ready={!!read.kept} onConfirm={remove} onCancel={onClose}>
-      <p>{site} stops using it, and its other machines close themselves to it. What the site put on it is removed.</p>
+      <p>{site} stops using it, and its other machines close themselves to it. What the site put on it is removed. {COPIES_STAY}</p>
       {open && <GoesFirst name={name} read={read} again={again} />}
       {!host.online && <p className="mt-2">{name} is not answering, so what the site put on it stays there. It can no longer reach the site.</p>}
       <p className="mt-2 text-small text-text-muted">It stays in the fleet with no site, until you disconnect it. Every fleet admin sees this under Activity.</p>
     </ConfirmDialog>
   )
 }
+
+// What projects left on one of a site's last two machines is the only copy on another one until this one has left, so it
+// is never cleared (host/src/cluster/leaving.ts). It stays with the folder it is in, the kept backups among it.
+const COPIES_STAY = "If this leaves the site with one machine, any copies of projects' files on it stay, with the site's encrypted backups, until you uninstall Agenthix there."
 
 /** A Computer as a fleet admin tells it from others. */
 export const computerName = ({ project, person }: OnIt) => (project ? `${project}${person ? `, for ${person}` : ''}` : 'One that HQ did not name')
@@ -95,8 +99,8 @@ function GoesFirst({ name, read, again }: { name: string; read: Read; again: () 
 const WHILE_IT_MOVES = 'Each project is locked while it moves, one after the other. Agents at work get ten minutes to finish, then they are stopped. What they had written stays. Tasks start again by themselves, and in a conversation people ask again.'
 
 function Projects({ count, names, projects }: Kept) {
-  if (!count) return <p className="mt-2">No project's files are on it.</p>
-  if (projects) return <div className="mt-2"><p>It leaves only once it is empty. These projects move first:</p><Sizes projects={projects} /><p>{WHILE_IT_MOVES}</p></div>
+  if (!count) return <p className="mt-2">No project needs to move.</p>
+  if (projects) return <div className="mt-2"><p>These projects move first:</p><Sizes projects={projects} /><p>{WHILE_IT_MOVES}</p></div>
   const shown = names.slice(0, SHOWN)
   const more = count - shown.length
   return (

@@ -157,7 +157,7 @@ test.describe('a Site on two machines', () => {
     await page.getByRole('region', { name: 'Machines' }).getByRole('link', { name: MACHINE }).click()
     await page.getByRole('button', { name: 'Remove from the site…' }).click()
     const dialog = page.getByRole('dialog')
-    await expect(dialog.getByText('It leaves only once it is empty. These projects move first:')).toBeVisible()
+    await expect(dialog.getByText('These projects move first:')).toBeVisible()
     await expect(dialog.getByText(PROJECT)).toBeVisible()
     await dialog.getByRole('button', { name: `Remove ${MACHINE}` }).click()
     await expect(page.getByText(`It is leaving ${SITE}. 1 project still to move to its other machines.`)).toBeVisible({ timeout: 60_000 })
@@ -172,8 +172,10 @@ test.describe('a Site on two machines', () => {
     await page.getByRole('region', { name: 'Machines' }).getByRole('link', { name: MACHINE }).click()
     await page.getByRole('button', { name: 'Remove from the site…' }).click()
     await page.getByRole('button', { name: `Remove ${MACHINE}` }).click()
-    await expect(page.getByRole('heading', { name: SITE, level: 1 })).toBeVisible({ timeout: 4 * 60_000 })
-    await expect(page.getByRole('region', { name: 'Machines' }).getByRole('row')).toHaveCount(2)
+    // The Site is backed up first, so the page may say for a while that the machine is leaving, and stays its page then.
+    await expect(page.getByRole('dialog')).toBeHidden({ timeout: 3 * 60_000 })
+    await page.getByRole('navigation', { name: 'Fleet Console' }).getByRole('link', { name: new RegExp(`^${SITE}`) }).first().click()
+    await expect(page.getByRole('region', { name: 'Machines' }).getByRole('row')).toHaveCount(2, { timeout: 6 * 60_000 })
   })
 
   test('the machine, with no site now, is disconnected', async ({ page }) => {

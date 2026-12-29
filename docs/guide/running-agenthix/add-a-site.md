@@ -138,7 +138,15 @@ that backup fails, the machine stays. It also stays while it keeps the last back
 machine that can't be backed up, or when a project that moved off it to the first machine can't be backed up anywhere but
 beside its own files. One machine leaves at a time. Once it is out, it is in the fleet with no site, and you can disconnect it.
 
-What the site put on the machine is removed. Until that has happened, the machine's page says *Not cleared*, and why.
+What the site put on the machine is removed, except in the two cases below. Until that has happened, the machine's page says
+*Not cleared*, and why.
+
+**Copies that stay on the machine.** When the site is left with one machine, the one you took out keeps a copy of the files of
+each project that moved off it. So does one that wasn't answering when you took it out, however many machines the site has.
+Any machine also keeps the [older copies](backups-and-restoring.md#copy-files-from-an-older-copy) it had. Beside such copies
+stay the encrypted backups the machine kept for the site, which can't be read without their key. Deleting a project, or
+erasing a person's data, doesn't reach any of this. Before you hand the machine on, take Agenthix off it with
+[`agenthix uninstall`](uninstall.md), which says how many projects' files are on it, and deletes everything the site left.
 
 The site's first machine, where the site was made, can't be taken out, and a site with several machines can't be moved
 until the others are out.

@@ -18,7 +18,7 @@ true. It says which, and what to do.
   30 days. See [Add, move or remove a site](add-a-site.md#remove-a-site).
 - **The machine is part of a site of several machines.** Remove it from its site first, with **Remove from the site…** on
   its page in the Fleet Console: its projects move to the site's other machines. If the site is gone for good, the uninstall
-  goes on once you type the machine's own name. It lists the projects whose files are on the machine, older copies
+  goes on once you type the machine's own name. It says how many projects' files are on the machine, and where, older copies
   included. Those files go with it.
 - **The Fleet Console was installed here** with `agenthix console install`. Removing it deletes its keys, so if it is
   the one your fleet uses, move it first, with `agenthix hq console-code` on HQ's machine. One that HQ no longer lets in

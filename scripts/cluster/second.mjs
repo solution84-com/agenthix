@@ -141,14 +141,16 @@ export async function secondMachine({ hq, first, second, site: made, prepare, le
     }
     say('taken out')
     await step(again ? 'remove' : 'removeKept', { INSTALL_TEST_PROJECT: MOVED.name })
-    if (!again) {
+    // The last to leave keeps a copy, the only one on another machine until it has left.
+    const onBoth = () => {
       const [here, still] = [on(find(MOVED.file)), there(find(MOVED.file))]
-      if (here !== 'of-this-project' || still) throw new Error(`The project's file has not moved: "${here}" on the first machine, "${still}" on the second`)
-      say('its project moved to the first machine')
+      if (here !== 'of-this-project' || still !== here) throw new Error(`The project's file is not on both: "${here}" on the first machine, "${still}" on the second`)
     }
+    if (!again) { onBoth(); say('its project moved to the first machine') }
     if (nodes().length !== 1) throw new Error(`The cluster still has it: ${nodes().join('; ')}`)
     // Its page says it is out once the cluster is without it, and the machine clears itself right after.
     await within(120, () => { const kept = left(second.name); return kept && `Left on the second machine: ${kept.split('\n').join('; ')}` })
+    if (!again) { onBoth(); say('and its copy is still there once the machine has cleared itself') }
     await within(400, () => {
       const there = on('k3s kubectl get namespace kubevirt --ignore-not-found -o name')
       if (firstCan) return !there && 'What runs virtual machines went, with a machine left that can run them'
