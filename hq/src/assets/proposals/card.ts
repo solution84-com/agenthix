@@ -20,10 +20,16 @@ export async function conversationOfRun(runId: string): Promise<string | null> {
   return op && op.conversation.status !== 'CLOSED' ? op.conversationId : null
 }
 
-/** One line per key: the same proposal answered again is the same card. A card that can't be written loses nothing stored. */
-export async function writeSkillLine(conversationId: string, body: ActionBody, key: string): Promise<void> {
+/**
+ * One line per key: the same proposal answered again is the same card. A card that can't be written loses nothing stored.
+ * It goes to the part of the conversation the run's work is in, and carries what the work does; with that work gone
+ * (deleted with its place) there is no part for it, and none is written.
+ */
+export async function writeSkillLine(conversationId: string, runId: string | null, body: ActionBody, key: string): Promise<void> {
   try {
-    const { message, duplicate } = await appendMessage({ conversationId, role: 'PLATFORM', kind: 'ACTION', body, clientMessageId: key })
+    const op = runId && await prisma.operation.findFirst({ where: { runId, conversationId }, orderBy: { createdAt: 'desc' }, select: { id: true } })
+    if (!op) return
+    const { message, duplicate } = await appendMessage({ conversationId, operationId: op.id, role: 'PLATFORM', kind: 'ACTION', body, clientMessageId: key })
     if (!duplicate) conversationEvents.message(conversationId, message)
   } catch (err) {
     logger.warn(`could not write the skill card in conversation ${conversationId}: ${err instanceof Error ? err.message : String(err)}`)

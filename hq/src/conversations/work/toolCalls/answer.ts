@@ -167,7 +167,7 @@ export async function answerRequest(input: AnswerInput): Promise<Answered> {
     if (!(err instanceof HttpError && err.statusCode < 500)) logger.error(`Could not carry out the answer to operation ${op.id}`, err)
     // It did not go through: the lead takes a turn on it after all, and reads the notice beside it.
     if (filedUnder && !duplicate) message = await updateMessage(message.id, { turnId: null })
-    const notice = await appendMessage({ conversationId: input.conversationId, role: 'PLATFORM', kind: 'NOTICE', body: { text: failureWords(err) } })
+    const notice = await appendMessage({ conversationId: input.conversationId, role: 'PLATFORM', kind: 'NOTICE', body: { text: failureWords(err) }, operationId: op.id })
     conversationEvents.message(input.conversationId, notice.message)
     if (input.via.kind === 'card') scheduleConversation(input.conversationId)
     throw err

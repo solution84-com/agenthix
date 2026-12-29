@@ -74,6 +74,7 @@ export async function requestAssetChange(requester: AssetRequester, raw: unknown
   let operationId: string
   try {
     const row = await createOperation(prisma, {
+      fromRun: requester.runId,
       data: {
         conversationId, kind: 'TOOL', mode: 'BACKGROUND', toolName: ASSET_REQUEST_TOOL, idempotencyKey: key,
         state: 'WAITING_FOR_APPROVAL', title: sealText(subject.title),

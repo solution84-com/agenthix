@@ -47,7 +47,7 @@ export async function proposeSkill(db: PrismaClient, run: ProposingRun, args: Re
 
   if (landing === 'draft') {
     const draft = await toDraft(db, actor, aimed, checked, conversationId)
-    if (conversationId) await writeSkillLine(conversationId, draftCardBody(draft.ref, checked.name, draft.revision), `skill-draft:${draft.ref.kind}:${draft.ref.id}:${draft.revision}`)
+    if (conversationId) await writeSkillLine(conversationId, run.runId, draftCardBody(draft.ref, checked.name, draft.revision), `skill-draft:${draft.ref.kind}:${draft.ref.id}:${draft.revision}`)
     return {
       landed: 'draft', name: checked.name, revision: draft.revision, warnings: checked.warnings,
       note: 'It is now the person\'s draft. No agent uses it until a person publishes it; the person sees a card with Open draft and Publish. Don\'t write it into files.',
@@ -55,7 +55,7 @@ export async function proposeSkill(db: PrismaClient, run: ProposingRun, args: Re
   }
   const proposal = await toProposal(db, run, aimed, checked, conversationId)
   const reviewers = await reviewersOf(db, aimed)
-  if (conversationId) await writeSkillLine(conversationId, proposalCardBody(proposal, checked.name, checked.edits !== null), `skill-proposal:${proposal}`)
+  if (conversationId) await writeSkillLine(conversationId, run.runId, proposalCardBody(proposal, checked.name, checked.edits !== null), `skill-proposal:${proposal}`)
   return {
     landed: 'proposal', name: checked.name, proposal, reviewers, warnings: checked.warnings,
     note: `It waits for review by ${reviewers}. No agent uses it until they accept it, and you are told the outcome. Don't write it into files.`,

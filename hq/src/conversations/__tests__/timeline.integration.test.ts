@@ -113,6 +113,22 @@ describe('one timeline per person', () => {
       expect(await prisma.conversationMessage.count({ where: { conversationId: conversation.id, role: 'PERSON' } })).toBe(0)
     })
 
+    it('stores a message naming the sender\'s own Private channel by its id in it, and refuses anyone else\'s @SC-1005', async () => {
+      const { sam, mia, conversation } = await world()
+      await addConversationMember({ conversationId: conversation.id, personId: mia.id }, as(sam))
+      const send = (user: { id: string }, to: unknown) => sendConversationMessage({ conversationId: conversation.id, clientMessageId: id(), text: 'the figures', to } as never, as(user))
+      await send(sam, { kind: 'private' })
+      const first = await prisma.conversationMessage.findFirstOrThrow({ where: { conversationId: conversation.id, role: 'PERSON' } })
+      expect(first.channelId).not.toBeNull()
+      const again = { kind: 'place', channelId: first.channelId! }
+      await send(sam, again)
+      await expect(send(mia, again)).rejects.toMatchObject({ statusCode: 404, message: PART_NOT_FOUND })
+      const stored = await prisma.conversationMessage.findMany({ where: { conversationId: conversation.id, role: 'PERSON' }, select: { channelId: true } })
+      expect(stored).toEqual([{ channelId: first.channelId }, { channelId: first.channelId }])
+      const page = await getConversationMessages({ conversationId: conversation.id }, as(mia))
+      expect(page.messages.filter(m => m.role === 'PERSON')).toEqual([])
+    })
+
     it('counts unread across the parts a person reads, and a mark through a time clears it', async () => {
       const { sam, mia, payments, conversation } = await world()
       await addConversationMember({ conversationId: conversation.id, personId: mia.id }, as(sam))

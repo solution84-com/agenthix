@@ -27,7 +27,7 @@ export async function bringBranchUpToDate(args: { branchId: string }, context: C
   const work = workOfBranch(branch)
   if (!work) throw new HttpError(409, `${branch.name} belongs to no conversation or task, so no agent can bring it up to date. Nothing was changed.`)
   const main = await mainName(ws.logicalSiteId, ws.ref)
-  if (!(await askAgentAboutClash(work, userId, updateAskText(branch.name, main, branch.fromComputer)))) {
+  if (!(await askAgentAboutClash(work, branch, userId, updateAskText(branch.name, main, branch.fromComputer)))) {
     throw new HttpError(409, `${branch.name}'s agent could not be asked to bring it up to date. Ask it in the branch's chat. Nothing was changed.`)
   }
   return { asked: true }

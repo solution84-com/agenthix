@@ -7,7 +7,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { SiteMethodName } from '@agenthix/core'
 import { prisma } from '../../test/db'
-import { createAgent, createProject, createTestTask, createUserWithRole, ensureExecutionSite, joinProjectAs } from '../../test/factories'
+import { createAgent, createConversation, createProject, createTestTask, createUserWithRole, ensureExecutionSite, joinProjectAs } from '../../test/factories'
 
 vi.mock('wasp/server', async () => {
   const actual = await vi.importActual<object>('wasp/server')
@@ -20,6 +20,7 @@ vi.mock('../../server/dashboard/debouncedPush', () => import('../../test/fakes/d
 vi.mock('../../server/socket', () => ({ emitTaskUpdated: vi.fn() }))
 vi.mock('../../storage/repoAttachmentService', () => ({ getAttachment: vi.fn(async () => null) }))
 vi.mock('../../conversations/coordinator/notify', () => ({ notifyCard: vi.fn(async () => {}) }))
+vi.mock('../../conversations/coordinator/scheduler', () => ({ scheduleConversation: () => {}, stopRunningTurn: async () => {} }))
 vi.mock('../../conversations/coordinator/events', () => ({ conversationEvents: { message: vi.fn(), operation: vi.fn(), operationLines: vi.fn() } }))
 const workspaceRow = vi.hoisted(() => ({ current: null as null | Record<string, unknown> }))
 vi.mock('../../storage/workspaceStore', async () => {
@@ -36,6 +37,11 @@ vi.mock('../siteCalls', () => ({
 }))
 
 import * as runtime from '../../test/fakes/siteRuntimeStore'
+import { openJson, sealText } from '../../conversations/sealing'
+import { readMessages } from '../../conversations/store/messages'
+import { sayMerged } from '../clashAsk'
+import { askToMerge } from '../mergeCard'
+import { parseMergeCardArgs } from '../mergeCardArgs'
 import { prepareCodeWork } from '../codeWorkDispatch'
 import { bringBranchUpToDateAction, getWorkspaceBranchesQuery, getWorkspaceRefusalQuery, mergeBranchAction } from '../operations'
 import { __resetStartingForTests } from '../working'
@@ -106,6 +112,89 @@ describe('Bring up to date', () => {
     const { branch } = await taskBranch()
     await prisma.workspaceBranch.update({ where: { id: branch.id }, data: { state: 'MERGED', mergedAt: new Date() } })
     await expect(bringBranchUpToDateAction({ branchId: branch.id }, ctx(member))).rejects.toMatchObject({ statusCode: 404 })
+  })
+
+  it("asks, and says it was merged, in the part of a shared conversation the branch's project is read in", async () => {
+    const home = await createProject({ name: 'Home', slug: `home-${++n}` })
+    await joinProjectAs(home.id, member.id, 'MEMBER')
+    await joinProjectAs(home.id, outsider.id, 'MEMBER')
+    await prisma.project.update({ where: { id: projectId }, data: { accessLevel: 'PRIVATE' } })
+    const partsSaid = async (other: { id: string } | null) => {
+      const c = await createConversation({ openedById: member.id, home: 'PROJECT', projectId: home.id })
+      if (other) await prisma.conversationMember.create({ data: { conversationId: c.id, personId: other.id } })
+      const b = await prisma.workspaceBranch.create({ data: { workspaceId, ownerType: 'project', ownerId: projectId, name: `work-${++n}`, conversationId: c.id, userId: member.id } })
+      expect(await bringBranchUpToDateAction({ branchId: b.id }, ctx(member))).toEqual({ asked: true })
+      await sayMerged({ conversationId: c.id }, b, member.id, b.name, 'main', 4)
+      const rows = await prisma.conversationMessage.findMany({ where: { conversationId: c.id, kind: { in: ['TEXT', 'NOTICE'] } }, select: { channelId: true, sourcePlaces: true }, orderBy: { createdAt: 'asc' } })
+      // Each carries the branch's project, for whoever joins or loses access later.
+      expect(rows.map(r => r.sourcePlaces)).toEqual([[`project:${projectId}`], [`project:${projectId}`]])
+      const channel = await prisma.conversationChannel.findFirst({ where: { conversationId: c.id, place: `project:${projectId}` } })
+      return { said: rows.map(r => r.channelId), channelId: channel?.id ?? null }
+    }
+    const shared = await partsSaid(outsider)
+    expect(shared.channelId).not.toBeNull()
+    expect(shared.said).toEqual([shared.channelId, shared.channelId])
+    // Everyone in it can access the project: the main conversation, as before.
+    const colleague = await createUserWithRole('MEMBER')
+    await joinProjectAs(home.id, colleague.id, 'MEMBER')
+    await joinProjectAs(projectId, colleague.id, 'MEMBER')
+    expect(await partsSaid(colleague)).toEqual({ said: [null, null], channelId: null })
+  })
+
+  it("an agent's ask to merge is in the part its work is in while its person can answer it, else where others can, without the agent's summary", async () => {
+    await joinProjectAs(projectId, outsider.id, 'MEMBER')
+    const agent = await createAgent({ name: 'Kernel' })
+    const asked = async (person: { id: string }) => {
+      const c = await createConversation({ openedById: person.id, home: 'PROJECT', projectId, agentId: agent.id })
+      await prisma.conversationMember.create({ data: { conversationId: c.id, personId: outsider.id } })
+      const own = await prisma.conversationChannel.create({ data: { conversationId: c.id, place: `person:${person.id}` } })
+      const runId = `run-merge-${++n}`
+      await prisma.operation.create({ data: {
+        conversationId: c.id, kind: 'WORKER', mode: 'BACKGROUND', toolName: 'start_work', idempotencyKey: runId, state: 'RUNNING', title: sealText('t'),
+        authorisedById: person.id, runId, channelId: own.id, sourcePlaces: [`person:${person.id}`],
+      } })
+      const branch = await prisma.workspaceBranch.create({
+        data: { workspaceId, ownerType: 'project', ownerId: projectId, name: `ask-${n}`, conversationId: c.id, userId: person.id }, include: { copies: true },
+      })
+      const ask = () => askToMerge({ branch, logicalSiteId, agentId: agent.id, runId, personId: person.id, message: 'The form is ready' })
+      expect(await ask()).toMatchObject({ asked: true, alreadyAsked: false })
+      expect(await ask()).toMatchObject({ asked: true, alreadyAsked: true })
+      const cards = (await readMessages(c.id, { limit: 20 })).filter(m => m.kind === 'APPROVAL_REQUEST')
+      expect(cards).toHaveLength(1)
+      const { args } = await prisma.operation.findUniqueOrThrow({ where: { id: cards[0]!.operationId! }, select: { args: true } })
+      const version = parseMergeCardArgs(openJson(args as never))!.message
+      return { inOwn: cards[0]!.channelId === own.id, inMain: !cards[0]!.channelId, version: version.replace(/\d+$/, 'n'), tellsSummary: JSON.stringify(cards[0]!.body).includes('The form is ready') }
+    }
+    expect(await asked(member)).toEqual({ inOwn: true, inMain: false, version: 'The form is ready', tellsSummary: true })
+    // Their role changed since the work began: a Viewer can't merge, and doesn't read the project's work, so it is asked in the project's channel.
+    expect(await asked(viewer)).toEqual({ inOwn: false, inMain: false, version: 'Merge ask-n', tellsSummary: false })
+  })
+
+  it("an agent's ask to merge in a task's thread, which has no parts, keeps the summary, and tells the agent who is asked", async () => {
+    const { task, branch } = await taskBranch()
+    const full = await prisma.workspaceBranch.findUniqueOrThrow({ where: { id: branch.id }, include: { copies: true } })
+    const ask = (person: { id: string }) => askToMerge({ branch: full, logicalSiteId, agentId: task.assignedAgentId!, runId: 'run-task', personId: person.id, message: 'The form is ready' })
+    expect((await ask(viewer)).note).toContain("can't merge here, so the confirmation went to someone who can")
+    expect((await ask(member)).note).toContain('The person already has a confirmation waiting')
+    const thread = await prisma.conversation.findUniqueOrThrow({ where: { taskId: task.id } })
+    const [card] = (await readMessages(thread.id, { limit: 20 })).filter(m => m.kind === 'APPROVAL_REQUEST')
+    expect(card!.channelId ?? null).toBeNull()
+    expect(card!.body).toMatchObject({ reason: 'Summary: The form is ready' })
+  })
+
+  it('someone who may not speak in the conversation is refused, and no part is opened for it', async () => {
+    await prisma.project.update({ where: { id: projectId }, data: { accessLevel: 'PRIVATE' } })
+    const other = await createUserWithRole('MEMBER')
+    await joinProjectAs(projectId, other.id, 'MEMBER')
+    const home = await createProject({ name: 'Home', slug: `home-${++n}` })
+    await joinProjectAs(home.id, member.id, 'MEMBER')
+    await joinProjectAs(home.id, outsider.id, 'MEMBER')
+    const c = await createConversation({ openedById: member.id, home: 'PROJECT', projectId: home.id })
+    await prisma.conversationMember.create({ data: { conversationId: c.id, personId: outsider.id } })
+    const b = await prisma.workspaceBranch.create({ data: { workspaceId, ownerType: 'project', ownerId: projectId, name: `work-${++n}`, conversationId: c.id, userId: member.id } })
+    await expect(bringBranchUpToDateAction({ branchId: b.id }, ctx(other))).rejects.toMatchObject({ statusCode: expect.any(Number) })
+    expect(await prisma.conversationChannel.count({ where: { conversationId: c.id } })).toBe(0)
+    expect(await prisma.conversationMessage.count({ where: { conversationId: c.id } })).toBe(0)
   })
 
   it('a merge that clashes merges nothing and asks no one: the button does', async () => {

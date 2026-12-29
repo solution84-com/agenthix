@@ -45,6 +45,7 @@ vi.mock('@agenthix/ui/attention', async (original) => ({
 }))
 
 import { useConversationThread } from '../useConversationThread'
+import { useFailureControls } from '../useFailureControls'
 
 function msg(seq: number, over: Partial<ConversationMessageView> = {}): ConversationMessageView {
   return {
@@ -118,6 +119,42 @@ describe('a shared conversation\'s parts in the thread', () => {
     await waitFor(() => expect(result.current.messages.map(m => m.seq)).toEqual([1]))
     await act(async () => { land({ messages: [msg(5, { channelId: 'ch-1' } as Partial<ConversationMessageView>), msg(1)], hasMore: false }) })
     expect(result.current.messages.map(m => m.seq)).toEqual([1])
+  })
+})
+
+describe('Try again on a reply @SC-1005', () => {
+  async function pressed(held: ConversationMessageView[]) {
+    h.getMessages.mockResolvedValue({ messages: held, hasMore: false })
+    const hook = renderHook(() => {
+      const t = useConversationThread('c1')
+      return { t, failure: useFailureControls(t.messages, { canSpeak: true, status: 'ACTIVE', accessProblem: null, accessOffer: null } as never, t.sendAgain, vi.fn()) }
+    })
+    await waitFor(() => expect(hook.result.current.t.loaded).toBe(true))
+    await act(async () => { hook.result.current.failure.onTryAgain!('t1') })
+    return hook
+  }
+  const asked = (channelId?: string) => msg(1, { turnId: 't1', ...(channelId && { channelId }) } as Partial<ConversationMessageView>)
+  const failed = (channelId?: string) => msg(2, { role: 'AGENT', kind: 'FAILED', body: { reason: 'Busy' }, turnId: 't1', ...(channelId && { channelId }) } as unknown as Partial<ConversationMessageView>)
+
+  it('sends the words to the part they were written in, however often it is pressed', async () => {
+    h.send.mockRejectedValueOnce(new Error('HQ did not answer'))
+    const { result } = await pressed([failed('own-1'), asked('own-1')])
+    expect(h.send).toHaveBeenLastCalledWith(expect.objectContaining({ text: 'message 1', to: { kind: 'place', channelId: 'own-1' } }))
+    await act(async () => { result.current.t.nudges.nudges.at(-1)!.retry!() })
+    expect(h.send).toHaveBeenCalledTimes(2)
+    expect(h.send).toHaveBeenLastCalledWith(expect.objectContaining({ to: { kind: 'place', channelId: 'own-1' } }))
+  })
+
+  it('carries the comments the message carried, once each', async () => {
+    const withComments = (seq: number, ids: string[]) => msg(seq, { turnId: 't1', body: { text: `message ${seq}`, comments: ids.map(id => ({ id })) } } as unknown as Partial<ConversationMessageView>)
+    await pressed([msg(3, { role: 'AGENT', kind: 'FAILED', body: { reason: 'Busy' }, turnId: 't1' } as unknown as Partial<ConversationMessageView>), withComments(2, ['c-1', 'c-2']), withComments(1, ['c-1'])])
+    expect([...h.send.mock.calls.at(-1)![0].comments].sort()).toEqual(['c-1', 'c-2'])
+  })
+
+  it('names no part for words of the main conversation, though the reply failed in another', async () => {
+    await pressed([failed('ch-1'), asked()])
+    expect(h.send.mock.calls.at(-1)![0]).toMatchObject({ text: 'message 1' })
+    expect(h.send.mock.calls.at(-1)![0]).not.toHaveProperty('to')
   })
 })
 

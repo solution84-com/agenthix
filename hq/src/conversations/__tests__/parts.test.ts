@@ -108,6 +108,10 @@ describe('where a message may go', () => {
     expect(state.opened).toEqual(['person:mia'])
   })
 
+  it('goes to the sender\'s own Private channel named by its id, as a message in it names it', async () => {
+    await expect(sendPartOf(REF, { kind: 'place', channelId: 'sam-own' }, 'sam')).resolves.toEqual({ channelId: 'sam-own', place: 'person:sam' })
+  })
+
   it('opens no Private channel in a conversation only one person reads', async () => {
     state.people = ['mia']
     await expect(refusal(sendPartOf(REF, { kind: 'private' }, 'mia'))).resolves.toEqual([404, PART_NOT_FOUND])

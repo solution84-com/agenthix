@@ -63,7 +63,7 @@ export async function mergeBranch(ask: MergeAsk): Promise<MergeBranchResult> {
     }
     const work = workOfBranch(b)
     const main = await mainName(ask.logicalSiteId, ref)
-    const agentAsked = work && ask.askAgentOnClash !== false ? await askAgentAboutClash(work, ask.personId, clashAskText(b.name, main, result.clashes, b.fromComputer)) : false
+    const agentAsked = work && ask.askAgentOnClash !== false ? await askAgentAboutClash(work, b, ask.personId, clashAskText(b.name, main, result.clashes, b.fromComputer)) : false
     return { outcome: 'clash', clashes: result.clashes, agentAsked }
   }
 
@@ -107,7 +107,7 @@ async function closeAfterMerge(b: BranchWithCopies, logicalSiteId: string, perso
   await (await livePreviews()).stopBranchPreview(b.workspaceId, b.id, 'merged')
   await leaveRepository(b, logicalSiteId)
   emitBranchChange(b, 'closed')
-  if (work) await sayMerged(work, personId, b.name, await mainName(logicalSiteId, refOfBranch(b)), version)
+  if (work) await sayMerged(work, b, personId, b.name, await mainName(logicalSiteId, refOfBranch(b)), version)
   return true
 }
 

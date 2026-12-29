@@ -21,6 +21,7 @@ import { requirePickedSkill } from '../work/pickedSkill'
 import { announceCommentSend, bodyOf, openTargetIn, prepareCommentSend, recordCommentSendIn } from '../../comments/sending'
 import { ATTACHMENTS_NOT_ADDED, idsForShared, linkAttachmentsIn, sharedShapeOf, unsentAttachmentsIn } from '../attachments/records'
 import { sendPartOf } from '../parts'
+import type { PlaceValue } from '../sourcePlaces'
 import { partOfTurn } from '../store/routing'
 import { inTimeline } from '../store/timeline'
 import { joinMentionedAgents } from '../answering/mentions'
@@ -68,7 +69,11 @@ function requireMessage(args: SendConversationMessageArgs, withShared: boolean):
   return { text, clientMessageId }
 }
 
-export async function admitMessage(args: SendConversationMessageArgs, userId: string): Promise<SendConversationMessageResult> {
+/**
+ * `about`: the place a message hq writes as the person is about, never a client's to say. The message carries it and
+ * goes where the one rule puts it (store/routing.ts).
+ */
+export async function admitMessage(args: SendConversationMessageArgs, userId: string, about?: PlaceValue): Promise<SendConversationMessageResult> {
   const ref = await requireConversationSpeaker(args?.conversationId, userId)
   // The part it goes to (the *To:* choice), checked before anything else is: what it carries must be of that part.
   const part = await sendPartOf(ref, args?.to, userId)
@@ -105,6 +110,7 @@ export async function admitMessage(args: SendConversationMessageArgs, userId: st
       kind: 'TEXT',
       body: { text, ...(skill && { skill }), ...files, ...(comments && bodyOf(comments)) },
       ...(comments && comments.places.length > 0 && { alsoFrom: comments.places }),
+      ...(about && { alsoFrom: [about] }),
       authorId: userId,
       clientMessageId,
       queueState: busy ? 'WAITING' : null,
@@ -115,7 +121,7 @@ export async function admitMessage(args: SendConversationMessageArgs, userId: st
     if (comments && !appended.duplicate && (appended.message.channelId ?? null) !== at.channelId) throw new HttpError(409, 'The message could not go where its comments may go. Nothing was sent.')
     if (!appended.duplicate) await linkAttachmentsIn(tx, { ...link, messageId: appended.message.id })
     if (!appended.duplicate && comments) await recordCommentSendIn(tx, comments, { conversationId: ref.id, channelId: at.channelId, messageId: appended.message.id, userId })
-    return { ...appended, at }
+    return { ...appended, at: about ? { ...at, channelId: appended.message.channelId ?? null } : at }
   })
   const queued = message.queueState === 'WAITING'
 

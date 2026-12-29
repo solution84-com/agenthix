@@ -58,9 +58,9 @@ function doneWords(a: MergeCardArgs, r: Exclude<MergeBranchResult, { outcome: 'm
 }
 
 /** The line that offers the branch's Git panel, where *Merge into main* is (toolLink's `branch` target). */
-async function offerDialog(conversationId: string, a: MergeCardArgs): Promise<void> {
+async function offerDialog({ id: operationId, conversationId }: { id: string; conversationId: string }, a: MergeCardArgs): Promise<void> {
   const { message } = await appendMessage({
-    conversationId, role: 'PLATFORM', kind: 'ACTION',
+    conversationId, operationId, role: 'PLATFORM', kind: 'ACTION',
     body: { text: staleWords(a), toolName: MERGE_CARD_TOOL, target: { kind: 'branch', id: a.workspaceId, label: a.branch, params: { branch: a.branch } } },
   })
   conversationEvents.message(conversationId, message)
@@ -104,7 +104,7 @@ export async function answerMergeCard(
   }
   if (result.outcome === 'main_moved') {
     await deps.settle(row.id, { state: 'FAILED', error: staleWords(args) })
-    await offerDialog(row.conversationId, args)
+    await offerDialog(row, args)
     return
   }
   await deps.settle(row.id, { state: 'COMPLETED', result: { summary: doneWords(args, result) } })

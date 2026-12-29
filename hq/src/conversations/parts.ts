@@ -43,8 +43,8 @@ export async function sendPartOf(ref: ConversationHomeRef, to: unknown, userId: 
   if (ref.home === 'TASK' || !(await isPersonIn(ref.id, userId))) throw new HttpError(404, PART_NOT_FOUND)
   if (to.kind === 'place') {
     const channel = await prisma.conversationChannel.findFirst({ where: { id: to.channelId, conversationId: ref.id }, select: { id: true, place: true } })
-    // One's own Private channel is written to as such; anyone else's is never one's to write in.
-    if (!channel || parsePlace(channel.place)?.kind !== 'project' || !(await canAccessPlace(channel.place, userId))) {
+    // Of the Private channels only one's own may be named, as a record of it does (Try again); anyone else's is never one's to write in.
+    if (!channel || (channel.place !== personPlace(userId) && (parsePlace(channel.place)?.kind !== 'project' || !(await canAccessPlace(channel.place, userId))))) {
       throw new HttpError(404, PART_NOT_FOUND)
     }
     return { channelId: channel.id, place: channel.place }

@@ -168,5 +168,5 @@ async function settle(db: PrismaClient, p: Proposal, reviewerId: string, state: 
   if (count === 0) throw new ProposalRefused(`Someone reviewed this proposal at the same moment. ${NOTHING}`, 409)
   if (!p.conversationId) return
   const name = await personName(db, reviewerId) ?? 'a reviewer'
-  await writeSkillLine(p.conversationId, outcomeBody(p.id, p.name, state, name, note, switchedOn), `skill-outcome:${p.id}`)
+  await writeSkillLine(p.conversationId, p.runId, outcomeBody(p.id, p.name, state, name, note, switchedOn), `skill-outcome:${p.id}`)
 }
