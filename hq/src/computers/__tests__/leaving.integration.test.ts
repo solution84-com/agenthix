@@ -55,6 +55,8 @@ describe('the Computers of a machine that leaves its site @SC-2673', () => {
     await expect(computersAbout(other.id, [id])).rejects.toMatchObject({ code: 'not_allowed' })
     await expect(computersRelease(other.id, [id], new Date().toISOString())).rejects.toMatchObject({ code: 'not_allowed' })
     expect((await computersAbout(admin.id, [id, 'gone'])).computers).toEqual([{ id, project: 'Storefront', person: expect.any(String), problem: null }])
+    await prisma.project.update({ where: { id: projectId }, data: { personalOwnerId: other.id } })
+    expect((await computersAbout(admin.id, [id])).computers[0].project).toMatch(/^A personal project of /)
     expect((await prisma.computer.findUniqueOrThrow({ where: { id } })).state).toBe('RUNNING')
   })
 

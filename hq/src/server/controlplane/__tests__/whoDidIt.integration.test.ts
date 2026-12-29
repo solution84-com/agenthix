@@ -49,6 +49,17 @@ describe('who did it, through a connection @SC-2664', () => {
     expect(await creatorOf(taskId)).toEqual({ name: both, userId: w.owner.id, viaConnection: 'Claude Code' })
   })
 
+  it("names it on a change of the task's model, and records none that changes nothing", async () => {
+    const w = await planWorld()
+    const task = await w.task(w.bakery.id, 'Bake')
+    await prisma.task.update({ where: { id: task.id }, data: { modelChoice: 'provider-1/a-model' } })
+    const claude = connCtx(w.owner.id, { name: 'Claude Code' })
+    for (let i = 0; i < 2; i++) await updateTaskOp(claude, { taskId: task.id, modelChoice: null } as never)
+    const edits = (await getTaskActivity({ taskId: task.id }, as(w.owner))).filter(r => r.kind === 'EDITED')
+    expect(edits).toMatchObject([{ name: expect.stringContaining('Claude Code, for '), detail: { fields: ['modelChoice'] } }])
+    expect((await prisma.task.findUniqueOrThrow({ where: { id: task.id } })).modelChoice).toBeNull()
+  })
+
   it("leaves the person's own changes, and those made before, as theirs", async () => {
     const w = await planWorld()
     const task = await w.task(w.bakery.id, 'Sweep')

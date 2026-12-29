@@ -19,6 +19,10 @@ describe('wholeRecords @SC-1888', () => {
     expect(wholeRecords('{"a": "long')).toBeNull()
   })
 
+  it('counts the records of the list it cut, not of another beside it', () => {
+    expect(wholeRecords('{"columns":["a","b","c","d"],"rows":[[1],[2],[3],[4')).toEqual({ text: '{"columns":["a","b","c","d"],"rows":[[1],[2],[3]]}', shown: '{"columns":["a","b","c","d"],"rows":[[1],[2],[3]', records: 3 })
+  })
+
   it('is not fooled by braces, quotes, escapes and commas inside a value', () => {
     const records = [{ a: '}, {', b: '\\' }, { a: 'say "hi", then {', b: ']' }, { a: 'line\nbreak', b: '\\\\' }].map(r => JSON.stringify(r))
     const cut = wholeRecords(`[\n  ${records.join(',\n  ')},\n  {"a":"cut in "`)!

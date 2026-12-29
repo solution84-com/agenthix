@@ -33,6 +33,15 @@ describe('project.names', () => {
     expect(await projectNames(sam.id, [shop.id, 'gone'])).toEqual({ projects: [{ id: shop.id, name: 'Storefront' }] })
     await expect(projectNames(dana.id, [shop.id])).rejects.toMatchObject({ code: 'not_allowed' })
   })
+
+  it("never names another person's personal project: it says whose it is @SC-1208", async () => {
+    const sam = await account('sam', 'MEMBER', { fleetAdmin: true })
+    const dana = await account('dana', 'ADMIN')
+    const theirs = await createProject({ name: 'Looking for a new job', personalOwnerId: dana.id } as never)
+    const own = await createProject({ name: 'My notes', personalOwnerId: sam.id } as never)
+    const { projects } = await projectNames(sam.id, [theirs.id, own.id])
+    expect(projects).toEqual([{ id: theirs.id, name: 'A personal project of Dana' }, { id: own.id, name: 'My notes' }])
+  })
 })
 
 describe('activity.list @SC-922', () => {

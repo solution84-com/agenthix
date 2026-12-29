@@ -42,8 +42,11 @@ export function NewTaskIn({ project: first, defaults, settled, onMade, onCreated
   const seesWork = !rights.whyNotWork
   const typesQuery = useQuery(getTaskTypes, { projectId, offered: true })
   const typesRead = useBackgroundRead(typesQuery, { what: 'The project’s types' })
-  const { data: series } = useQuery(getProjectSprints, { projectId })
-  const { data: fieldRows } = useQuery(getCustomFields, { projectId })
+  const sprintsQuery = useQuery(getProjectSprints, { projectId })
+  const sprintsRead = useBackgroundRead(sprintsQuery, { what: 'The project’s sprints' })
+  const fieldsQuery = useQuery(getCustomFields, { projectId })
+  const fieldsRead = useBackgroundRead(fieldsQuery, { what: 'The project’s fields' })
+  const series = sprintsQuery.data, fieldRows = fieldsQuery.data
   const agents = useProjectAgents(projectId)
   const { data: me } = useAuth()
   const membersQuery = useQuery(getProjectMembers, { projectId })
@@ -65,7 +68,7 @@ export function NewTaskIn({ project: first, defaults, settled, onMade, onCreated
 
   return (
     <>
-      {typesRead.nudge && <div className="px-6 pt-4 max-sm:px-3">{typesRead.nudge}</div>}
+      {[typesRead.nudge, sprintsRead.nudge, fieldsRead.nudge].map((nudge, i) => nudge && <div key={i} className="px-6 pt-4 max-sm:px-3">{nudge}</div>)}
       <NewTaskForm
         defaults={defaults} types={types} agents={agents} project={project} projects={projects} settled={settled} seesWork={seesWork}
         sprints={sprints} fields={(fieldRows ?? []) as CustomFieldView[]} owners={owners} onOwnersAgain={membersRead.failedWithoutData ? membersRead.retry : undefined} blockedReason={rights.whyNotPlan} topBarOnPhone={topBarOnPhone} inDialog={inDialog} onState={onState}

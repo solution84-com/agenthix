@@ -5,16 +5,17 @@
  */
 import { prisma } from 'wasp/server'
 import type { ComputerThere } from '@agenthix/core'
+import { namesForFleetAdmin } from '../fleet/projectName'
 import { usernames } from '../projects/onBehalfOfOperations'
 import { NOT_ENDED, releaseComputer } from './line'
 import { nudgeComputers } from './nudge'
 import { siteInStep, type SiteAsk } from './turns'
 
-export async function computersThere(ids: string[]): Promise<ComputerThere[]> {
-  const rows = await prisma.computer.findMany({ where: { id: { in: ids } }, orderBy: { askedAt: 'asc' }, include: { project: { select: { name: true } } } })
-  const people = await usernames(rows.map(r => r.askedForUserId))
+export async function computersThere(ids: string[], readerId: string): Promise<ComputerThere[]> {
+  const rows = await prisma.computer.findMany({ where: { id: { in: ids } }, orderBy: { askedAt: 'asc' }, include: { project: { select: { id: true, name: true, personalOwnerId: true } } } })
+  const [people, names] = await Promise.all([usernames(rows.map(r => r.askedForUserId)), namesForFleetAdmin(readerId, rows.map(r => r.project))])
   return rows.map(r => ({
-    id: r.id, project: r.project.name, person: people.get(r.askedForUserId) ?? null,
+    id: r.id, project: names.get(r.project.id)!, person: people.get(r.askedForUserId) ?? null,
     problem: r.state === 'ENDING' && !r.savedAt && !r.endAnyway ? r.saveProblem : null,
   }))
 }
@@ -44,5 +45,5 @@ export async function releaseThose(ids: string[], since: Date, byUserId: string)
   for (const site of sites.values()) void siteInStep(site)
   // One with no row here was a deleted project's, and which site has it is no longer known.
   if (rows.length < new Set(ids).size) for (const site of await prisma.executionSite.findMany({ where: { status: { not: 'REVOKED' } }, select: { id: true, siteId: true } })) void siteInStep(site)
-  return computersThere(ids)
+  return computersThere(ids, byUserId)
 }

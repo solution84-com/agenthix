@@ -9,7 +9,7 @@ export type ConnectionGroup = (typeof CONNECTION_GROUPS)[number]
 
 export const CONNECTION_GROUP_INFO: Record<ConnectionGroup, { label: string; covers: string; defaultOn: boolean }> = {
   read: { label: 'Read', covers: 'Projects, boards, tasks, comments and the roadmap', defaultOn: true },
-  change_tasks: { label: 'Change tasks', covers: 'Create, edit, move, comment on and delete tasks and milestones, run sprints, ask you questions, and read and add events', defaultOn: false },
+  change_tasks: { label: 'Change tasks', covers: 'Create, edit, move, comment on and delete tasks and milestones, run sprints, ask you questions, say how its work on a task goes, read and add events, and read and change what agents are told under Working with you', defaultOn: false },
   start_work: { label: 'Start work', covers: 'Run a task, set a schedule or a routine. The work runs on your behalf', defaultOn: false },
   read_pages: { label: 'Read pages', covers: "Search and read Knowledge, the organisation's included, and read projects' artefacts and status updates", defaultOn: false },
   write_pages: { label: 'Write pages', covers: "Write a project's Knowledge, artefacts and status update, and never delete them. Turns on Read pages", defaultOn: false },
