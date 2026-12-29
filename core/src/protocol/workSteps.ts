@@ -13,6 +13,7 @@ import { COMMIT_TOOL_NAME } from '../codeWork/commitTool.js'
 import { MERGE_TOOL_NAME } from '../codeWork/mergeTool.js'
 import { UPDATE_TOOL_NAME } from '../codeWork/updateTool.js'
 import { START_APP_TOOL, STOP_APP_TOOL, LIST_APPS_TOOL, RELOAD_VIEW_TOOL, SET_AUTO_RELOAD_TOOL } from '../livePreview/appTools.js'
+import { COMPUTER_TOOL_NAMES } from '../computers/agentTools.js'
 import { WORKFLOW_TOOL_NAMES } from '../workflows/agentTools.js'
 import { PROPOSE_SKILL_TOOL } from '../assets/skillTools.js'
 import { ATTACHMENT_COPY_TOOL } from '../files/attachments.js'
@@ -180,6 +181,17 @@ const SPECS: Record<string, Spec> = {
   // The two package tools are named by the site (`site/src/server/mcp/previewInstallTools.ts`), which core cannot import.
   install_packages: { kind: 'ran', verb: 'Installed', noun: 'package', ask: 'Install packages in the live preview', text: () => 'packages' },
   ask_to_use_package: { kind: 'asked', verb: 'Asked to use', noun: null, ask: 'Ask to use a package', text: a => str(a.name) || 'a package' },
+  [COMPUTER_TOOL_NAMES.list]: looked('Listed', 'Computer', "List the project's Computers", () => 'Computers', true),
+  [COMPUTER_TOOL_NAMES.start]: { kind: 'ran', verb: 'Asked for', noun: 'Computer', ask: 'Use a Computer: join the project\'s, or start one', text: () => 'a Computer' },
+  computer_run: { kind: 'ran', verb: 'Ran', noun: 'command', ask: 'Run commands on a Computer', text: a => `${clip(firstLine(str(a.command)), 120)} on the Computer` },
+  computer_command: looked('Looked at', 'command', 'Look at a command on a Computer', () => 'a command on the Computer'),
+  computer_read: looked('Read', 'file', 'Read files on a Computer', a => `${baseName(str(a.path))} on the Computer`),
+  computer_write: changed('Wrote', 'file', 'Create and overwrite files on a Computer', a => `${baseName(str(a.path))} on the Computer`),
+  computer_edit: changed('Edited', 'file', 'Edit files on a Computer', a => `${baseName(str(a.path))} on the Computer`),
+  computer_search: looked('Searched', 'search', 'Search inside files on a Computer', a => `${quoted(str(a.pattern))} on the Computer`),
+  computer_files: looked('Searched', 'search', 'Search for files on a Computer', a => (str(a.pattern) ? `for files named ${quoted(str(a.pattern))} on the Computer` : 'the files on the Computer')),
+  [COMPUTER_TOOL_NAMES.preview]: { kind: 'ran', verb: 'Offered', noun: 'preview', ask: 'Let people open an app on the Computer', text: i => (typeof i.port === 'string' ? `the app on port ${i.port}` : 'an app') },
+  [COMPUTER_TOOL_NAMES.release]: { kind: 'ran', verb: 'Released', noun: 'Computer', ask: 'Release a Computer, and all that is on it', text: () => 'a Computer' },
   [WORKFLOW_TOOL_NAMES.list]: looked('Listed', 'workflow', 'List workflows', () => 'workflows', true),
   [WORKFLOW_TOOL_NAMES.propose]: changed('Proposed', 'workflow', 'Propose workflows', a => str(a.name) || 'a workflow'),
   [WORKFLOW_TOOL_NAMES.run]: { kind: 'ran', verb: 'Ran the workflow', noun: 'workflow', ask: 'Run workflows', text: a => str(a.name) || str(a.workflow) },

@@ -30,7 +30,7 @@ export function HqSamples() {
         <Button variant="danger" onClick={() => setDialog('erase')}>Erase HQ?</Button>
         <Button variant="danger" onClick={() => setDialog('refused')}>Erase HQ, refused</Button>
       </div>
-      <EraseModal open={dialog === 'erase' || dialog === 'refused'} machineName="hq-box" address={SAMPLE_HQ.address} locationSet
+      <EraseModal open={dialog === 'erase' || dialog === 'refused'} fingerprint={hq.fingerprint} machineName="hq-box" address={SAMPLE_HQ.address} locationSet
         run={{ action: 'erase', run: dialog === 'refused' ? { phase: 'refused', message: "Not erased: that is not HQ's address (it is https://hq.acme.example). Nothing changed." } : { phase: 'idle' } }}
         onErase={() => setDialog(null)} onClose={() => setDialog(null)} />
     </>

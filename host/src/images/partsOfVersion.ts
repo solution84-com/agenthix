@@ -13,6 +13,7 @@ import { compare } from '../upgrades/versions'
 export const FIRST_PUBLISHED: Partial<Record<PublishedPart, string>> = {
   relay: '0.1.0-alpha.4',
   executor: '0.1.0-alpha.4',
+  computer: '0.3.0-alpha.1',
 }
 
 /** Whether `version` has an image of `part`. */
@@ -20,6 +21,9 @@ export function hasPart(part: PublishedPart, version: string): boolean {
   const first = FIRST_PUBLISHED[part]
   return !first || !isPublishedVersion(version) || compare(version, first) >= 0
 }
+
+/** Whether a site of `version` can run in a cluster (ADR-0240): the first that can is the first with Computers. */
+export const runsInCluster = (version: string): boolean => hasPart('computer', version)
 
 /** Of `parts`, the ones `version` has. */
 export const partsOf = <P extends PublishedPart>(parts: readonly P[], version: string): P[] => parts.filter(p => hasPart(p, version))

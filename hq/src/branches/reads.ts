@@ -8,6 +8,7 @@ import {
   BRANCH_COMMITS_MAX, BRANCH_READ_METHODS, GIT_VERSIONS_MAX, BranchWorkError, isRepoPath, type BranchListResult, type GitRev,
 } from '@agenthix/core'
 import { siteCall } from './siteCalls'
+import { recordComputerBranches } from './computerBranches'
 import { mergeBaseOf, openBranchById, openBranches, type BranchWithCopies } from './branchRows'
 import { reachWorkspace, requireUser, type ReachedWorkspace } from './workspaceAccess'
 import { agentsWorking } from './working'
@@ -32,7 +33,7 @@ async function listOf(ws: ReachedWorkspace, rows: readonly BranchWithCopies[]): 
 export async function getWorkspaceBranches(args: { workspaceId: string }, context: Ctx): Promise<WorkspaceBranchesView> {
   const ws = await reachWorkspace(args?.workspaceId, requireUser(context), 'read')
   return asBranchHttp(async () => {
-    const rows = await openBranches(ws.ref.workspaceId)
+    let rows = await openBranches(ws.ref.workspaceId)
     let list: BranchListResult
     try {
       list = await listOf(ws, rows)
@@ -40,6 +41,7 @@ export async function getWorkspaceBranches(args: { workspaceId: string }, contex
       if (err instanceof BranchWorkError && err.code === 'not_repository') return { git: false, canAct: ws.canAct }
       throw err
     }
+    if (await recordComputerBranches(ws.ref, list)) rows = await openBranches(ws.ref.workspaceId)
     const [whose, working, agents, previews, asked] = await Promise.all([
       whoseOf(rows), agentsWorking(ws.logicalSiteId, ws.ref, rows), workAgents(rows), livePreviewsOf(rows.map(r => r.id)),
       mergesAskedOf(rows.map(r => r.id)),
@@ -50,7 +52,7 @@ export async function getWorkspaceBranches(args: { workspaceId: string }, contex
       const line = list.branches.find(l => l.name === r.name)
       const agent = working.get(r.id)
       return [{
-        id: r.id, name: r.name, whose: w, agentName: agents.get(r.id) ?? null,
+        id: r.id, name: r.name, fromComputer: r.fromComputer, whose: w, agentName: agents.get(r.id) ?? null,
         working: agent ? { agentName: agent } : null,
         ahead: line?.ahead ?? 0, behind: line?.behind ?? 0,
         lastCommitAt: line?.lastCommit.at ?? null,

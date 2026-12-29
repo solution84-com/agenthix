@@ -14,6 +14,7 @@ import type { ScheduledBy, ScheduledChange } from './scheduledChange.js'
 import type { HostIdentity } from './envelope.js'
 import type { ExportChunk } from './exportDownload.js'
 import type { PreviewsFigures } from './previews.js'
+import type { ClusterRequest, ClusterResults } from './cluster.js'
 
 /** A published version, `major.minor.patch`. */
 export type PublishedVersion = string
@@ -36,8 +37,8 @@ export type PublishedPortChoice = { hqPort?: number; consolePort?: number }
 
 export type InstallRequest =
   | ({ op: 'install'; target: 'hq'; version: PublishedVersion; address: string } & PublishedPortChoice)
-  /** The site is named after its machine, by the host service: no name is asked. */
-  | { op: 'install'; target: 'site'; version: PublishedVersion }
+  /** `name`: the site's own, as a fleet admin gave it; without it, the machine's. */
+  | { op: 'install'; target: 'site'; version: PublishedVersion; name?: string }
 
 /** Where a restore reads its backup from. */
 export type BackupSource =
@@ -74,6 +75,7 @@ export type MoveRequest =
       op: 'move'; role: 'send'; target: HostTarget; peer: string; peerIdentity: HostIdentity; peerName: string; transferId: string
       /** `target: 'hq'`: the address hq answers at once it runs on the new machine; absent, it keeps its address. */
       hqAddress?: string
+      loseComputers?: LoseComputers
     }
   | {
       op: 'move'; role: 'receive'; target: HostTarget; peer: string; peerIdentity: HostIdentity; peerName: string; transferId: string
@@ -86,11 +88,22 @@ export type MoveRequest =
 
 /** Erasing hq needs its address typed in (spec §15); erasing a site is immediate and needs none. */
 export type EraseRequest =
-  | { op: 'erase'; target: 'hq'; confirmAddress: string }
-  | { op: 'erase'; target: 'site' }
+  | { op: 'erase'; target: 'hq'; confirmAddress: string; loseComputers?: LoseComputers }
+  | { op: 'erase'; target: 'site'; loseComputers?: LoseComputers }
+
+/**
+ * An erase or a move ends the site's Computers without saving their work, so it is refused while one runs, unless a
+ * person chose to lose what is on it: these, by id, or `untold`, which counts only where it can't be told whether one runs.
+ */
+export type LoseComputers = string[] | 'untold'
+
+/** `project`: its name as the Computer started; null where that is not known. */
+export type RunningComputer = { id: string; project: string | null }
 
 export type HostRequest =
   | { op: 'figures.read' }
+  /** The Computers that run on the machine's site, asked before an erase or a move of it. */
+  | { op: 'computers.read' }
   | LogsReadRequest
   | InstallRequest
   | { op: 'start'; target: HostTarget }
@@ -110,6 +123,8 @@ export type HostRequest =
   | { op: 'backup.fetch'; backupId: string; key: string }
   /** hq's address, or for a site the hq address it dials (`site hq-address`, spec §13). */
   | { op: 'address.set'; target: HostTarget; address: string }
+  /** The site's own name, hq's own site included, as this machine's command line and its backups call it. */
+  | { op: 'site.name'; name: string }
   /**
    * `on` takes ports 80 and 443; it must be confirmed in so many words (spec §6). `certificate` and `privateKey` (PEM)
    * are accepted only from Cloud's controller: with them the front door serves that certificate and never tries ACME.
@@ -124,15 +139,20 @@ export type HostRequest =
   | { op: 'schedule'; at: string; change: ChangeRequest }
   | { op: 'schedule.change'; changeId: string; at: string }
   | { op: 'schedule.cancel'; changeId: string }
+  /** Tries now to end what keeps HQ or the site locked, which the host service otherwise does at its next time. */
+  | { op: 'unlock'; target: HostTarget }
+  | ClusterRequest
   | ChangeRequest
 
 export type HostOperation = HostRequest['op']
 
 export const HOST_OPERATIONS = [
-  'figures.read', 'logs.read', 'install', 'start', 'stop', 'remove', 'upgrade',
+  'figures.read', 'computers.read', 'logs.read', 'install', 'start', 'stop', 'remove', 'upgrade',
   'backup.take', 'backup.list', 'backup.export', 'backup.exportRead', 'backup.exportDone', 'backup.store', 'backup.fetch', 'backup.restore',
-  'capacity.set', 'address.set', 'frontDoor.set', 'previews.set', 'schedule', 'schedule.change', 'schedule.cancel',
-  'suspend', 'resume', 'erase', 'move',
+  'capacity.set', 'address.set', 'site.name', 'frontDoor.set', 'previews.set', 'schedule', 'schedule.change', 'schedule.cancel',
+  'suspend', 'resume', 'unlock', 'erase', 'move',
+  'cluster.check', 'cluster.admit', 'cluster.members', 'cluster.join', 'cluster.welcome', 'cluster.holds', 'cluster.remove',
+  'cluster.keep', 'cluster.lost', 'cluster.restore', 'cluster.giveUp', 'cluster.computers', 'cluster.machines', 'cluster.backups', 'cluster.leave',
 ] as const satisfies readonly HostOperation[]
 
 /** The operations a `schedule` may carry: the changes of spec §14. */
@@ -175,8 +195,10 @@ export type BackupListed = {
 export type BackupLocationRead = 'none' | 'read' | 'unreadable'
 
 /** What each operation answers when it succeeds. */
-export type HostResults = {
+export type HostResults = ClusterResults & {
   'figures.read': HostFigures
+  /** null: whether one runs can't be told. */
+  'computers.read': { computers: RunningComputer[] | null }
   'logs.read': { lines: LogLineFigure[] }
   /**
    * For a site installed by a controller (spec §6, step 5): the hash of the credential the host service made for it,
@@ -198,6 +220,7 @@ export type HostResults = {
   'backup.restore': { backup: BackupSummary }
   'capacity.set': { ceilings: HostCeilings }
   'address.set': { address: string }
+  'site.name': { name: string }
   'frontDoor.set': { on: boolean }
   'previews.set': { previews: PreviewsFigures }
   schedule: { change: ScheduledChange }
@@ -205,6 +228,7 @@ export type HostResults = {
   'schedule.cancel': { change: ScheduledChange }
   suspend: { state: 'suspended' }
   resume: { state: 'started' }
+  unlock: { state: 'started' }
   erase: { purgeAfter: string }
   move: { transferId: string }
 }
@@ -224,6 +248,8 @@ export type HostRefusal = {
   code: HostRefusalCode
   /** A sentence a person reads, with a next step where there is one. */
   message: string
+  /** Ids of projects in `message`, for whoever can say their names instead. */
+  projects?: string[]
 }
 
 export type HostResult<O extends HostOperation = HostOperation> =

@@ -16,6 +16,7 @@ import { HttpError, prisma } from 'wasp/server'
 import * as siteRuntimeStore from '../../../sessions/siteRuntimeStore'
 import { personName } from '../../../sessions/transcriptAuthors'
 import { CONTINUE_AFTER_APPROVAL, REPLACED_REQUEST_REFUSAL, continueAfterDenial } from '../../../agents/manifestRequests'
+import { computerAnswered } from '../../../computers/approval'
 import type { OperationOwner } from '../../contract'
 import { settleOperation } from '../../coordinator/mailbox'
 import { dispatchAccepted, schedulePump } from './queue'
@@ -52,7 +53,10 @@ async function stop(operationId: string, byUserId: string): Promise<void> {
       await siteRuntimeStore.cancelRun(op.siteId, op.runId, undefined, await personName(byUserId))
       return
     case 'WAITING_FOR_APPROVAL':
-      if (op.siteId && op.runId) await siteRuntimeStore.rejectRun(op.siteId, op.runId, 'Stopped', byUserId)
+      if (op.siteId && op.runId) {
+        await denied(op, op.siteId, op.runId, byUserId)
+        await siteRuntimeStore.rejectRun(op.siteId, op.runId, 'Stopped', byUserId)
+      }
       await settleOperation(op.id, { state: 'CANCELLED', noReport: true })
       break
     default:
@@ -75,6 +79,13 @@ async function giveBack(operationId: string, runId: string): Promise<void> {
   await prisma.operation.updateMany({ where: { id: operationId, state: 'ACCEPTED', runId: null }, data: { state: 'WAITING_FOR_APPROVAL', runId } })
 }
 
+/** The run that asks, once a person said no to it: kept where it asked for a Computer. */
+async function denied(op: { workerSessionId: string | null }, siteId: string, runId: string, byUserId: string) {
+  const run = await siteRuntimeStore.getRun(siteId, runId)
+  if (op.workerSessionId) await computerAnswered(op.workerSessionId, run?.pendingManifest, false, byUserId)
+  return run
+}
+
 async function answerApproval(operationId: string, answer: 'approve' | 'decline', note: string | null, byUserId: string): Promise<void> {
   const op = await workerOperation(operationId)
   if (op.state !== 'WAITING_FOR_APPROVAL' || !op.siteId || !op.runId) throw new HttpError(409, NOT_WAITING)
@@ -84,6 +95,8 @@ async function answerApproval(operationId: string, answer: 'approve' | 'decline'
   let input: string
   try {
     if (answer === 'approve') {
+      // Read first: once the site has the approval, nothing may fail before hq has it too.
+      const asked = await siteRuntimeStore.getRun(siteId, runId)
       const { approved } = await siteRuntimeStore.approveRun(siteId, runId, byUserId)
       if (!approved) {
         // Replaced on the site by something newer: it can never be answered, so it ends here.
@@ -91,9 +104,10 @@ async function answerApproval(operationId: string, answer: 'approve' | 'decline'
         schedulePump(op.workerSessionId)
         throw new HttpError(409, REPLACED_REQUEST_REFUSAL)
       }
+      if (op.workerSessionId) await computerAnswered(op.workerSessionId, asked?.pendingManifest, true, byUserId)
       input = continueAfterApprovalText(note, CONTINUE_AFTER_APPROVAL)
     } else {
-      const run = await siteRuntimeStore.getRun(siteId, runId)
+      const run = await denied(op, siteId, runId, byUserId)
       await siteRuntimeStore.rejectRun(siteId, runId, note?.trim() || undefined, byUserId)
       input = continueAfterDenial(run?.pendingManifest, note?.trim() || null)
     }

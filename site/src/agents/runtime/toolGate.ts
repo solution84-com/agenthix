@@ -28,6 +28,7 @@ import { FINISHED_RUN_ASKS_TEXT, refusalWhileAsking } from './askingRun'
 import { grantPass } from './gatePasses'
 import { gateCallOf } from './toolSearchCall'
 import { answeringGateRefusal } from './answeringRun'
+import { computerInHand } from '../../computers/inHand'
 import { Logger } from '../../server/utils/logger'
 
 const logger = new Logger('ToolGate')
@@ -237,6 +238,15 @@ async function checkPermissions(context: RunContext, call: GateCall): Promise<Ga
     return null
   }
 
+  // On a Computer an agent runs what it likes, since joining one was the permission; what is never to be run is not.
+  if (toolName === 'computer_run') {
+    const cmd = ((toolInput as { command?: string } | null)?.command ?? '').trim()
+    if (getBashPatternState(cmd, context.allowedBashPatterns ?? [], 'always') === 'never') {
+      await recordToolCall(context, call, { riskLevel: 'FLAGGED', blocked: true, blockReason: 'bash-pattern-never' })
+      return refuse('This command pattern is not permitted for this agent, on a Computer either.')
+    }
+  }
+
   const names = [toolName, ...(call.alsoRequires ?? [])]
   const never = names.find(name => getToolState(name, context.allowedTools) === 'never')
   if (never) {
@@ -248,6 +258,11 @@ async function checkPermissions(context: RunContext, call: GateCall): Promise<Ga
   // Every other tool — always: pass; ask: the manifest decides, else deferred, else refused
   const unapproved = names.find(name => getToolState(name, context.allowedTools) === 'ask' && !manifest.tools.includes(name))
   if (unapproved) {
+    const inHand = await computerInHand(context, unapproved, toolInput)
+    if (inHand) {
+      await recordToolCall(context, call, { riskLevel: 'LOW', blocked: true, blockReason: 'computer-in-hand' })
+      return refuse(inHand)
+    }
     if (!context.deferredManifest) {
       await recordToolCall(context, call, { riskLevel: 'LOW', blocked: true, blockReason: 'tool-not-in-manifest' })
       logger.warn(`[hitl] BLOCKED run=${context.runId} tool=${unapproved} (ask, nothing collects requests)`)

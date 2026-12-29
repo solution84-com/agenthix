@@ -11,6 +11,7 @@ import { prisma } from 'wasp/server'
 import { CAPABILITY_TTL_SECONDS, type CapabilityEffectivePermissions } from '@agenthix/core'
 import { runPermissions, type OverrideBoundary } from '../../agents/overrides/agentOverrideService'
 import { capabilityPermissions } from '../../agents/permissions/effectivePermissions'
+import { withheldComputerTools } from '../../computers/settings'
 import { projectStanding } from '../../projects/membership'
 import { ControlPlaneError } from '../../server/controlplane/types'
 import type { ConversationHomeRef, MintTurnCapability, TurnCapability } from '../contract'
@@ -56,7 +57,8 @@ export async function permissionsOf(agentId: string, boundary: OverrideBoundary)
     select: { id: true, approval: true, allowedTools: true, allowedBashPatterns: true },
   })
   if (!agent) throw new ControlPlaneError('not_found', "This conversation's agent no longer exists")
-  return capabilityPermissions(await runPermissions(agent, boundary))
+  // The work a turn starts may be in a project wherever the turn is, so only the organisation's switch withholds here.
+  return capabilityPermissions(await runPermissions(agent, boundary), undefined, await withheldComputerTools())
 }
 
 /**

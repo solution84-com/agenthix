@@ -6,6 +6,7 @@
  */
 import { imageName } from '@agenthix/core'
 import { isPublishedVersion, isReleaseVersion, REGISTRY, type PublishedPart } from '../images/published'
+import { hasPart } from '../images/partsOfVersion'
 import type { Context } from '../service/context'
 
 /** The tags of one image repository (`<owner>/<name>`), or a throw saying why they could not be read. */
@@ -115,14 +116,18 @@ export const registryTags: TagLister = registryTagsWith()
 
 export type Published = { ok: true; versions: string[] } | { ok: false; problem: string }
 
-/** The versions published for every one of `parts`, oldest first; a version missing an image is not one. */
+/** The versions published for every one of `parts`, oldest first; a version missing an image it should have is not one. */
 export async function publishedVersions(ctx: Context, parts: readonly PublishedPart[]): Promise<Published> {
   const list = ctx.registryTags ?? registryTags
   let common: string[] | null = null
   try {
     for (const part of parts) {
-      const tags = new Set((await list(`${OWNER}/${imageName(part)}`)).filter(isReleaseVersion))
-      common = (common ?? [...tags]).filter(t => tags.has(t))
+      const tags = new Set((await list(`${OWNER}/${imageName(part)}`).catch((err: unknown) => {
+        // A part no version has yet has nothing published, while the versions before it have.
+        if (err instanceof NothingPublished && common?.length && !common.some(t => hasPart(part, t))) return []
+        throw err
+      })).filter(isReleaseVersion))
+      common = (common ?? [...tags]).filter(t => tags.has(t) || !hasPart(part, t))
     }
   } catch (err) {
     if (err instanceof NothingPublished) return { ok: false, problem: 'No version has been published yet, so no upgrade is offered.' }
@@ -134,6 +139,6 @@ export async function publishedVersions(ctx: Context, parts: readonly PublishedP
 
 /** The images an upgrade of each target switches: HQ's comes with its default site. */
 export const PARTS_OF = {
-  hq: ['hq-server', 'hq-web', 'relay', 'site-server', 'agent', 'executor'],
-  site: ['site-server', 'agent', 'executor'],
+  hq: ['hq-server', 'hq-web', 'relay', 'site-server', 'agent', 'executor', 'computer'],
+  site: ['site-server', 'agent', 'executor', 'computer'],
 } as const satisfies Record<'hq' | 'site', readonly PublishedPart[]>

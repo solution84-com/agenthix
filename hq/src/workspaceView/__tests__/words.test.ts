@@ -16,6 +16,15 @@ const line = (over: Partial<BranchLineView> = {}): BranchLineView => ({
 })
 
 describe('a branch’s line @SC-1684', () => {
+  it('says that a branch was made on a Computer, and what it is from when its name does not say', async () => {
+    const { branchDetails, originText, canOpenBranchChat, blockedChat } = await import('../words')
+    expect(branchDetails(line({ working: null, fromComputer: true }), 'u-mia', 3)).toBe('You · made on a Computer · 3 changes')
+    const unnamed = line({ working: null, agentName: null, fromComputer: true, whose: { kind: 'computer', title: 'a Computer', personId: null, personName: null } })
+    expect([originText(unnamed.whose, 'u-mia'), branchDetails(unnamed, 'u-mia'), mergeSummary(unnamed)]).toEqual(['a Computer', '', 'login-page'])
+    expect(canOpenBranchChat(unnamed.whose, null)).toBe(false)
+    expect(blockedChat(unnamed.whose).label).toBe('No chat')
+  })
+
   it('says whose it is and what works on it', () => {
     expect(whoseLabel(line().whose, 'Kernel')).toBe('Mia, with Kernel')
     expect(whoseLabel({ kind: 'task', taskId: 't', taskKey: 'SHOP-14', title: 'Fix', personId: null, personName: null }, null)).toBe('Task SHOP-14')

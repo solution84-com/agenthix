@@ -68,11 +68,12 @@ A tool's tier decides whether an agent gets it without anyone choosing:
 |---|---|
 | **Always injected** | Every agent has it. Not user-configurable |
 | **Default on** | Included when `allowedTools` is null; can be turned off |
+| **Ask first** | A person is asked each time, when `allowedTools` is null; can be changed either way |
 | **Administrative** | Off unless explicitly granted |
 
 **Tiers decide the defaults; states decide each call.** An agent whose permissions were never edited
-(`Agent.allowedTools` null) gets every always-injected and default-on tool as `always` and every
-administrative tool as `never` (`DEFAULT_TOOL_PERMISSIONS`, `site/src/agents/runtime/toolPermissions.ts`).
+(`Agent.allowedTools` null) gets every always-injected and default-on tool as `always`, every
+ask-first tool as `ask` and every administrative tool as `never` (`DEFAULT_TOOL_PERMISSIONS`, `site/src/agents/runtime/toolPermissions.ts`).
 Once someone edits the agent, each tool has the state they chose, `always`, `ask` or `never`, and the gate
 decides each call by it ([tool-control.md](../tools/tool-control.md)); always-injected tools stay `always`
 whatever is set. An agent whose approval is bypassed has every tool, administrative ones included, whatever
@@ -106,6 +107,9 @@ and the same role floors — and a run in a project is refused the tools that ac
 | **Library** | `list_workforce_templates` · `propose_workforce_template` | administrative |
 | **Git** | `get_github_config` | administrative |
 | **Workflow** | `list_workflows` · `propose_workflow` · `run_workflow` · `workflow_run` | always |
+| **Computer** | `list_computers` · `preview_computer_app` | default; withheld while the organisation has Computers off, and from a run in no project |
+| | `start_computer` · `release_computer` | ask first; withheld as above |
+| | `computer_run` · `computer_command` · `computer_read` · `computer_write` · `computer_edit` · `computer_search` · `computer_files` | always, to a run that may use `start_computer`; they work only on a Computer it has joined ([computers.md](../computers.md#how-an-agent-works-on-one)) |
 | **Live preview** | `start_app` · `stop_app` · `list_apps` · `reload_view` · `set_auto_reload` | always, to every code-work run; answered while its branch has a live preview on its site |
 | | `install_packages` · `ask_to_use_package` | always, to a code-work run |
 | | `offer_live_preview` | the lead only |

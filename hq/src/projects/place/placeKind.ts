@@ -18,5 +18,5 @@ export const TASKS_SECTIONS: ReadonlySet<string> = new Set(['overview', 'roadmap
  * Agents roster where a shared project has Members.
  */
 export const PERSONAL_SECTION_ORDER = [
-  'status', 'roadmap', 'tasks', 'boards', 'events', 'runs', 'routines', 'automation', 'workflows', 'skills', 'files', 'artefacts', 'knowledge', 'workspaces', 'agents', 'secrets', 'settings',
+  'status', 'roadmap', 'tasks', 'boards', 'events', 'runs', 'computers', 'routines', 'automation', 'workflows', 'skills', 'files', 'artefacts', 'knowledge', 'workspaces', 'agents', 'secrets', 'settings',
 ]

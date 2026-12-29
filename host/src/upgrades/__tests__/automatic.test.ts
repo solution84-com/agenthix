@@ -15,6 +15,9 @@ const HQ_PARTS = ['hq-server', 'hq-web', 'relay', 'site-server', 'agent', 'execu
 /** Every image of HQ and its site published at these versions, and the host service at `host`. */
 function publish(versions: string[], host: string[] = versions): void {
   for (const part of HQ_PARTS) m.tags.set(`solution84-com/agenthix-${part}`, ['latest', ...versions])
+  // The Computers' image is none of a version's before 0.3.0.
+  const later = versions.filter(v => !/^0\.[0-2]\./.test(v))
+  if (later.length) m.tags.set('solution84-com/agenthix-computer', later)
   m.tags.set('solution84-com/agenthix-host', host)
 }
 
@@ -30,6 +33,19 @@ describe('the published versions @SC-836', () => {
     publish(['0.2.0', '0.2.1', '0.10.0'])
     m.tags.set('solution84-com/agenthix-agent', ['0.2.0', '0.10.0'])
     expect(await publishedVersions(m.ctx, HQ_PARTS as never)).toEqual({ ok: true, versions: ['0.2.0', '0.10.0'] })
+  })
+
+  it('include one from before an image there is only since, and never one that should have it and has not', async () => {
+    const parts = ['site-server', 'computer'] as const
+    publish(['0.2.0', '0.2.1'])
+    expect(await publishedVersions(m.ctx, parts)).toEqual({ ok: true, versions: ['0.2.0', '0.2.1'] })
+    const read = m.ctx.registryTags!
+    m.ctx.registryTags = async (repository) => { if (repository.endsWith('-computer')) throw new NothingPublished(); return read(repository) }
+    expect(await publishedVersions(m.ctx, parts)).toEqual({ ok: true, versions: ['0.2.0', '0.2.1'] })
+    m.ctx.registryTags = read
+    publish(['0.2.1', '0.3.0', '0.3.1'])
+    m.tags.set('solution84-com/agenthix-computer', ['0.3.1'])
+    expect(await publishedVersions(m.ctx, parts)).toEqual({ ok: true, versions: ['0.2.1', '0.3.1'] })
   })
 
   it('say that nothing is published yet when the registry holds no such image, without a token or a status code', async () => {

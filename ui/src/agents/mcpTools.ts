@@ -9,6 +9,7 @@
  * Access tiers (cross-cutting):
  *   ALWAYS_INJECTED  — PLATFORM tools + task execution lifecycle; never user-configurable
  *   DEFAULT_ON       — included when allowedTools is null
+ *   ASK_FIRST        — a person is asked each time when allowedTools is null
  *   ADMINISTRATIVE   — off by default; must be explicitly granted
  *
  * Tool names are stored and passed around in our raw format (e.g. 'create_task').
@@ -109,6 +110,25 @@ export const SYSTEM_MCP_TOOLS = {
     PROPOSE_WORKFORCE_TEMPLATE: 'propose_workforce_template',
   },
 
+  /** A project's Computers. */
+  COMPUTER: {
+    LIST_COMPUTERS:   'list_computers',
+    START_COMPUTER:   'start_computer',
+    RELEASE_COMPUTER: 'release_computer',
+    PREVIEW_COMPUTER_APP: 'preview_computer_app',
+  },
+
+  /** Working on the Computer a run has joined (core's workTools.ts), served by the site itself. */
+  COMPUTER_WORK: {
+    COMPUTER_RUN: 'computer_run',
+    COMPUTER_COMMAND: 'computer_command',
+    COMPUTER_READ: 'computer_read',
+    COMPUTER_WRITE: 'computer_write',
+    COMPUTER_EDIT: 'computer_edit',
+    COMPUTER_SEARCH: 'computer_search',
+    COMPUTER_FILES: 'computer_files',
+  },
+
   /** GitHub integration configuration. */
   GIT: {
     GET_GITHUB_CONFIG: 'get_github_config',
@@ -133,6 +153,7 @@ export const ALWAYS_INJECTED_MCP_TOOLS: string[] = [
   SYSTEM_MCP_TOOLS.TASK.RUN_TASK,
   SYSTEM_MCP_TOOLS.MEMORY.REMEMBER,
   SYSTEM_MCP_TOOLS.MEMORY.FORGET,
+  ...Object.values(SYSTEM_MCP_TOOLS.COMPUTER_WORK),
 ]
 
 /** Included by default when allowedTools is null. */
@@ -163,7 +184,12 @@ export const DEFAULT_ON_MCP_TOOLS: string[] = [
   SYSTEM_MCP_TOOLS.TASK.CREATE_ROUTINE,
   SYSTEM_MCP_TOOLS.TASK.UPDATE_ROUTINE,
   SYSTEM_MCP_TOOLS.AGENT.LIST_AGENTS,
+  SYSTEM_MCP_TOOLS.COMPUTER.LIST_COMPUTERS,
+  SYSTEM_MCP_TOOLS.COMPUTER.PREVIEW_COMPUTER_APP,
 ]
+
+/** A person is asked each time, unless an administrator changes it; so it is when allowedTools is null. */
+export const ASK_FIRST_MCP_TOOLS: string[] = [SYSTEM_MCP_TOOLS.COMPUTER.START_COMPUTER, SYSTEM_MCP_TOOLS.COMPUTER.RELEASE_COMPUTER]
 
 /** Off by default — must be explicitly granted. */
 export const ADMINISTRATIVE_MCP_TOOLS: string[] = [
@@ -190,6 +216,7 @@ export const ADMINISTRATIVE_MCP_TOOLS: string[] = [
 export const ALL_SYSTEM_MCP_TOOL_NAMES = new Set<string>([
   ...ALWAYS_INJECTED_MCP_TOOLS,
   ...DEFAULT_ON_MCP_TOOLS,
+  ...ASK_FIRST_MCP_TOOLS,
   ...ADMINISTRATIVE_MCP_TOOLS,
 ])
 
@@ -206,4 +233,6 @@ export type SystemMcpTool =
   | typeof SYSTEM_MCP_TOOLS.AGENT[keyof typeof SYSTEM_MCP_TOOLS.AGENT]
   | typeof SYSTEM_MCP_TOOLS.LIBRARY[keyof typeof SYSTEM_MCP_TOOLS.LIBRARY]
   | typeof SYSTEM_MCP_TOOLS.GIT[keyof typeof SYSTEM_MCP_TOOLS.GIT]
+  | typeof SYSTEM_MCP_TOOLS.COMPUTER[keyof typeof SYSTEM_MCP_TOOLS.COMPUTER]
+  | typeof SYSTEM_MCP_TOOLS.COMPUTER_WORK[keyof typeof SYSTEM_MCP_TOOLS.COMPUTER_WORK]
   | typeof SYSTEM_MCP_TOOLS.MEMORY[keyof typeof SYSTEM_MCP_TOOLS.MEMORY]

@@ -30,6 +30,8 @@ HQ's address is the one setting asked when Agenthix is installed. It has three j
     no encryption. Use it only on a network you trust, while you try Agenthix out. Voice and dictation do not work
     at such an address: a browser lets a page use the microphone only on `https://`, or at `localhost` on the
     browser's own machine.
+    **A firewall on the machine itself, such as `ufw`, doesn't close this port**: Docker opens the ports it publishes ahead
+    of its rules. To limit who reaches HQ, use your provider's or your router's firewall, or an `https://` address.
 
 The port in these examples is HQ's default, 7800. If you chose another at install
 ([Choose the ports](../getting-started/install.md#choose-the-ports)), use yours wherever 7800 appears. A web server
@@ -147,8 +149,8 @@ each caller really came from. Nothing else needs setting.
 
 ## Live previews
 
-**Live previews are not available yet, so none of this needs setting up today.** When they are, an agent can serve the app it is building as a live preview (see [Live previews](../projects/live-previews.md)), each app
-from a host name of its own, `p-<id>.<preview domain>`. That needs:
+Set this up if your projects have [Computers](../projects/computers.md#open-an-app-that-runs-on-it), so that people can open
+the apps that run on them. Each app has a host name of its own, `p-<id>.<preview domain>`. That needs:
 
 - **A domain for HQ.** An HQ reached by a bare network address has no live previews, and says a domain is needed.
   On a laptop, HQ at `http://localhost` works with no setting: apps open at `http://p-<id>.preview.localhost:<port>`, for that
@@ -156,8 +158,10 @@ from a host name of its own, `p-<id>.<preview domain>`. That needs:
 - **A preview domain and one wildcard DNS record** pointing at the machine, then
   `agenthix front-door on --previews <preview domain>` with the host service's front door. Each app gets its certificate the first
   time it is opened.
-- **Live previews switched on for each site** that should run them, in the Fleet Console.
 
-The steps, the checks and the settings are on [Live previews on a site](live-previews-on-a-site.md). With your own web server,
+An agent will also be able to serve the app of a code workspace this way, without a Computer (see
+[Live previews](../projects/live-previews.md)). **That is not available yet.** It will need live previews switched on for
+each site too, in the Fleet Console. The steps, the checks and the settings are on
+[Live previews on a site](live-previews-on-a-site.md). With your own web server,
 send the wildcard name to HQ's address with a certificate that covers the wildcard. Everything else in HQ works without any
 of this.

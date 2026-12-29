@@ -36,6 +36,7 @@ export function OrgSettingsPage() {
       <OrgEntryGroup title="How work runs">
         <OrgEntryRow to="/admin/settings/automation" title="Automation" line="What agents may start for the people they work for" />
         <OrgEntryRow to="/admin/settings/runs" title="Runs" line="Run time and turn limits, and archiving finished tasks" />
+        <OrgEntryRow to="/admin/settings/computers" title="Computers" line="Whether projects may have them, how many at once, and when an unused one is released" />
         <OrgEntryRow to="/admin/settings/memory" title="Memory" line="How well recall works, and the model that reads what agents remember" />
         <OrgEntryRow to="/admin/settings/library" title="Library and skills" line="Whom the organisation trusts to sign what it installs, and how skills reach agents" />
         <OrgEntryRow to="/admin/settings/risk-rules" title="Tool risk rules" line="Patterns that label a command's risk" />

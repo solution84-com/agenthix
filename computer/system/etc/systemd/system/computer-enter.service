@@ -1,0 +1,17 @@
+[Unit]
+Description=Enter the Site, and clone the project
+Wants=systemd-networkd.service
+After=systemd-networkd.service
+ConditionPathExists=!/var/lib/agenthix/entered
+
+[Service]
+Type=oneshot
+StateDirectory=agenthix
+StateDirectoryMode=0700
+ExecStart=/usr/local/bin/node /usr/local/lib/agenthix/computer-enter.mjs
+TimeoutStartSec=15min
+StandardOutput=journal+console
+StandardError=journal+console
+
+[Install]
+WantedBy=multi-user.target

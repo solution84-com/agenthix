@@ -1,5 +1,5 @@
 /** What a move is, as the Fleet Console keeps it (moves.ts), and what the parts of a move share. */
-import type { HostActor, MoveState as HostMoveState } from '@agenthix/core'
+import type { HostActor, LoseComputers, MoveState as HostMoveState } from '@agenthix/core'
 import type { Activity } from '../activity'
 import type { HqLink } from '../hq/link'
 import type { HostCommands } from '../hosts/commands'
@@ -36,6 +36,8 @@ export type Move = {
   /** The fleet admin who confirmed the new machine: the commands go out in their name. */
   confirmedBy: { userId: string; name: string } | null
   changeId: string | null
+  /** The Computers whose unsaved work the fleet admin chose to lose; asked only of a move that runs at once. */
+  loseComputers?: LoseComputers
   state: MoveState
   /** What each machine last said. */
   reports: { from: HostMoveState | null; to: HostMoveState | null }

@@ -8,6 +8,8 @@ import { previewPatternFromEnv, type CertificateAskDeps } from './previewCertifi
 
 export const certificateAskDeps: CertificateAskDeps = {
   pattern: () => previewPatternFromEnv(),
-  // While the live preview's flag is off no app is given a certificate; the check name still is (the install's own).
-  appExists: async appId => (await isOrgFeatureOn('livePreview')) && (await prisma.liveApp.count({ where: { id: appId } })) > 0,
+  // While the live preview's flag is off none of its apps is given a certificate; one in a Computer is, and the check
+  // name (the install's own).
+  appExists: async appId => (await prisma.computerApp.count({ where: { id: appId } })) > 0
+    || ((await isOrgFeatureOn('livePreview')) && (await prisma.liveApp.count({ where: { id: appId } })) > 0),
 }

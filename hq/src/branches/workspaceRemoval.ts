@@ -7,6 +7,7 @@ import { prisma } from 'wasp/server'
 import { BRANCH_READ_METHODS, BranchWorkError, type WorkspaceRepoRef } from '@agenthix/core'
 import { siteCall } from './siteCalls'
 import { mergeBaseOf, openBranches } from './branchRows'
+import { recordComputerBranches } from './computerBranches'
 import { reachWorkspace, requireUser } from './workspaceAccess'
 import { locateWorkspace } from './workspaceLocation'
 import { agentsWorking, runsOnBranches } from './working'
@@ -26,7 +27,10 @@ type Ctx = { user?: { id: string } | null }
 export async function getWorkspaceRemoval(args: { workspaceId: string }, context: Ctx): Promise<WorkspaceRemovalView> {
   const ws = await reachWorkspace(args?.workspaceId, requireUser(context), 'work')
   return asBranchHttp(async () => {
-    const rows = await openBranches(ws.ref.workspaceId)
+    let rows = await openBranches(ws.ref.workspaceId)
+    // What a Computer pushed counts too, though nobody has looked at it yet.
+    const all = await siteCall(ws.logicalSiteId, BRANCH_READ_METHODS.list, { workspace: ws.ref, merged: [] }).catch(() => null)
+    if (all && await recordComputerBranches(ws.ref, all)) rows = await openBranches(ws.ref.workspaceId)
     if (rows.length === 0) return { git: await hasGit(ws.logicalSiteId, ws.ref), branches: [] }
     const merged = rows.flatMap(r => { const base = mergeBaseOf(r); return base ? [{ branch: r.name, base }] : [] })
     const [list, whose, working] = await Promise.all([

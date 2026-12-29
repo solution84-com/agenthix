@@ -79,6 +79,46 @@ async function underWay(): Promise<{ transferId: string }> {
   return { transferId }
 }
 
+describe('a move while Computers run on the site @SC-873', () => {
+  const connect = () => h.ctx.hosts.pin({
+    fingerprint: fresh.fingerprint, hostId: 'h-new', identity: fresh.keys.identity, machineName: 'new-server',
+    siteName: '', executionSiteId: null, connectedAt: new Date().toISOString(), connectedBy: 'u-sam',
+  })
+  const sendOf = async (body: Record<string, unknown>) => {
+    await connect()
+    online('h-new', fresh.fingerprint)
+    expect((await api(`/api/hosts/${office.fingerprint}/move`, 'POST', { to: fresh.fingerprint, ...body })).status).toBe(201)
+    const armed = await nextCommand(fresh, 0)
+    expect(armed.request).not.toHaveProperty('loseComputers')
+    await answer(fresh, armed.requestId, 'move', { transferId: (armed.request as { transferId: string }).transferId })
+    return nextCommand(office, 1)
+  }
+
+  it('tells the old machine which the fleet admin chose to lose, when it runs now', async () => {
+    const asked = await sendOf({ loseComputers: ['c1'] })
+    expect(asked.request).toMatchObject({ op: 'move', role: 'send', loseComputers: ['c1'] })
+    await h.ctx.commands.receive(await office.seal({ kind: 'result', replyTo: asked.requestId, result: { ok: false, op: 'move', refusal: { code: 'conflict', message: 'The site was not moved: a Computer runs there.' } } as never }))
+    await until(() => h.ctx.moves.list()[0]?.state === 'failed')
+    expect(h.ctx.moves.list()[0]?.problem).toContain('a Computer runs there. The site still runs on office-server.')
+  })
+
+  it('gives none up ahead for a later time, and refuses what is no list of them', async () => {
+    expect((await api(`/api/hosts/${office.fingerprint}/move`, 'POST', { loseComputers: 'all' })).status).toBe(400)
+    const asked = await sendOf({ loseComputers: ['c1'], at: new Date(Date.now() + 86_400_000).toISOString() })
+    expect(asked.request).toMatchObject({ op: 'schedule', change: { op: 'move', role: 'send' } })
+    expect((asked.request as { change: object }).change).not.toHaveProperty('loseComputers')
+  })
+
+  it('reads which run there, and keeps the question out of the record', async () => {
+    const reading = api(`/api/hosts/${office.fingerprint}/computers`)
+    const asked = await nextCommand(office, 0)
+    expect(asked.request).toEqual({ op: 'computers.read' })
+    await answer(office, asked.requestId, 'computers.read', { computers: [{ id: 'c1', project: 'Shop' }] })
+    expect((await reading).json).toMatchObject({ command: { state: 'done', result: { result: { computers: [{ id: 'c1', project: 'Shop' }] } } } })
+    expect(h.link.callsOf('activity.record').some(c => JSON.stringify(c).includes('computers.read'))).toBe(false)
+  })
+})
+
 describe('Move site… @SC-873', () => {
   it('gives a code whose lookup alone reaches hq, for a join that installs nothing', async () => {
     const started = await api(`/api/hosts/${office.fingerprint}/move`, 'POST', { at: new Date(Date.now() + 86_400_000).toISOString() })
@@ -113,10 +153,10 @@ describe('Move site… @SC-873', () => {
     await until(() => h.ctx.moves.list()[0]?.state === 'done')
     expect(h.link.callsOf('host.disconnect')).toEqual([{ hostId: 'h-office' }])
     expect(h.ctx.hosts.byFingerprint(office.fingerprint)).toBeNull()
-    // The site takes the new machine's name, and the move says so.
-    expect(h.ctx.hosts.byFingerprint(fresh.fingerprint)).toMatchObject({ executionSiteId: 'es-office', siteName: 'new-server' })
+    // The site keeps its name.
+    expect(h.ctx.hosts.byFingerprint(fresh.fingerprint)).toMatchObject({ executionSiteId: 'es-office', siteName: 'office-server' })
     expect(h.link.callsOf('activity.record').find(c => c.action === 'site.moved')).toMatchObject({
-      announce: true, subject: 'office-server now runs on new-server, and is named new-server; the machine it ran on left the fleet',
+      announce: true, subject: 'office-server now runs on new-server; the machine it ran on left the fleet',
     })
   })
 

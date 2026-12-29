@@ -24,7 +24,9 @@ import { withStore } from '../scheduled/store'
 import { PeerChannel } from './peer'
 import { endWaiting, readReceive, receiving as active, TRANSFER_DROPPED, writeReceive, type ReceiveRecord } from './record'
 import { runHqReceive, settleHqAfterRestart } from './hqReceive'
-import { clearSite, restoreMovedSite } from './restoreSite'
+import { mayTakeSite } from '../cluster/held'
+import { clearSite } from '../lifecycle/siteFolder'
+import { restoreMovedSite } from './restoreSite'
 import { takeoverDeadlines, timingsOf } from './timings'
 import { onUnheard } from './wire'
 import { report } from './report'
@@ -46,6 +48,8 @@ export async function armReceive(ctx: Context, r: ReceiveRequest, pin: ConsolePi
   if (before && before.transferId !== r.transferId && before.phase !== 'waiting' && before.phase !== 'failed' && before.phase !== 'committed') {
     throw new Refusal('busy', `${ctx.machine.name} is taking in the site ${before.siteName} now.`)
   }
+  // Now, while the site still runs where it is: found out only on its arrival, it would have been stopped for nothing.
+  await mayTakeSite(ctx)
   if (!before || before.transferId !== r.transferId || before.phase === 'waiting') {
     writeReceive(ctx.state, {
       transferId: r.transferId, peer: r.peer, peerIdentity: r.peerIdentity, peerName: r.peerName, siteName: r.siteName,

@@ -5,7 +5,7 @@
  * which only narrows what hq would find. Data-path only: hq's MCP server for people's own clients lists every tool.
  */
 import { z, type ZodRawShape, type ZodType } from 'zod'
-import { FIND_TOOLS, WITHDRAWN_FROM_AGENTS, nothingFoundNote, type FindToolsAnswer } from '@agenthix/core'
+import { COMPUTER_IN_USE, FIND_TOOLS, WITHDRAWN_FROM_AGENTS, nothingFoundNote, type FindToolsAnswer } from '@agenthix/core'
 import { searchTools, type ToolEntry } from '../../tools/search'
 import { ALL_CONTROL_PLANE_TOOLS, type ControlPlaneTool } from './toolSchemas'
 import { ORG_TASK_TYPE_TOOL_NAMES } from './orgTaskTypeToolSchemas'
@@ -42,7 +42,7 @@ function agentInput(schema: ZodRawShape): unknown {
 
 let entriesMade: ToolEntry[] | null = null
 
-const NOT_AN_AGENTS: readonly string[] = [...WITHDRAWN_FROM_AGENTS, ...ORG_TASK_TYPE_TOOL_NAMES, ARTEFACT_UPLOAD_TOOL, ...[...CONNECTION_QUESTION_TOOLS, ...EVENT_TOOLS, ...REPORT_TOOLS, ...WORKING_WITH_YOU_TOOLS].map(t => t.name)]
+const NOT_AN_AGENTS: readonly string[] = [...WITHDRAWN_FROM_AGENTS, COMPUTER_IN_USE, ...ORG_TASK_TYPE_TOOL_NAMES, ARTEFACT_UPLOAD_TOOL, ...[...CONNECTION_QUESTION_TOOLS, ...EVENT_TOOLS, ...REPORT_TOOLS, ...WORKING_WITH_YOU_TOOLS].map(t => t.name)]
 
 /** Every control-plane tool as an index entry, made once: the declarations ship with the code. */
 function allEntries(): ToolEntry[] {

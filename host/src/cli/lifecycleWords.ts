@@ -2,7 +2,9 @@
  * What a person reads of suspend, resume and erase (host-management spec §15; the CLI board's *Warnings that ask
  * before acting*, *agenthix status* and *agenthix help*). HQ in capitals; commands keep `hq`.
  */
+import type { RunningComputer } from '@agenthix/core'
 import type { LifecycleStatus } from '../lifecycle/status'
+import { againCommand } from '../backups/partway'
 import { fullDate } from './backupWords'
 import { whenText } from '../scheduled/time'
 import { cmd, nextStep, wrap } from './words'
@@ -33,6 +35,10 @@ export function erasedLines(erased: LifecycleStatus['erased']): string[] {
     return lines
   })
 }
+
+/** A restore onto a machine that ran nothing, which did not reach its end. */
+export const restorePartwayLines = (p: NonNullable<LifecycleStatus['restorePartway']>): string[] => ['Restore  not finished',
+  nextStep('A restore onto this machine is running or stopped partway, so nothing was started. The backup is as it was. If it stopped, run the same restore again, which first clears away what is here:', againCommand(p), IN)]
 
 /** How many days are left, for `hq restore`'s question. */
 export const daysLeft = (purgeAfter: string, now: Date) => Math.max(0, Math.ceil((Date.parse(purgeAfter) - now.getTime()) / DAY_MS))
@@ -67,6 +73,21 @@ export function hqEraseWarning(f: EraseFacts): string {
   }
   out.push('This erases HQ NOW. To give notice instead, press Ctrl-C and run:', `  ${cmd('hq erase --on "<date and time>"')}`, '')
   return out.join('\n')
+}
+
+/** The Computers an erase would end with what they have not saved; null: whether one runs can't be told. */
+export function computersRunText(computers: RunningComputer[] | null, site: string): string {
+  if (!computers) {
+    return `${wrap(`Whether a Computer runs on the site ${site} can't be told. If one does, what it has not saved is lost with the erase. To save it, answer no and release it in HQ first: open its project, choose Computers, then Release.`)}\n`
+  }
+  const one = computers.length === 1
+  return [
+    wrap(`${one ? 'A Computer runs' : `${computers.length} Computers run`} on the site ${site}:`),
+    ...computers.map(c => `${IN}- ${c.project ?? 'project not known'} (Computer ${c.id})`),
+    '',
+    wrap(`What ${one ? 'it has' : 'they have'} not saved is lost with the erase. To save it, answer no and release ${one ? 'it' : 'each'} in HQ first: open its project, choose Computers, then Release.`),
+    '',
+  ].join('\n')
 }
 
 /** The warning before `hq erase --on <date>`. */

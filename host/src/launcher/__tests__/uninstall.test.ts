@@ -102,6 +102,15 @@ describe('what the helper removes @SC-1162', () => {
     expect(fs.existsSync(path.join(parent, '.agenthix', 'secrets.json'))).toBe(true)
   })
 
+  it("removes nothing while another machine's files are mounted in it", async () => {
+    const at = fs.realpathSync(path.join(parent, '.agenthix'))
+    env.mounts = () => [at, `${at}/site/data-homes/agenthix-2`].map(p => `36 35 0:51 / ${p} rw - nfs4 a:/ rw`).join('\n')
+    expect((await runHelper(env))[0]).toMatch(/another machine's files are mounted in it, at site\/data-homes\/agenthix-2, so nothing in it was removed\. Restart this machine/)
+    expect(fs.existsSync(path.join(at, 'site', 'data', 'workspace.txt'))).toBe(true)
+    env.mounts = () => `36 35 0:51 / ${at} rw - ext4 /dev/vda rw`
+    expect(await runHelper(env)).toEqual([])
+  })
+
   it('leaves a folder that does not record this install’s namespace, and says so', async () => {
     fs.writeFileSync(path.join(parent, '.agenthix', 'installation.json'), JSON.stringify({ namespace: 'other' }))
     expect(await runHelper(env)).toEqual(['what is in the state folder .agenthix: it does not record the namespace agenthix, so it was left'])

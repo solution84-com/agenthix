@@ -2,6 +2,7 @@
  * hq's records of a code workspace's branches (`WorkspaceBranch`) and their working copies (`BranchCopy`). Git holds
  * the branches and their commits; these hold whose work each is, its last merge, and where its copy is. At most one
  * OPEN branch per piece of work and per workspace and name: every write that could break that holds the work's lock.
+ * Branches a Computer pushed (`fromComputer`, computerBranches.ts) come beside the work's own, and are never taken for it.
  */
 import type { Prisma, WorkspaceBranch, BranchCopy } from '@prisma/client'
 import { prisma } from 'wasp/server'
@@ -33,9 +34,10 @@ export function workOfBranch(b: Pick<WorkspaceBranch, 'taskId' | 'conversationId
   return null
 }
 
+/** The branch the work has on the Site: never one a Computer pushed. */
 export function openBranchOfWork(db: Tx | typeof prisma, workspaceId: string, work: WorkOf) {
   return db.workspaceBranch.findFirst({
-    where: { workspaceId, state: 'OPEN', ...work },
+    where: { workspaceId, state: 'OPEN', fromComputer: false, ...work },
     include: { copies: { where: { state: { in: [...LIVE_COPY_STATES] } }, orderBy: { createdAt: 'desc' } } },
   })
 }
@@ -82,10 +84,10 @@ export async function branchOfSession(sessionId: string): Promise<BranchWithCopi
   })
   if (!session) return null
   const include = { copies: { where: { state: { in: [...LIVE_COPY_STATES] } }, orderBy: { createdAt: 'desc' as const } } }
-  if (session.taskId) return prisma.workspaceBranch.findFirst({ where: { taskId: session.taskId, state: 'OPEN' }, include })
+  if (session.taskId) return prisma.workspaceBranch.findFirst({ where: { taskId: session.taskId, state: 'OPEN', fromComputer: false }, include })
   if (session.conversationId && session.primaryWorkspaceId) {
     return prisma.workspaceBranch.findFirst({
-      where: { conversationId: session.conversationId, workspaceId: session.primaryWorkspaceId, state: 'OPEN' }, include,
+      where: { conversationId: session.conversationId, workspaceId: session.primaryWorkspaceId, state: 'OPEN', fromComputer: false }, include,
     })
   }
   return null

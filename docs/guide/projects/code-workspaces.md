@@ -94,7 +94,7 @@ The top bar is a breadcrumb that says where you are, with the next step and **Ab
 - **‹ Fernhill Shop** goes back to the project.
 - **shop-app ▾** lists the place's workspaces, the most recently opened first, to switch to another.
 - **The branch menu** sets the branch for everything else in the view. It lists `main` first, marked *Protected · version 14*,
-  then one entry for each branch: its name, *from* the conversation or task it came from, then whose it is (*You*, or the person's name), what is working on it (*Kernel working*), how many files it changes, and *3 behind main* when it is behind. Selecting
+  then one entry for each branch: its name, *from* the conversation or task it came from, then whose it is (*You*, or the person's name), what is working on it (*Kernel working*), how many files it changes, and *3 behind main* when it is behind. One a [Computer](computers.md) pushed says *made on a Computer*. Selecting
   the *from* name opens that chat. There is no *New branch*: a conversation or task whose work changes the workspace makes
   its own.
 - **💬 Chat** is there on a branch and opens the branch's own chat in HQ's chat panel: the conversation it came from, or its

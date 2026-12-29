@@ -3,6 +3,7 @@
  * answers, as they stand now, in the conversation's place, with the agent's tool permissions there — the
  * agent's own with that place's narrowing on top, as a run in the same place has.
  */
+import { COMPUTER_TOOL_NAMES, COMPUTER_WORK_TOOL_NAMES } from '@agenthix/core'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { prisma } from '../../../test/db'
 import { createUserWithRole, createProject, createTestTask, conversationOf } from '../../../test/factories'
@@ -49,6 +50,9 @@ async function refused(promise: Promise<unknown>) {
   return err as ControlPlaneError
 }
 
+/** Withheld from every agent while the organisation has Computers off, as here. */
+const COMPUTERS = [...Object.values(COMPUTER_TOOL_NAMES), ...COMPUTER_WORK_TOOL_NAMES]
+
 describe("a turn's capability @SC-950", () => {
   it("in a person's own space carries that person, their role now, and the person's narrowing of the agent", async () => {
     await prisma.agentOverride.create({
@@ -72,7 +76,7 @@ describe("a turn's capability @SC-950", () => {
     })
     const cap = await mint(home({ home: 'PROJECT', projectId: project.id }), member.id)
     expect(cap.projectId).toBe(project.id)
-    expect(cap.permissions.neverTools).toEqual(['delete_task'])
+    expect(cap.permissions.neverTools).toEqual(['delete_task', ...COMPUTERS])
   })
 
   it("in a task's thread is confined to the task's project as it is now", async () => {
@@ -84,7 +88,7 @@ describe("a turn's capability @SC-950", () => {
   it('of a bypassed agent lists no tools, as a run of it does', async () => {
     await prisma.agent.update({ where: { id: 'agent-1' }, data: { approval: 'bypassed' } })
     const cap = await mint(home({}), member.id)
-    expect(cap.permissions).toMatchObject({ bypassed: true, allowedTools: [], neverTools: [] })
+    expect(cap.permissions).toMatchObject({ bypassed: true, allowedTools: [], neverTools: COMPUTERS })
   })
 
   it("answering no one reads as the conversation's opener, and in a task's thread as the person the task is for", async () => {

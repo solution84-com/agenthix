@@ -14,11 +14,12 @@ import { ToolStateToggle, SetAllControl } from './ToolStateToggle'
 
 // ── Default state for null toolPermissions ────────────────────────────────────
 
-import { ADMINISTRATIVE_MCP_TOOLS, DEFAULT_ON_MCP_TOOLS } from '../mcpTools'
+import { ADMINISTRATIVE_MCP_TOOLS, ASK_FIRST_MCP_TOOLS, DEFAULT_ON_MCP_TOOLS } from '../mcpTools'
 
 function defaultState(rawName: string): ToolPermissionState {
   if (ALWAYS_INJECTED_MCP_TOOLS.includes(rawName)) return 'always'
   if ((DEFAULT_ON_MCP_TOOLS as string[]).includes(rawName)) return 'always'
+  if ((ASK_FIRST_MCP_TOOLS as string[]).includes(rawName)) return 'ask'
   if ((ADMINISTRATIVE_MCP_TOOLS as string[]).includes(rawName)) return 'never'
   return 'never'
 }
@@ -92,6 +93,15 @@ export const DOMAIN_GROUPS: { title: string; tools: ToolDef[] }[] = [
     tools: [
       tool(SYSTEM_MCP_TOOLS.LIBRARY.LIST_WORKFORCE_TEMPLATES,   'List workforce templates'),
       tool(SYSTEM_MCP_TOOLS.LIBRARY.PROPOSE_WORKFORCE_TEMPLATE, 'Propose workforce templates'),
+    ],
+  },
+  {
+    title: 'COMPUTER',
+    tools: [
+      tool(SYSTEM_MCP_TOOLS.COMPUTER.LIST_COMPUTERS,   'List Computers'),
+      tool(SYSTEM_MCP_TOOLS.COMPUTER.START_COMPUTER,   'Start a Computer'),
+      tool(SYSTEM_MCP_TOOLS.COMPUTER.RELEASE_COMPUTER, 'Release a Computer'),
+      tool(SYSTEM_MCP_TOOLS.COMPUTER.PREVIEW_COMPUTER_APP, 'Offer a preview of an app'),
     ],
   },
   {

@@ -28,6 +28,7 @@ import { billingSpec } from "./src/billing/billing.wasp";
 import { automationSpec } from "./src/automation/automation.wasp";
 import { chatSpec } from "./src/chat/chat.wasp";
 import { cloudSpec } from "./src/cloud/cloud.wasp";
+import { computersSpec } from "./src/computers/computers.wasp";
 import { connectionsSpec } from "./src/connections/connections.wasp";
 import { conversationsSpec } from "./src/conversations/conversations.wasp";
 import { agentConversationsSpec } from "./src/conversations/agentConversations/agentConversations.wasp";
@@ -117,6 +118,7 @@ export default app({
     automationSpec,
     chatSpec,
     cloudSpec,
+    computersSpec,
     connectionsSpec,
     conversationsSpec,
     agentConversationsSpec,

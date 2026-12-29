@@ -30,7 +30,7 @@ async function orgAdmins(): Promise<string[]> {
 }
 
 /** Once per subject: a notice already raised for it is not raised again. */
-async function tellAdminsOnce(type: string, subjectKey: string, notice: { title: string; body: string }): Promise<void> {
+export async function tellAdminsOnce(type: string, subjectKey: string, notice: { title: string; body: string }): Promise<void> {
   if (await prisma.notification.findFirst({ where: { type, subjectKey }, select: { id: true } })) return
   const admins = await orgAdmins()
   if (admins.length === 0) return
@@ -53,7 +53,7 @@ async function ownersHere(siteRowId: string, workspaces: SiteRestoreWorkspace[])
 }
 
 /** Set by the host service when it restored this HQ from a backup; when that backup was taken. */
-const hqRestoredFrom = () => process.env.HQ_RESTORED_FROM?.trim() || null
+export const hqRestoredFrom = () => process.env.HQ_RESTORED_FROM?.trim() || null
 
 export async function reconcileAfterRestore(siteId: string): Promise<void> {
   if (!siteChannelRegistry.isOnline(siteId)) return

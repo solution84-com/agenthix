@@ -103,7 +103,7 @@ export type TaskProjectRef = { id: string; name: string; key: string }
 /** A task in a project's list (`getTasks`): its agent, its type and column, and why its run waits. */
 export type ProjectTaskListItem = TaskFields & {
   assignedAgent: AgentRef | null
-  /** The connected agent that does it, when no agent of the project does: `via`, for the person whose connection it is (since 2.4). */
+  /** The connected agent that does it, when no agent of the project does: `via`, for the person whose connection it is (since 2.3). */
   connectedAgent?: { userId: string; name: string; via: string; /** What it last said of its work, to who sees the project's work. */ report?: AgentReport }
   /** Its type; absent while it has none. */
   type?: TaskTypeRef

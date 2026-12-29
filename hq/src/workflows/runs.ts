@@ -9,7 +9,7 @@
  * 3. **Read from GitHub**, for the starter workflows: a protected target branch, and the environment
  *    `set-github-secrets` sets its secrets on (`starters/runGuards.ts`).
  * 4. **Sent** to the site holding the place's storage: the values, decrypted only now and only in memory; the
- *    masking material for every value of the place. Each secret given is recorded (S8).
+ *    masking material for every value of the place, whichever environment it is in. Each secret given is recorded (S8).
  *
  * A refusal before the site accepted leaves nothing behind: the run's row is removed, and the message ends "Nothing
  * was changed." A site that may have received the run but didn't answer keeps the run, failed, with its use
@@ -17,9 +17,11 @@
  */
 import { HttpError, prisma } from 'wasp/server'
 import { Prisma } from '@prisma/client'
-import { isLivePreviewWorkflowName, type WorkflowDefinition, type WorkflowRunWorkspace } from '@agenthix/core'
+import { environmentOfWorkflow, isLivePreviewWorkflowName, type WorkflowDefinition, type WorkflowRunWorkspace } from '@agenthix/core'
 import { resolveStorageSite } from '../storage/storageSite'
-import { listPlaceSecretNames, listPlaceVariableNames, valuesForRun } from '../secrets/store'
+import { valuesForRun, valuesToMask } from '../secrets/store'
+import { namesOfEnvironment } from '../secrets/environments'
+import type { Shelf } from '../secrets/place'
 import { recordUseOfAcceptedRun } from './runsUse'
 import { variableValuesForRun } from '../secrets/variables'
 import { SecretsRefusal } from '../secrets/refusal'
@@ -105,7 +107,9 @@ export async function startWorkflowRun(input: StartRunInput, deps: RunDeps = def
     approvedHere: version.approvals.some((a) => a.placeType === wPlace.type && a.placeId === wPlace.id && a.hash === version.hash),
     contentMatches: await storedVersionMatches(version, version.hash),
   } : null
-  const [secretNames, variableNames] = await Promise.all([listPlaceSecretNames(wPlace), listPlaceVariableNames(wPlace)])
+  const environment = environmentOfWorkflow(definition ?? {})
+  const shelf: Shelf = { ...wPlace, environment }
+  const names = await namesOfEnvironment(wPlace, environment)
   const siteId = input.livePreview?.siteId
     ?? await resolveStorageSite({ ownerType: workspace.ownerType, ownerId: workspace.ownerId, workspaceId: workspace.workspaceId })
 
@@ -121,8 +125,7 @@ export async function startWorkflowRun(input: StartRunInput, deps: RunDeps = def
       approved,
       parameters: input.parameters,
       agentRunsInLastHour,
-      secretNames,
-      variableNames,
+      held: names,
     })
     if (!check.ok) return check
     const run = await tx.workflowRun.create({
@@ -158,17 +161,19 @@ export async function startWorkflowRun(input: StartRunInput, deps: RunDeps = def
       location: { place: wPlace, siteId, workspaceId: workspace.workspaceId, person },
     })
     const minted = await mintIntegrationValues({ runId, place: wPlace, definition: definition! })
-    const placeSecrets = await valuesForRun(wPlace, secretNames)
+    const placeSecrets = await valuesForRun(shelf, runSecretNames)
+    const forMasking = await valuesToMask(wPlace)
     const mintedForMasking = await unexpiredMintedValues(wPlace)
-    held.push(...placeSecrets.values(), ...minted.values.map((m) => m.value), ...mintedForMasking.map((m) => m.value))
+    held.push(...placeSecrets.values(), ...forMasking.map((m) => m.value), ...minted.values.map((m) => m.value), ...mintedForMasking.map((m) => m.value))
     const instruction = buildRunInstruction({
       runId,
       version: { ...version!, definition: definition! },
       workspace,
       placeSecrets,
+      forMasking,
       minted: new Map(minted.values.map((m) => [m.name, m.value])),
       mintedForMasking,
-      variables: await variableValuesForRun(wPlace, definition!.variables),
+      variables: await variableValuesForRun(shelf, definition!.variables),
       parameters: recorded.parameters,
       github: minted.github,
       livePreview: input.livePreview ? { livePreviewId: input.livePreview.id } : undefined,
@@ -188,8 +193,8 @@ export async function startWorkflowRun(input: StartRunInput, deps: RunDeps = def
       ? outcome.message
       : 'The Execution Site that holds this place\'s storage can\'t be reached; try again once it is back. Nothing was changed.')
   }
-  const used = runSecretNames.filter((n) => secretNames.includes(n))
-  await recordUseOfAcceptedRun(wPlace, runId, used, person)
+  const used = runSecretNames.filter((n) => names!.secretNames.includes(n))
+  await recordUseOfAcceptedRun(shelf, runId, used, person)
   if (starter.kind === 'agent') rememberRunSession(runId, starter.sessionId)
   if (outcome.sent === 'unknown') {
     await prisma.workflowRun.updateMany({

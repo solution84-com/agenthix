@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Starts one image and passes only if it starts and answers, so an image that cannot start is never published:
 #   scripts/images/start-test.sh <part> <image>
-# <part> is one of the parts the release publishes: host, console, hq-server, hq-web, relay, site-server, agent, executor.
+# <part> is one of the parts the release publishes: host, console, hq-server, hq-web, relay, site-server, agent, executor,
+# computer.
 # An image carries no version: the host service and the Fleet Console are given theirs when they run, so here each
 # need only answer.
 #
@@ -16,7 +17,9 @@
 #   agent        its harnesses' versions, run hardened (read-only root, writable /tmp and /home/agent, no capabilities),
 #                the launcher, and its tools-stage-key label
 #   executor     as a step runs it (read-only root, no network, no capabilities): uid 1001, gh and push-bundle
-#                present, no credential helper in any git config, and none of the agent image's files
+#                present, no credential helper in any git config, and of the agent image's files only the starter
+#   computer     its kernel and its disk, started as a virtual machine by a processor emulated in software (so it needs no
+#                KVM), up to the line that says it is ready
 #
 # Everything it makes is named from one prefix of its own for the run (`imgtest-<part>-<pid>`), and everything it
 # made, and only that, is removed when it ends, whether it passes or not: it never touches another container,
@@ -27,8 +30,8 @@ cd "$(dirname "$0")/../.." || exit 2
 PART="${1:-}"
 IMAGE="${2:-}"
 case "$PART" in
-  host | console | hq-server | hq-web | relay | site-server | agent | executor) ;;
-  *) echo "Usage: $0 <host|console|hq-server|hq-web|relay|site-server|agent|executor> <image>" >&2; exit 2 ;;
+  host | console | hq-server | hq-web | relay | site-server | agent | executor | computer) ;;
+  *) echo "Usage: $0 <host|console|hq-server|hq-web|relay|site-server|agent|executor|computer> <image>" >&2; exit 2 ;;
 esac
 [ -n "$IMAGE" ] || { echo "Usage: $0 $PART <image>" >&2; exit 2; }
 
@@ -195,9 +198,12 @@ case "$PART" in
       command -v push-bundle > /dev/null || { echo "push-bundle is missing"; exit 1; }
       test -z "$(git config --show-origin --get-all credential.helper)" || { echo "git has a credential helper:"; git config --show-origin --get-all credential.helper; exit 1; }
       test ! -e /etc/gitconfig || { echo "there is a system git config"; exit 1; }
-      for f in /usr/local/bin/agenthix-git-credential /usr/local/lib/agenthix /usr/local/bin/claude /usr/local/bin/opencode; do
+      for f in /usr/local/bin/agenthix-git-credential /usr/local/bin/claude /usr/local/bin/opencode; do
         test ! -e "$f" || { echo "$f is in the executor image"; exit 1; }
       done
+      # The starter alone: in a cluster a step is given its values through it.
+      held="$(find /usr/local/lib/agenthix -type f)"
+      test "$held" = /usr/local/lib/agenthix/bin/agenthix-start || { echo "it holds more than the starter, or not that: $held"; exit 1; }
       echo "no credential helper, uid 1001"
     '
     out="$(docker run --name "$RUN" --init --network none --read-only --tmpfs /tmp:rw,size=64m --cap-drop ALL \
@@ -207,5 +213,29 @@ case "$PART" in
     [ "$tools_key" = "$(node scripts/images/keys.mjs --worktree --tools-key)" ] \
       || fail "its tools-stage-key label is '$tools_key', not the tools stage's key (build it with --label tools-stage-key=<key>)"
     say "passes: $(printf '%s' "$out" | tr '\n' ' ')"
+    ;;
+  computer)
+    # The emulator is no part of the image, and is Debian's own.
+    emulator="imgtest/emulator:dev"
+    printf 'FROM %s\nRUN apt-get update && apt-get install -y --no-install-recommends qemu-system-arm qemu-system-x86 && rm -rf /var/lib/apt/lists/*\n' "$(sed -nE 's/^FROM (debian[^ ]+) AS disk$/\1/p' computer/docker/Dockerfile)" \
+      | docker build -q -t "$emulator" - > /dev/null || fail "the emulator's image does not build"
+    containers+=("$RUN-files")
+    docker create --name "$RUN-files" "$IMAGE" none > /dev/null || fail "it is not an image to read from"
+    state="$(mktemp -d "${TMPDIR:-/tmp}/$RUN.XXXXXX")"
+    docker cp -q "$RUN-files:/disk/disk.qcow2" "$state/disk.qcow2" && docker cp -q "$RUN-files:/boot/kernel" "$state/kernel" \
+      || fail "its disk or its kernel is not where KubeVirt reads them"
+    chmod 0644 "$state/disk.qcow2" "$state/kernel"
+    case "$(docker image inspect -f '{{.Architecture}}' "$IMAGE")" in
+      arm64) machine="qemu-system-aarch64 -M virt"; console=ttyAMA0 ;;
+      *) machine="qemu-system-x86_64 -M q35"; console=ttyS0 ;;
+    esac
+    # The network card is KubeVirt's: the emulator's own on x86-64 is a real one's, whose driver the Computer leaves out.
+    # shellcheck disable=SC2086 # the program and its machine are two words
+    start "$RUN" --network none -v "$state:/computer:ro" "$emulator" $machine -cpu max -accel tcg,thread=multi -smp 2 -m 1024 \
+      -nographic -no-reboot -nic user,model=virtio-net-pci -kernel /computer/kernel -append "root=/dev/vda rw console=$console quiet panic=-1" \
+      -drive file=/computer/disk.qcow2,if=virtio,snapshot=on
+    ready() { docker logs "$RUN" 2>&1 | grep -q "Computer is ready.*network yes"; }
+    TIMEOUT="${START_TEST_TIMEOUT:-600}" wait_for "$RUN" "it said it was ready" ready
+    say "passes: $(docker logs "$RUN" 2>&1 | grep -o 'Computer is ready.*' | head -n 1 | tr -d '\r')"
     ;;
 esac

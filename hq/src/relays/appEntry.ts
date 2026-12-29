@@ -50,6 +50,10 @@ export type AppEntryDeps = {
 
 const NOTHING = 'Nothing was changed.'
 
+/** What a page posts to enter an app at `origin` with a ticket hq signed. */
+export const entryForm = (origin: string, ticket: SignedAppTicket, target: AppCookieKind): AppEntryForm =>
+  ({ action: `${origin}${APP_ENTRY_PATH}`, field: APP_ENTRY_FIELD, ticket: ticket.token, origin, target, expiresAt: ticket.expiresAt })
+
 export async function openLiveApp(userId: string, a: OpenLiveAppArgs, deps: AppEntryDeps): Promise<AppEntryForm> {
   if (!a || typeof a.livePreviewId !== 'string' || !isAppId(a.appId) || !(APP_ENTRIES as readonly string[]).includes(a.entry)) {
     throw new HttpError(400, `This is not one of the live preview's apps. ${NOTHING}`)
@@ -89,5 +93,5 @@ export async function openLiveApp(userId: string, a: OpenLiveAppArgs, deps: AppE
     site: held.siteId, relay: held.relayId, person: userId, livePreviewId: lp.id, workspaceId: lp.workspaceId,
     appId: a.appId, entry: a.entry, cookie, siteTicket: answer.outcome.ticket.ticket,
   })
-  return { action: `${origin}${APP_ENTRY_PATH}`, field: APP_ENTRY_FIELD, ticket: ticket.token, origin, target: cookie, expiresAt: ticket.expiresAt }
+  return entryForm(origin, ticket, cookie)
 }

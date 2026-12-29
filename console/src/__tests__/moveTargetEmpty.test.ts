@@ -136,6 +136,14 @@ describe('a move to a machine already connected, with no site @SC-875', () => {
     expect(refused.status).toBe(409)
   })
 
+  it('is refused while the machine has not cleared what its last site put on it', async () => {
+    await refusedByOldMachine()
+    h.ctx.hosts.update(fresh.fingerprint, { leftBehind: { membershipId: 'member-1', by: { userId: 'u-sam', name: 'Sam' }, since: new Date().toISOString() } })
+    const res = await api(`/api/hosts/${office.fingerprint}/move`, 'POST', { to: fresh.fingerprint })
+    expect(res.status).toBe(409)
+    expect(JSON.stringify(res.json)).toContain('has not cleared what its last site put on it yet')
+  })
+
   it('arms that machine without a code, and the move to it reads as under way again', async () => {
     await refusedByOldMachine()
     const opened = h.link.callsOf('join.open').length

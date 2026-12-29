@@ -1,7 +1,15 @@
 import { Router } from 'express'
-import { isFingerprint } from '@agenthix/core'
+import { isFingerprint, parseHostRequest, type LoseComputers } from '@agenthix/core'
 import type { ConsoleContext } from '../app'
 import { actorOf } from './fleet'
+
+/** The Computers the fleet admin chose to lose, as the host service would read them; `null`: not a list of them. */
+function loseOf(body: Record<string, unknown>): { loseComputers?: LoseComputers } | null {
+  if (body.loseComputers === undefined) return {}
+  const read = parseHostRequest({ op: 'erase', target: 'site', loseComputers: body.loseComputers })
+  return read.ok && read.request.op === 'erase' ? { loseComputers: read.request.loseComputers } : null
+}
+const NOT_COMPUTERS = { error: 'malformed', message: 'Name the Computers whose unsaved work may be lost by their ids, or leave them out.' }
 
 /** *Move site…* on a site's page, and *Move HQ…* on hq's: now, or at a set time; its code; how it goes (move/moves.ts). */
 export function moveRoutes(ctx: ConsoleContext): Router {
@@ -12,7 +20,10 @@ export function moveRoutes(ctx: ConsoleContext): Router {
    * with `notify` (ticked unless false) for whether the fleet admins are told when it stops answering.
    */
   r.post('/hosts/:fingerprint/move', async (req, res) => {
-    const { at, to, notify } = (req.body as Record<string, unknown> | undefined) ?? {}
+    const body = (req.body as Record<string, unknown> | undefined) ?? {}
+    const { at, to, notify } = body
+    const lose = loseOf(body)
+    if (!lose) return void res.status(400).json(NOT_COMPUTERS)
     if (at !== undefined && at !== null && (typeof at !== 'string' || Number.isNaN(Date.parse(at)))) {
       res.status(400).json({ error: 'malformed', message: "Say when as a time, or leave it out to move the site as soon as the new machine is confirmed." })
       return
@@ -27,7 +38,7 @@ export function moveRoutes(ctx: ConsoleContext): Router {
     }
     const when = typeof at === 'string' ? new Date(at).toISOString() : null
     // The code is shown once, here; it is kept nowhere but in memory, with its join.
-    const move = typeof to === 'string' ? await ctx.moves.startTo(actorOf(res), req.params.fingerprint, to, when) : await ctx.moves.start(actorOf(res), req.params.fingerprint, when, notify !== false)
+    const move = typeof to === 'string' ? await ctx.moves.startTo(actorOf(res), req.params.fingerprint, to, when, lose) : await ctx.moves.start(actorOf(res), req.params.fingerprint, when, notify !== false, lose)
     res.status(201).json(move)
   })
 
@@ -35,6 +46,8 @@ export function moveRoutes(ctx: ConsoleContext): Router {
   r.post('/hq/move', async (req, res) => {
     const body = (req.body as Record<string, unknown> | undefined) ?? {}
     const { at, hqAddress } = body
+    const lose = loseOf(body)
+    if (!lose) return void res.status(400).json(NOT_COMPUTERS)
     if (at !== undefined && at !== null && (typeof at !== 'string' || Number.isNaN(Date.parse(at)))) {
       res.status(400).json({ error: 'malformed', message: 'Say when as a time, or leave it out to move HQ as soon as the new machine is confirmed.' })
       return
@@ -43,7 +56,7 @@ export function moveRoutes(ctx: ConsoleContext): Router {
       res.status(400).json({ error: 'malformed', message: "Give HQ's new address, or leave it out to keep its own." })
       return
     }
-    const move = await ctx.moves.startHq(actorOf(res), typeof at === 'string' ? new Date(at).toISOString() : null, typeof hqAddress === 'string' ? hqAddress : null)
+    const move = await ctx.moves.startHq(actorOf(res), typeof at === 'string' ? new Date(at).toISOString() : null, typeof hqAddress === 'string' ? hqAddress : null, undefined, lose)
     res.status(201).json(move)
   })
 

@@ -1,6 +1,6 @@
 import type { Server as HttpServer } from 'node:http'
 import { prisma } from 'wasp/server'
-import { LIVE_PREVIEW_METHODS, type RelayBundleReport } from '@agenthix/core'
+import { computerOfHolder, LIVE_PREVIEW_METHODS, type RelayBundleReport } from '@agenthix/core'
 import { attachRelayLink, RelayLinks } from './relayLinkServer'
 import { authenticateRelay, recordRelayReport, recordRelaySeen } from './relayStore'
 import { createAppTicketBook } from './appTickets'
@@ -20,7 +20,7 @@ export { ensureHqRelay, NO_HQ_RELAY_MESSAGE } from './hqRelay'
 export { placeUnplacedSites } from './placement'
 export { issueFileTicket, type FileOpenedEntry } from './fileTickets'
 export { appAddress, livePreviewPattern, livePreviewsHaveAnAddress, NO_PREVIEW_ADDRESS_MESSAGE } from './appAddress'
-export { openLiveApp, type AppEntryForm, type OpenLiveAppArgs, type EntryLivePreview } from './appEntry'
+export { entryForm, openLiveApp, type AppEntryForm, type OpenLiveAppArgs, type EntryLivePreview } from './appEntry'
 
 /** The relays connected to hq now: the open operation answers `relay-unavailable` at once for one that is not. */
 export const relayLinks = new RelayLinks()
@@ -29,11 +29,19 @@ export function isRelayConnected(relayId: string): boolean {
   return relayLinks.isConnected(relayId)
 }
 
+/** The same of the apps in a Computer: whoever may see its project's Computers, while it runs. */
+async function computerOpenTo(computerId: string, person: string): Promise<boolean> {
+  const row = await prisma.computer.findUnique({ where: { id: computerId }, select: { state: true, projectId: true } })
+  return row?.state === 'RUNNING' && isProjectMember(row.projectId, person)
+}
+
 /**
  * Whether a live preview is running and `person` may see it: whoever may read its project's work (never a Viewer or a
  * Planner), or the owner of a person's own workspace. No ticket stands while the live preview's flag is off.
  */
 async function livePreviewOpenTo(livePreviewId: string, person: string): Promise<boolean> {
+  const computerId = computerOfHolder(livePreviewId)
+  if (computerId) return computerOpenTo(computerId, person)
   if (!(await isOrgFeatureOn('livePreview'))) return false
   const lp = await prisma.livePreview.findUnique({
     where: { id: livePreviewId }, select: { state: true, projectId: true, ownerType: true, ownerId: true },
@@ -85,18 +93,21 @@ export function onAppsCutOff(listener: (appIds: string[]) => void | Promise<void
   return () => cutOffListeners.delete(listener)
 }
 
+/** A site and its relay, with whether the relay is connected now; null for a site hq does not hold. */
+export async function siteAndRelay(executionSiteId: string): ReturnType<AppEntryDeps['siteAndRelay']> {
+  const site = await prisma.executionSite.findUnique({ where: { id: executionSiteId }, include: { relay: true } })
+  if (!site || site.status === 'REVOKED') return null
+  const relay = site.relay && site.relay.state !== 'REMOVED' && site.relay.credentialHash !== null ? site.relay : null
+  return { siteId: site.siteId, label: site.label, relayId: relay?.id ?? null, relayConnected: !!relay && isRelayConnected(relay.id) }
+}
+
 /** The real dependencies of opening a live app, but for the caller's own access check on the live preview. */
 export function liveAppEntryDeps(livePreview: AppEntryDeps['livePreview']): AppEntryDeps {
   return {
     livePreview,
     appInLivePreview: async (appId, livePreviewId) => (await prisma.liveApp.count({ where: { id: appId, livePreviewId } })) > 0,
     appAddress: appId => appAddress(appId),
-    siteAndRelay: async executionSiteId => {
-      const site = await prisma.executionSite.findUnique({ where: { id: executionSiteId }, include: { relay: true } })
-      if (!site || site.status === 'REVOKED') return null
-      const relay = site.relay && site.relay.state !== 'REMOVED' && site.relay.credentialHash !== null ? site.relay : null
-      return { siteId: site.siteId, label: site.label, relayId: relay?.id ?? null, relayConnected: !!relay && isRelayConnected(relay.id) }
-    },
+    siteAndRelay,
     askSite: (siteId, params) => siteChannelRegistry.request(siteId, LIVE_PREVIEW_METHODS.act, params),
     issue: input => appTickets.issue(input),
   }

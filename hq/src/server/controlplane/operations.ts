@@ -16,6 +16,7 @@ import * as knowledgeOps from './knowledgeOps'
 import { createSpaceOp, listSpacesOp } from './spaceOps'
 import * as orgTaskTypeOps from './orgTaskTypeOps'
 import { findToolsOp } from './findToolsOp'
+import { COMPUTER_TOOL_OPERATIONS } from '../../computers/agentTools'
 import { WORKFLOW_TOOL_OPERATIONS } from '../../workflows/agentTools'
 import { proposeSkillOp } from '../../assets/proposals/agentTool'
 import { commitOp, mergeIntoMainOp, updateFromMainOp } from '../../branches/agentTools'
@@ -120,6 +121,8 @@ export const operations: Record<string, (ctx: CallerContext, args: any) => Promi
   delete_knowledge: knowledgeOps.deleteKnowledgeOp,
   // workflows (adr-0148) — data-path-only: an agent's run lists, proposes and runs its place's workflows
   ...WORKFLOW_TOOL_OPERATIONS,
+  // a project's Computers (adr-0243) — data-path-only: the project is the calling run's own
+  ...COMPUTER_TOOL_OPERATIONS,
   // skills (skills spec part 5) — data-path-only: an agent's run drafts or proposes a skill, never publishes one
   propose_skill: proposeSkillOp,
   // a conversation's attachments (attachments spec section 6) — data-path-only: the calling worker's own conversation

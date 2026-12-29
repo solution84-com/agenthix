@@ -8,11 +8,15 @@ import type { BranchFileChange, GitCommitLine, GitTreeEntry, LivePreviewStateNam
 export type BranchWhose =
   | { kind: 'task'; taskId: string; taskKey: string | null; title: string; personId: string | null; personName: string | null }
   | { kind: 'conversation'; conversationId: string; title: string; personId: string | null; personName: string | null }
+  /** Pushed from a Computer under a name that says no task or conversation. */
+  | { kind: 'computer'; title: string; personId: null; personName: null }
 
 export type BranchLineView = {
   id: string
   name: string
   whose: BranchWhose
+  /** Pushed from a Computer: beside the branch the same work has on the Site, if any. */
+  fromComputer?: boolean
   /** The agent the branch's work belongs to (the task's, or the conversation's), working now or not. */
   agentName: string | null
   /** The agent working on it right now, by name, or null when none is. */
@@ -66,7 +70,8 @@ export type MergeBranchResult =
   /** `github`: for a workspace connected to GitHub, whether `main` was pushed after; null when it is not connected. */
   | { outcome: 'merged'; versionNumber: number; branchClosed: boolean; github?: 'pushed' | 'remote_ahead' | 'not_pushed' | null }
   | { outcome: 'clash'; clashes: MergeClash[]; agentAsked: boolean }
-  | { outcome: 'nothing_to_merge' }
+  /** `branchClosed`: all of it was merged before, so it closed now. */
+  | { outcome: 'nothing_to_merge'; branchClosed?: true }
   | { outcome: 'main_moved' }
 
 export type RestoreVersionInput = { workspaceId: string; versionCommit: string; expectedMain: string }

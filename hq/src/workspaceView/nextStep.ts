@@ -16,7 +16,7 @@ export function nextStepOf(at: {
   git: boolean
   canAct: boolean
   /** The branch in view; null for main. */
-  line: { behind: number; mergeAsked?: { agentName: string } | null } | null
+  line: { behind: number; whose?: { kind: string }; mergeAsked?: { agentName: string } | null } | null
   /** An older version of main in view; null for the latest. */
   version: string | null
   /** *Bring up to date* was pressed for this branch and has not finished. */
@@ -28,7 +28,8 @@ export function nextStepOf(at: {
   if (!at.line) return at.version ? { kind: 'older', mayReturn: at.canAct } : { kind: 'none' }
   if (!at.canAct) return { kind: 'none' }
   if (at.updating) return { kind: 'updating' }
-  if (at.clashed || at.line.behind > 0) return { kind: 'update', clashed: at.clashed }
+  // A Computer's branch of no known work has no agent to bring it up to date: it is merged as it stands.
+  if (at.line.whose?.kind !== 'computer' && (at.clashed || at.line.behind > 0)) return { kind: 'update', clashed: at.clashed }
   return at.line.mergeAsked ? { kind: 'merge', asked: at.line.mergeAsked.agentName } : { kind: 'merge' }
 }
 

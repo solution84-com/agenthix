@@ -5498,6 +5498,60 @@ As a member, I want one list of my conversations next to what I am doing, with i
 
 ---
 
+## Work on several machines, Computers and environments (added 2026-12-24)
+
+Written on 2026-12-24 at the close of the unit *a site on several machines, and Computers*, from the finished code.
+
+### US-558 — Have my agents work wherever there is room
+
+As a member, I want my agents' runs to use any machine of the site, so that a busy machine doesn't stop my work, and I never have to think about where my files are.
+
+**Acceptance criteria:**
+- AC-558a: a run stays on its project's machine while that has room, and otherwise works on the same files from another one.
+- AC-558b: a run that finds no room waits and says so, and says so too when what it waits for is space on a disk.
+- AC-558c: a run whose machine is lost goes on as the same run, on another machine, with what it had written.
+- AC-558d: while the machine that keeps my project's files is away, I am told that the files can't be reached, my tasks wait, and other projects go on.
+
+### US-559 — Give a project a Computer
+
+As a member, I want my project to have a Linux machine of its own for a while, so that agents can build and run its apps with Docker and admin rights.
+
+**Acceptance criteria:**
+- AC-559a: an organisation admin turns Computers on and says how many, how large, and how long an unused one stays.
+- AC-559b: I start one, or take a place in line and leave it again, and am told why when none can be started.
+- AC-559c: I see each one, who works on it and what it is doing, and release it; an unused one is released after a warning I can answer with *Keep it*.
+- AC-559d: work that is not pushed is pushed before a Computer goes; when that fails it stays, and only an admin may give the work up.
+- AC-559e: I open an app that runs on it in my own browser, and nobody outside the project's Members and Admins can.
+
+### US-560 — Have an agent do its heavy work on a Computer
+
+As a member, I want my agent to use the project's Computer fully, so that it can test its own work the way a person would.
+
+**Acceptance criteria:**
+- AC-560a: starting or joining one is asked of me first unless I decided otherwise, and after that the agent works there without asking for each command.
+- AC-560b: a command the agent may never run is refused there too, and a stopped run does nothing more there.
+- AC-560c: each piece of work has its own folder and branch there, and comes back only by a push under the project's rules.
+- AC-560d: the agent's own sign-in, its model and its run stay on the site, never on the Computer.
+
+### US-561 — Keep secrets in environments
+
+As a project admin, I want separate values for Development, Staging and Production, so that a workflow meant for one can never use another's.
+
+**Acceptance criteria:**
+- AC-561a: a place has Default and those I add; the same name may have a value in each; I delete only an empty one that nothing approved uses.
+- AC-561b: a workflow names the one it uses as part of what is approved, and changing it needs a new approval.
+- AC-561c: a name missing in that environment stops the run, saying which and where, and is never taken from another.
+- AC-561d: a value printed by a run is hidden whichever environment it is from.
+
+### US-562 — Decide which secrets Computers may have
+
+As a project admin, I want to say which environment Computers may use, so that apps run there with real settings and Production stays out unless I choose it.
+
+**Acceptance criteria:**
+- AC-562a: it is off until I turn it on with my password, after reading who can then read the values; turning it off needs no password.
+- AC-562b: a Computer has all of the one environment it was started for and nothing of another, and none once that is no longer allowed.
+- AC-562c: I see who turned it on, which Computers still hold values, and when those have changed since.
+
 ## Home, questions, and who has a task (added 2026-12-26)
 
 ### US-565 — See at a glance what needs me

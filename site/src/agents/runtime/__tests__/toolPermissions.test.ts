@@ -4,6 +4,7 @@ import {
   ALWAYS_INJECTED_MCP_TOOLS,
   DEFAULT_ON_MCP_TOOLS,
   ADMINISTRATIVE_MCP_TOOLS,
+  ASK_FIRST_MCP_TOOLS,
 } from '../../../shared/mcpTools'
 import { runHasWriteTools } from '../toolPermissions'
 
@@ -16,9 +17,9 @@ describe('org-escaping tools are not granted by default @SC-305', () => {
 })
 
 describe('every registered MCP tool sits in exactly one access tier', () => {
-  it('has no gaps and no duplicates across ALWAYS_INJECTED / DEFAULT_ON / ADMINISTRATIVE', () => {
+  it('has no gaps and no duplicates across ALWAYS_INJECTED / DEFAULT_ON / ASK_FIRST / ADMINISTRATIVE', () => {
     const allRegisteredTools = Object.values(SYSTEM_MCP_TOOLS).flatMap(group => Object.values(group))
-    const tiers = [ALWAYS_INJECTED_MCP_TOOLS, DEFAULT_ON_MCP_TOOLS, ADMINISTRATIVE_MCP_TOOLS]
+    const tiers = [ALWAYS_INJECTED_MCP_TOOLS, DEFAULT_ON_MCP_TOOLS, ASK_FIRST_MCP_TOOLS, ADMINISTRATIVE_MCP_TOOLS]
 
     for (const toolName of allRegisteredTools) {
       const tierCount = tiers.filter(tier => tier.includes(toolName)).length

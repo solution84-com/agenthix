@@ -102,6 +102,11 @@ Also said: lane, swimlane.
 A note people leave for each other. On a **task** it belongs to a topic with one line of replies, and everyone who sees the task reads it: see [Tasks](projects/tasks.md#comments). On a part of a **file**, an artefact, or a photo or file in a conversation, it is seen by everyone who sees what it is on, and **Mention** puts it in the message box to send to an agent: see [Comments](projects/comments.md). Where: **Comments** on a task's page, and **Comments · n** in a file's bar.
 Also said: review comment, pin, annotation, feedback, discussion, thread.
 
+## Computer
+
+An isolated Linux machine that a project's agents share to build, run and test an app. It starts with a copy of the project's repositories, and its work comes back as branches. Where: **Computers** in the project's menu; organisation admins turn them on in **Manage › Settings › Computers** (`/admin/settings/computers`). See [Computers](projects/computers.md).
+Also said: virtual machine, VM, sandbox, dev box, shared computer.
+
 ## Connection
 
 A way for a tool outside Agenthix, such as your own Claude Code, to work in HQ as you, with only the permissions you turn on. Where: **Settings › Devices and connections › Connections** (`/settings/connections`).
@@ -234,7 +239,7 @@ A file that is the same file as one somewhere else on the machine (a hard link).
 
 ## Live preview
 
-Not available yet. A running copy of the app a branch is building, shown in the middle of the workspace view while the agent keeps working. Where: **Live preview** in the left panel of a code workspace (`/workspaces`), and **Live previews on this site** on a site's page in the Fleet Console.
+Not available yet: to see an app run today, ask for it on a [Computer](projects/computers.md#open-an-app-that-runs-on-it), which has its own **Open preview**. A live preview will be a running copy of the app a branch is building, shown in the middle of the workspace view while the agent keeps working. Where: **Live preview** in the left panel of a code workspace (`/workspaces`), and **Live previews on this site** on a site's page in the Fleet Console.
 Also said: preview, test site, running app.
 
 ## Manage

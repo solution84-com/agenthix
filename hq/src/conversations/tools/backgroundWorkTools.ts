@@ -58,6 +58,12 @@ export const BACKGROUND_PLACEMENT: Readonly<Record<string, Placement>> = {
   propose_workflow: { found: 'any' },
   run_workflow: { found: 'any' },
   workflow_run: { found: 'any' },
+  // Withheld from the turn while the organisation has them off (computers/settings.ts).
+  list_computers: { found: 'any' },
+  start_computer: { found: 'any' },
+  release_computer: { found: 'any' },
+  preview_computer_app: { found: 'any' },
+  computer_in_use: { left: "the site's own question, never an agent's" },
   propose_skill: { found: 'any' },
   set_task_schedule: { found: 'any' },
   create_routine: { found: 'any' },
@@ -129,6 +135,9 @@ export interface BackgroundTools {
   /** The tools that start work this turn is offered: what the answer tells it to call. */
   starters: string[]
 }
+
+/** Whether some turn may find this tool as its background work's. */
+export const foundFromTurn = (tool: string): boolean => 'found' in (BACKGROUND_PLACEMENT[tool] ?? {})
 
 function placedHere(placement: Placement | undefined, capability: TurnCapability): boolean {
   if (!placement || !('found' in placement)) return false

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { SiteContentMethodName, SiteMethodName } from '../siteMethods.js'
 import type { SiteEventName } from '../channelMessages.js'
+import { COMPUTER_METHODS } from '../computers.js'
 import { SITE_DATA_METHODS } from '../siteData.js'
 import { RUNTIME_METHODS } from '../runtimeData.js'
 import { MEMBERSHIP_METHODS } from '../membership.js'
@@ -49,6 +50,7 @@ const CONTROL_LIST = [
   ...Object.values(LIVE_PREVIEW_METHODS), ...Object.values(LIVE_PREVIEW_APP_METHODS), SITE_LIVE_PREVIEWS_METHOD,
   BUNDLE_METHODS.make, BUNDLE_METHODS.drop, BRANCH_BRING_BACK_BUNDLE_METHOD, BRANCH_PACKAGE_USE_METHOD,
   FILE_QUOTE_PART_METHOD, FILE_CUT_PICTURE_METHOD, RUN_STEER_METHOD,
+  ...Object.values(COMPUTER_METHODS),
 ] as const
 type Listed = (typeof CONTROL_LIST)[number]
 const listsEveryMethod: [Exclude<SiteMethodName, Listed>] extends [never] ? true : never = true
@@ -74,6 +76,7 @@ const EVENTS: Record<SiteEventName, true> = {
 }
 
 const EVERY_METHOD_CONSTANT = [
+  COMPUTER_METHODS,
   SITE_DATA_METHODS, RUNTIME_METHODS, MEMBERSHIP_METHODS, PACKAGE_METHODS, LOCATION_FILE_METHODS, REPO_WORK_METHODS,
   SITE_DIAGNOSTICS_METHODS, SITE_RESTORE_METHODS, CLAUDE_LOGIN_METHODS, WORKFLOW_RUN_METHODS,
   BRANCH_WORK_METHODS, BRANCH_READ_METHODS, MAIN_WORK_METHODS, LIVE_PREVIEW_METHODS, LIVE_PREVIEW_APP_METHODS,

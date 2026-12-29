@@ -23,6 +23,7 @@ import { withStore } from '../scheduled/store'
 import { deliverNotices } from '../scheduled/notices'
 import { PeerChannel } from './peer'
 import { readReceive, receiving, writeReceive, type ReceiveRecord } from './record'
+import { mayTakeSite } from '../cluster/held'
 import { clearHq, restoreMovedHq } from './restoreHq'
 import { hqPortOf } from '../compose/projects'
 import { installationOf } from '../state/installation'
@@ -48,6 +49,7 @@ export async function armHqReceive(ctx: Context, r: ReceiveRequest, pin: Console
   if (before && before.transferId !== r.transferId && before.phase !== 'waiting' && before.phase !== 'failed' && before.phase !== 'committed') {
     throw new Refusal('busy', `${ctx.machine.name} is taking in the site ${before.siteName} now.`)
   }
+  await mayTakeSite(ctx)
   if (!before || before.transferId !== r.transferId || before.phase === 'waiting') {
     writeReceive(ctx.state, {
       transferId: r.transferId, peer: r.peer, peerIdentity: r.peerIdentity, peerName: r.peerName, siteName: r.siteName,

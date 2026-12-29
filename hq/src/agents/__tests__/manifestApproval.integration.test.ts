@@ -305,3 +305,27 @@ describe('rejecting a chat run @SC-641', () => {
     expect(emit).toHaveBeenCalledWith('manifestRejected', { runId: run.id, sessionId: session.id, reason: 'Too much' })
   })
 })
+
+describe('a Computer that was asked for', () => {
+  const START = { tools: [{ name: 'start_computer' }], bashPatterns: [] }
+  const answers = (id: string) => prisma.agentSession.findUniqueOrThrow({ where: { id }, select: { computerApprovedAt: true, computerDeniedAt: true } })
+
+  it('has its approval kept on the task\'s session, whoever on the task gave it', async () => {
+    const { run, project } = await makeTaskRun()
+    run.pendingManifest = START
+    await approveManifest({ runId: run.id }, ctxFor((await makeMember(project)).id))
+    expect(await answers(run.sessionId)).toEqual({ computerApprovedAt: expect.any(Date), computerDeniedAt: null })
+  })
+
+  it('has its Deny kept, for a task and a conversation', async () => {
+    const { run, project } = await makeTaskRun()
+    run.pendingManifest = START
+    await rejectManifest({ runId: run.id, reason: '' }, ctxFor((await makeMember(project)).id))
+    expect(await answers(run.sessionId)).toEqual({ computerApprovedAt: null, computerDeniedAt: expect.any(Date) })
+    const owner = await makeUser()
+    const chat = await makeChatRun(owner)
+    chat.run.pendingManifest = START
+    await rejectManifest({ runId: chat.run.id, reason: '', sessionId: chat.session.id }, ctxFor(owner.id))
+    expect(await answers(chat.session.id)).toEqual({ computerApprovedAt: null, computerDeniedAt: expect.any(Date) })
+  })
+})

@@ -77,6 +77,8 @@ export type BranchLine = {
   /** Commits `main` has that it lacks, its own merges left out. */
   behind: number
   lastCommit: GitCommitLine
+  /** Set when a Computer pushed it and nothing else has moved it since. */
+  pushed?: true
 }
 
 export type BranchListResult = {

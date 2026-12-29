@@ -31,6 +31,8 @@ export const SITE_NOTIFICATION_TYPES = {
   health: 'site_health',
   /** The machine's disk is 80% used, which branches' working copies can fill; to fleet admins, until it is below that. */
   diskFilling: 'site_disk_filling',
+  /** A machine of a site of several doesn't answer, so the projects it keeps wait; to fleet admins, one a machine. */
+  machineAway: 'site_machine_away',
 } as const
 
 /**
@@ -92,6 +94,13 @@ export const PROVIDER_NOTIFICATION_TYPES = {
 /** A secret due for rotation, or overdue (secrets/rotation.ts). */
 export const SECRET_ROTATION_NOTIFICATION = 'secret_rotation'
 
+/** A project's Computer that is about to be released for being unused, one that can't save its work, and one that an agent waited for and runs now (computers/notices.ts). */
+export const COMPUTER_NOTIFICATION_TYPES = {
+  releasedSoon: 'computer_released_soon',
+  notSaved: 'computer_not_saved',
+  ready: 'computer_ready',
+} as const
+
 /** An agent outside Agenthix asked the person something (`questions/notice.ts`): until it is answered, dismissed or closed. */
 export const QUESTION_NOTIFICATION = 'question'
 /** The body of one that left Needs you unanswered, because its project was closed. */
@@ -102,7 +111,7 @@ export const questionUrl = (id: string): string => `/?question=${id}`
 export const PERSISTENT_TYPES: readonly string[] = [
   ...Object.values(SITE_NOTIFICATION_TYPES), ...Object.values(ORG_NOTIFICATION_TYPES), ROUTINE_FAILING_TYPE,
   RUN_SHORT_NOTIFICATION, SITE_NEARLY_OUT_NOTIFICATION, ...Object.values(FLEET_MACHINE_NOTIFICATION_TYPES),
-  PROVIDER_NOTIFICATION_TYPES.notWorking, SECRET_ROTATION_NOTIFICATION, QUESTION_NOTIFICATION,
+  PROVIDER_NOTIFICATION_TYPES.notWorking, SECRET_ROTATION_NOTIFICATION, QUESTION_NOTIFICATION, ...Object.values(COMPUTER_NOTIFICATION_TYPES),
 ]
 
 /**

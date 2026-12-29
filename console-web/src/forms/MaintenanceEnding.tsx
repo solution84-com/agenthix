@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { Button } from '@agenthix/ui/primitives'
+import { Button, type Refusal } from '@agenthix/ui/primitives'
 import { doItLabel, Notice, ScheduleWhen, type WhenChoice } from '../components'
 
 /** What the machine answered so far; a form that sends its work itself passes its own run in this shape. */
@@ -13,7 +13,7 @@ export type EndingRun =
  * see — then the machine's answer, then the one button, whose words follow *When*: *Do it now*, or *Schedule for
  * <day time>*. `nowOnly` replaces *When* with the sentence saying why it cannot be scheduled.
  */
-export function MaintenanceEnding({ idPrefix, machineName, when, onWhen, whenError, run, done, refusedTitle, nowHint, laterHint, nowOnly, danger = false }: {
+export function MaintenanceEnding({ idPrefix, machineName, when, onWhen, whenError, run, done, refusedTitle, nowHint, laterHint, nowOnly, danger = false, refusal }: {
   idPrefix: string
   machineName: string
   when: WhenChoice
@@ -28,6 +28,8 @@ export function MaintenanceEnding({ idPrefix, machineName, when, onWhen, whenErr
   laterHint?: string
   nowOnly?: string
   danger?: boolean
+  /** Why it can't be done yet, known before the press. */
+  refusal?: Refusal
 }) {
   const working = run.phase === 'working'
   // Once done or scheduled, a second press would repeat the work; to do it again, the person opens the panel afresh.
@@ -41,7 +43,7 @@ export function MaintenanceEnding({ idPrefix, machineName, when, onWhen, whenErr
       {run.phase === 'done' && done.tone === 'warning' && <Notice kind="alert" title={done.title}>{done.text}</Notice>}
       {run.phase === 'refused' && <Notice kind="alert" title={refusedTitle}>{run.message}</Notice>}
       <div className="flex gap-2">
-        <Button type="submit" variant={danger ? 'danger' : 'primary'} disabled={sent}>{working ? `Waiting for ${machineName} to answer…` : nowOnly ? 'Do it now' : doItLabel(when)}</Button>
+        <Button type="submit" variant={danger ? 'danger' : 'primary'} disabled={sent} refusal={sent ? undefined : refusal}>{working ? `Waiting for ${machineName} to answer…` : nowOnly ? 'Do it now' : doItLabel(when)}</Button>
       </div>
     </>
   )

@@ -45,7 +45,7 @@ describe('Manage organisation’s menu, in the panel slot (polish round 2, R2.1)
     const links = within(screen.getByTestId('admin-menu')).getAllByRole('link').map(a => a.textContent)
     expect(links).toEqual([
       'Overview', 'People and invitations', 'Teams', 'Agents', 'AI', 'Billing profiles', 'Usage',
-      'General', 'GitHub', 'Automation', 'Runs', 'Memory', 'Library and skills', 'Tool risk rules', 'Sites', 'Sites for projects', 'Infrastructure',
+      'General', 'GitHub', 'Automation', 'Runs', 'Computers', 'Memory', 'Library and skills', 'Tool risk rules', 'Sites', 'Sites for projects', 'Infrastructure',
     ])
   })
 

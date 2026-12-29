@@ -24,14 +24,22 @@ const logger = new Logger('BranchClash')
 /** The most clashing files named; the rest are counted. */
 const NAMED_MAX = 20
 
-export function clashAskText(branch: string, main: string, clashes: readonly MergeClash[]): string {
+/** The site's own tools work on another branch, the one the same work has there. */
+export const onAComputer = (branch: string, main: string) =>
+  `it was pushed from a Computer, so do this on one: fetch, check out ${branch}, merge agenthix/${main} into it, ` +
+  `resolve any clashes, check the work still works, commit, and push with "git push agenthix HEAD:${branch}". `
+
+export function clashAskText(branch: string, main: string, clashes: readonly MergeClash[], fromComputer = false): string {
   const named = clashes.slice(0, NAMED_MAX).map(c => `- ${c.path}${c.version ? ` (changed on ${main} in v${c.version.number}: ${c.version.subject})` : ''}`)
   if (clashes.length > NAMED_MAX) named.push(`- and ${clashes.length - NAMED_MAX} more`)
   return [
     `I tried to merge the branch ${branch} into ${main}, and nothing was merged: these files changed on ${main} too.`,
     ...named,
-    `Please bring ${branch} up to date with ${main}: call update_from_main, resolve the clashes it names, check the ` +
-      'work still works, and call commit to finish the merge. Then tell me here that it is ready to merge. Do not merge it yourself, ' +
+    (fromComputer
+      ? `Please bring ${branch} up to date with ${main}: ${onAComputer(branch, main)}`
+      : `Please bring ${branch} up to date with ${main}: call update_from_main, resolve the clashes it names, check the ` +
+        'work still works, and call commit to finish the merge. ') +
+      'Then tell me here that it is ready to merge. Do not merge it yourself, ' +
       'and do not start the app or open a live preview for this: I only need the branch ready to merge.',
   ].join('\n')
 }
@@ -57,7 +65,7 @@ export async function askAgentAboutClash(work: WorkOf, personId: string, text: s
  * replaces. A task held because its person lost access to the project is left, as Run leaves it, and so is one
  * waiting for an answer, which that answer wakes.
  */
-async function runTaskAgain(taskId: string, personId: string): Promise<boolean> {
+export async function runTaskAgain(taskId: string, personId: string, why = 'queued to bring its branch up to date with main'): Promise<boolean> {
   const task = await prisma.task.findUnique({ where: { id: taskId }, include: { assignedAgent: true } })
   if (!task?.assignedAgent) return false
   if (task.runState === 'RUN_ACTIVE' || task.runState === 'RUN_QUEUED') return true
@@ -72,7 +80,7 @@ async function runTaskAgain(taskId: string, personId: string): Promise<boolean> 
         { runState: 'RUN_BLOCKED', NOT: { runStateReason: { in: [LOST_ACCESS_REASON, ...ANSWER_WAITS] } } },
       ],
     },
-    data: { ...askedToStart('person', personQueuer(personId), 'queued to bring its branch up to date with main'), ...takes },
+    data: { ...askedToStart('person', personQueuer(personId), why), ...takes },
   })
   if (count === 0) return false
   await recordTakenUp(taskId, task.onBehalfOfUserId, takes)
@@ -84,8 +92,8 @@ async function runTaskAgain(taskId: string, personId: string): Promise<boolean> 
 }
 
 /** The branch's conversation or task says it was merged and closed. */
-export async function sayMerged(work: WorkOf, personId: string, branch: string, main: string, version: number): Promise<void> {
-  const text = `The branch ${branch} was merged into ${main} as v${version} and closed.`
+export async function sayMerged(work: WorkOf, personId: string, branch: string, main: string, version: number | null): Promise<void> {
+  const text = `The branch ${branch} was merged into ${main}${version === null ? '' : ` as v${version}`} and closed.`
   try {
     if ('conversationId' in work) {
       const { message } = await appendMessage({ conversationId: work.conversationId, role: 'PLATFORM', kind: 'NOTICE', authorId: personId, body: { text } })

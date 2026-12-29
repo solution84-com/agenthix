@@ -12,13 +12,15 @@ import fs from 'node:fs'
 import { composeJson, defaultSiteProject, hqProject } from '../compose/projects'
 import { installed, type Context, type StoredHq } from '../service/context'
 import { Refusal } from '../owner/results'
-import { eachPart, PART, readManifest, sources } from '../backups/parts'
+import { clusterForRestored } from '../install/cluster'
+import { eachPart, PART, readManifest, sources, makeSiteData } from '../backups/parts'
 import { openBackup, WrongKey } from '../backups/seal'
 import { compareVersions } from '../backups/restoreSource'
-import { restoreImages, writeRestoredConsole } from '../backups/restore'
+import { restoreImages, writeRestoredConsole } from '../backups/restoreEmpty'
 import type { HostKeys } from '@agenthix/core/host-crypto'
 import { filesOfAddress, listenerFor } from '../install/address'
 import { consoleHere } from '../install/console'
+import { deleteSiteFolder } from '../lifecycle/siteFolder'
 import { identityHolder } from './restoreSite'
 import { installSubnets } from '../compose/subnets'
 import { keepAgentSlice, pickAgentSlice } from '../compose/agentSlice'
@@ -67,6 +69,7 @@ export async function restoreMovedHq(ctx: Context, file: string, keys: HostKeys,
     await checkPorts(ctx, restoredPortAsks(newAddress ?? manifest.hq.address, chosen, !!manifest.console))
     const agentSlice = await pickAgentSlice(ctx)
     const { hq: restored, site, console: fleetConsole } = await restoreImages(ctx, manifest)
+    await clusterForRestored(ctx, site.version, paths)
     const address = newAddress ?? restored.address
     const hq: StoredHq = address === restored.address
       ? restored
@@ -87,7 +90,7 @@ export async function restoreMovedHq(ctx: Context, file: string, keys: HostKeys,
     await ctx.backupIO.startServices(now.hq!.project, now.hq!.file, ['hq-db'])
     await ctx.backupIO.startServices(now.site!.project, now.site!.file, ['site-db'])
     if (fleetConsole) await ctx.backupIO.createProject(ctx.names.consoleProject, writeRestoredConsole(ctx, fleetConsole, manifest, await installSubnets(ctx)))
-    ctx.state.folder('site', 'data')
+    makeSiteData(ctx)
     const src = sources(ctx.names, paths)
     await eachPart(records, async (name, bytes) => {
       if (name === PART.hqDatabase || name === PART.siteDatabase) await ctx.backupIO.restoreDatabase(src[name].container, src[name].database, bytes)
@@ -109,7 +112,8 @@ export async function clearHq(ctx: Context): Promise<void> {
   if (here.site) await ctx.docker.composeDownWithVolumes(here.site.project, here.site.file).catch(() => {})
   await ctx.docker.removeGroup(ctx.names.agentsProject).catch(() => {})
   if (here.hq) await ctx.docker.composeDownWithVolumes(here.hq.project, here.hq.file).catch(() => {})
-  for (const part of ['hq', 'site', 'console']) fs.rmSync(ctx.state.path(part), { recursive: true, force: true })
+  deleteSiteFolder(ctx)
+  for (const part of ['hq', 'console']) fs.rmSync(ctx.state.path(part), { recursive: true, force: true })
   const before = ctx.state.readJson(...SECRETS_BEFORE) as { secrets?: unknown } | null
   if (before?.secrets) ctx.state.writeJson(['secrets.json'], before.secrets)
   else if (before) fs.rmSync(ctx.state.path('secrets.json'), { force: true })

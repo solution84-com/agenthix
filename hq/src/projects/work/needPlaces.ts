@@ -5,7 +5,7 @@
  */
 import * as reasons from '../../agents/taskExecutionReasons'
 import {
-  AGENT_JOIN_REQUEST_TYPE, CONVERSATION_NOTIFICATION_TYPES, FLEET_MACHINE_NOTIFICATION_TYPES, ORG_NOTIFICATION_TYPES, PROVIDER_NOTIFICATION_TYPES,
+  AGENT_JOIN_REQUEST_TYPE, COMPUTER_NOTIFICATION_TYPES, CONVERSATION_NOTIFICATION_TYPES, FLEET_MACHINE_NOTIFICATION_TYPES, ORG_NOTIFICATION_TYPES, PROVIDER_NOTIFICATION_TYPES,
   QUESTION_NOTIFICATION, ROUTINE_FAILING_TYPE, RUN_SHORT_NOTIFICATION, SECRET_ROTATION_NOTIFICATION, SITE_NEARLY_OUT_NOTIFICATION, SITE_NOTIFICATION_TYPES,
 } from '../../notifications/notificationKinds'
 
@@ -24,7 +24,12 @@ export const NOTICE_PLACES: Readonly<Record<string, NoticePlace>> = {
   [SITE_NOTIFICATION_TYPES.offlineWithWork]: 'issue',
   [SITE_NOTIFICATION_TYPES.hqSiteDown]: 'issue',
   [SITE_NOTIFICATION_TYPES.health]: 'issue',
+  [SITE_NOTIFICATION_TYPES.machineAway]: 'issue',
   [RUN_SHORT_NOTIFICATION]: 'issue',
+  [COMPUTER_NOTIFICATION_TYPES.notSaved]: 'issue',
+  // An agent waits in a conversation until its person tells it to carry on.
+  [COMPUTER_NOTIFICATION_TYPES.ready]: 'issue',
+  [COMPUTER_NOTIFICATION_TYPES.releasedSoon]: 'bell',
   [SITE_NOTIFICATION_TYPES.upgrade]: 'bell',
   [SITE_NOTIFICATION_TYPES.diskFilling]: 'bell',
   [SITE_NEARLY_OUT_NOTIFICATION]: 'bell',
@@ -50,9 +55,12 @@ export const REASON_PLACES: Readonly<Record<string, ReasonPlace>> = {
   [reasons.WAITING_FOR_ANSWER_REASON]: 'wait',
   [reasons.WAITING_FOR_PERSON_REASON]: 'wait',
   [reasons.HELD_FOR_RECONNECT_REASON]: 'wait',
+  [reasons.HELD_FOR_MOVE_REASON]: 'wait',
   [reasons.WAITING_FOR_AGENT_REASON]: 'wait',
   [reasons.WAITING_FOR_SLOT_REASON]: 'wait',
+  [reasons.WAITING_FOR_DISK_REASON]: 'wait',
   [reasons.WAITING_FOR_BRANCH_REASON]: 'wait',
+  [reasons.WAITING_FOR_END_REASON]: 'wait',
   [reasons.DISPATCH_DECLINED_REASON]: 'wait',
   [reasons.SITE_REVOKED_REASON]: 'issue',
   [reasons.UNPLACEABLE_REASON]: 'issue',

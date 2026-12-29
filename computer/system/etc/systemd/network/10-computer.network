@@ -1,0 +1,8 @@
+[Match]
+Type=ether
+# Not the links Docker makes for its containers, which it sets up itself.
+Kind=!*
+
+[Network]
+DHCP=ipv4
+LinkLocalAddressing=no

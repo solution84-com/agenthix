@@ -17,7 +17,7 @@ import { randomUUID } from 'node:crypto'
 import { BRANDING, isTransferId, type HostRequest, type MoveReport, type MoveState as HostMoveState } from '@agenthix/core'
 import type { PinnedHost } from '../state/hosts'
 import { ACTIVE, MoveError, type FleetAdmin, type Move, type MovesDeps, type Where } from './types'
-import { endedMoveTo, failedText, leaveTargetEmpty, moveToConnected } from './target'
+import { endedMoveTo, failedText, leaveTargetEmpty, moveToConnected, onOneMachine } from './target'
 import { timeInRecord } from '../activity'
 import { answerMoveCodeAsk } from './askedByMachine'
 import { finishMove } from './finish'
@@ -30,6 +30,8 @@ const ONLINE_WAIT_MS = 5 * 60_000
 const ADDRESS = /^https?:\/\/[^/\s]+$/
 /** hq keeps a transfer open this long past the move's time; the Fleet Console opens it again on reconnecting. */
 const TRANSFER_OPEN_MS = 24 * 60 * 60_000
+
+type Lose = Pick<Move, 'loseComputers'>
 
 export class Moves {
   private moves: Move[]
@@ -81,8 +83,8 @@ export class Moves {
    * *Move site…*: the code for the new machine. `by` null: the site's machine admin asked. `notify`: whether the fleet
    * admins are told when the new machine stops answering (hosts/silence.ts).
    */
-  async start(by: FleetAdmin | null, from: string, at: string | null, notify = true): Promise<Move & { code: string; expiresAt: string }> {
-    return this.open(by, this.movable(from), at, {}, notify)
+  async start(by: FleetAdmin | null, from: string, at: string | null, notify = true, lose: Lose = {}): Promise<Move & { code: string; expiresAt: string }> {
+    return this.open(by, this.movable(from), at, lose, notify)
   }
 
   private movable(from: string): PinnedHost {
@@ -90,12 +92,13 @@ export class Moves {
     if (!host) throw new MoveError(404, 'That machine is not connected to this Fleet Console.')
     if (host.hqMachine) throw new MoveError(409, "HQ's site moves with HQ, with Move HQ….")
     if (!host.executionSiteId) throw new MoveError(409, `${host.machineName} carries no site HQ has accepted yet.`)
+    onOneMachine(this.deps.hosts, host)
     return host
   }
 
   /** *Move site…* to a machine already connected here with no site: no code, set up at once (target.ts). */
-  async startTo(by: FleetAdmin, from: string, to: string, at: string | null): Promise<Move> {
-    const move = moveToConnected(this.deps, by, this.movable(from), to, at, fp => this.of(fp) !== null)
+  async startTo(by: FleetAdmin, from: string, to: string, at: string | null, lose: Lose = {}): Promise<Move> {
+    const move: Move = { ...moveToConnected(this.deps, by, this.movable(from), to, at, fp => this.of(fp) !== null), ...lose }
     this.moves.push(move)
     this.save()
     void this.setUp(move, by)
@@ -106,15 +109,16 @@ export class Moves {
    * *Move HQ…* to a new machine (spec §13): the code for it. Only from the machine this Fleet Console itself marked as
    * carrying hq (`hqMachine`), never one hq names. `by` null: the machine admin of hq's machine asked.
    */
-  async startHq(by: FleetAdmin | null, at: string | null, hqAddress: string | null, asker?: string): Promise<Move & { code: string; expiresAt: string }> {
+  async startHq(by: FleetAdmin | null, at: string | null, hqAddress: string | null, asker?: string, lose: Lose = {}): Promise<Move & { code: string; expiresAt: string }> {
     const host = this.deps.hosts.list().find(h => h.hqMachine === true)
     if (!host) throw new MoveError(409, "No machine in this fleet is known here as HQ's: HQ cannot be moved from this Fleet Console.")
     if (asker !== undefined && asker !== host.fingerprint) throw new MoveError(409, "Only HQ's own machine asks to move HQ.")
+    onOneMachine(this.deps.hosts, host)
     if (hqAddress !== null && !ADDRESS.test(hqAddress)) throw new MoveError(409, "HQ's new address is a scheme and a host, perhaps with a port: http://192.168.1.30:7800.")
-    return this.open(by, host, at, { kind: 'hq', hqAddress })
+    return this.open(by, host, at, { kind: 'hq', hqAddress, ...lose })
   }
 
-  private async open(by: FleetAdmin | null, host: PinnedHost, at: string | null, hq: Pick<Move, 'kind' | 'hqAddress'>, notify = true): Promise<Move & { code: string; expiresAt: string }> {
+  private async open(by: FleetAdmin | null, host: PinnedHost, at: string | null, hq: Pick<Move, 'kind' | 'hqAddress' | 'loseComputers'>, notify = true): Promise<Move & { code: string; expiresAt: string }> {
     const from = host.fingerprint
     if (this.of(from)) throw new MoveError(409, `${hq.kind ? 'HQ' : host.siteName} is already moving.`)
     if (at !== null && !(Date.parse(at) > Date.now())) throw new MoveError(409, 'That time has passed; choose a later one.')
@@ -214,11 +218,13 @@ export class Moves {
     }, by)
     if (!armed.ok) throw new Error(armed.refusal.message)
     await this.openTransfer(move)
-    const send: Extract<HostRequest, { op: 'move' }> = {
-      op: 'move', role: 'send', target, peer: to.fingerprint, peerIdentity: to.identity, peerName: to.machineName, transferId, ...address,
-    }
     // A time that has passed, or is a moment away, runs now; the old machine runs either as a scheduled change.
     const later = move.at !== null && Date.parse(move.at) > Date.now() + 60_000
+    const send: Extract<HostRequest, { op: 'move' }> = {
+      op: 'move', role: 'send', target, peer: to.fingerprint, peerIdentity: to.identity, peerName: to.machineName, transferId, ...address,
+      // By a later time others may run, so nothing is given up ahead: the old machine looks then.
+      ...(move.loseComputers && !later ? { loseComputers: move.loseComputers } : {}),
+    }
     // hq's move is written down as asked before the old machine is: a Fleet Console beside hq goes with hq's backup,
     // and the one restored on the new machine must read the move as under way.
     if (move.kind === 'hq') this.set(move, { state: later ? 'scheduled' : 'running' })

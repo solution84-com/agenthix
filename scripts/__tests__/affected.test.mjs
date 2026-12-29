@@ -174,6 +174,17 @@ test("a change to a module's source alone builds no image; its packaging, a mani
   assert.ok(!runWithParts('README.md').selected.includes('images'))
 })
 
+test("the Mac's helper and its script reach no more than a note does: no installation has it, and its tests are run by hand", () => {
+  for (const p of ['mac/Sources/Computers/Wall.swift', 'mac/Package.swift', 'scripts/dev/computers.sh']) assert.deepEqual(runWithParts(p).selected, runWithParts('README.md').selected, p)
+})
+
+test("what is in a Computer runs the site's suites and starts the images, and installs nothing", () => {
+  const r = runWithParts('computer/system/usr/local/lib/agenthix/save-work.mjs')
+  assert.deepEqual([r.everything, r.suites], [false, ['cross-app', 'start-test']])
+  assert.ok(r.selected.includes('site') && !r.selected.includes('hq'))
+  assert.ok(runWithParts('computer/docker/Dockerfile').selected.includes('dependencies'))
+})
+
 test("the images' own scripts and the parts list start every image and both installations", () => {
   for (const p of ['scripts/images/start-test.sh', 'scripts/images/parts.json', 'scripts/install-test/run.sh', 'scripts/upgrade-test/run.sh', 'hq/e2e/install/a.spec.ts', '.dockerignore', '.nvmrc']) {
     const r = runWithParts(p)

@@ -5,9 +5,14 @@ import { parseHostRequest } from '../operationParse.js'
 const EXPORT_ID = 'office-server-20261015T081500Z-export-0a1b2c3d.sealed'
 const ceilings = { memoryBytesPerContainer: 4 * 1024 ** 3, cpusPerContainer: 1.5, processesPerContainer: 512, containersAtOnce: 4 }
 
+const peer = { role: 'host', signingKey: 'a'.repeat(43), sealingKey: 'b'.repeat(43) }
+const invite = { v: 1, from: 'f'.repeat(64), to: 'e'.repeat(64), id: 'i'.repeat(22), sentAt: 1, expiresAt: 2, epk: 'k'.repeat(43), iv: 'v'.repeat(16), ct: 'c'.repeat(64), sig: 's'.repeat(86) }
+
 /** One well-formed request for every operation in the closed set. */
+const MEMBER = '0f8b6a52-7c1e-4d3a-9b60-2f1f3d5e7a90'
 const examples: Record<(typeof HOST_OPERATIONS)[number], unknown> = {
   'figures.read': { op: 'figures.read' },
+  'computers.read': { op: 'computers.read' },
   'logs.read': { op: 'logs.read', target: 'site', limit: 100 },
   install: { op: 'install', target: 'site', version: '0.2.0' },
   start: { op: 'start', target: 'hq' },
@@ -23,6 +28,7 @@ const examples: Record<(typeof HOST_OPERATIONS)[number], unknown> = {
   'backup.fetch': { op: 'backup.fetch', backupId: 'b1', key: 'k' },
   'backup.restore': { op: 'backup.restore', target: 'site', source: { from: 'machine', backupId: 'b1' } },
   'capacity.set': { op: 'capacity.set', ceilings },
+  'site.name': { op: 'site.name', name: 'Home' },
   'address.set': { op: 'address.set', target: 'site', address: 'https://hq.acme.example' },
   'frontDoor.set': { op: 'frontDoor.set', on: false },
   'previews.set': { op: 'previews.set', domain: 'preview.acme.example' },
@@ -31,11 +37,27 @@ const examples: Record<(typeof HOST_OPERATIONS)[number], unknown> = {
   'schedule.cancel': { op: 'schedule.cancel', changeId: 'c1' },
   suspend: { op: 'suspend', target: 'site' },
   resume: { op: 'resume', target: 'site' },
+  unlock: { op: 'unlock', target: 'site' },
   erase: { op: 'erase', target: 'hq', confirmAddress: 'hq.acme.example' },
   move: {
     op: 'move', role: 'send', target: 'site', peer: 'f'.repeat(64),
     peerIdentity: { role: 'host', signingKey: 'a'.repeat(43), sealingKey: 'b'.repeat(43) }, peerName: 'new-server', transferId: 'transfer-1',
   },
+  'cluster.check': { op: 'cluster.check' },
+  'cluster.admit': { op: 'cluster.admit', peerIdentity: peer, membershipId: MEMBER, machine: { processor: 'x86_64', address: '192.168.1.21', version: '0.3.0' } },
+  'cluster.members': { op: 'cluster.members', machines: ['192.168.1.20', '192.168.1.21'] },
+  'cluster.join': { op: 'cluster.join', peerIdentity: peer, machines: ['192.168.1.20', '192.168.1.21'], invite },
+  'cluster.welcome': { op: 'cluster.welcome', membershipId: MEMBER },
+  'cluster.holds': { op: 'cluster.holds', membershipId: MEMBER },
+  'cluster.remove': { op: 'cluster.remove', membershipId: MEMBER, pressed: 1_798_000_000_000 },
+  'cluster.keep': { op: 'cluster.keep', membershipId: MEMBER, pressed: 1_798_000_000_000 },
+  'cluster.lost': { op: 'cluster.lost', membershipId: MEMBER },
+  'cluster.restore': { op: 'cluster.restore', membershipId: MEMBER, projects: ['p1', 'p2'] },
+  'cluster.giveUp': { op: 'cluster.giveUp', membershipId: MEMBER, project: 'p1' },
+  'cluster.backups': { op: 'cluster.backups' },
+  'cluster.computers': { op: 'cluster.computers', node: 'agenthix-2', membershipId: MEMBER, on: false },
+  'cluster.machines': { op: 'cluster.machines' },
+  'cluster.leave': { op: 'cluster.leave', membershipId: 'member-2', loseComputers: ['c1'] },
 }
 
 describe('the closed set of host operations', () => {
@@ -135,6 +157,17 @@ describe('the closed set of host operations', () => {
       { ...receive, target: 'site', consolePort: 7501 },
       { ...receive, role: 'send', hqPort: 7500 },
     ]) expect(parseHostRequest(r), JSON.stringify(r)).toMatchObject({ ok: false, refusal: { code: 'malformed' } })
+  })
+
+  it('carries which Computers may be lost on an erase and on a move sent, and nowhere else @SC-843', () => {
+    const erase = { op: 'erase', target: 'site' }
+    const send = examples.move as Record<string, unknown>
+    for (const r of [erase, examples.erase as Record<string, unknown>, send]) {
+      for (const loseComputers of [['c1', 'c2'], [], 'untold']) expect(parseHostRequest({ ...r, loseComputers })).toEqual({ ok: true, request: { ...r, loseComputers } })
+      for (const loseComputers of ['c1', true, null, ['Not one'], [1]]) expect(parseHostRequest({ ...r, loseComputers }), String(loseComputers)).toMatchObject({ ok: false, refusal: { code: 'malformed' } })
+    }
+    const receive = { ...send, role: 'receive', siteName: 'office' }
+    expect(parseHostRequest({ ...receive, loseComputers: ['c1'] })).toEqual({ ok: true, request: receive })
   })
 
   it('schedules only the changes of spec 14, never another operation', () => {

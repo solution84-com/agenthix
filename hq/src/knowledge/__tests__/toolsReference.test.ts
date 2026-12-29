@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ADMINISTRATIVE_MCP_TOOLS, ALWAYS_INJECTED_MCP_TOOLS, DEFAULT_ON_MCP_TOOLS, SYSTEM_MCP_TOOLS } from '../../shared/mcpTools'
+import { ADMINISTRATIVE_MCP_TOOLS, ALWAYS_INJECTED_MCP_TOOLS, ASK_FIRST_MCP_TOOLS, DEFAULT_ON_MCP_TOOLS, SYSTEM_MCP_TOOLS } from '../../shared/mcpTools'
 import { toolsReference } from '../guideBuild/toolsReference'
 
 const headings = (md: string) => [...md.matchAll(/^### (.+)$/gm)].map(m => m[1])
@@ -8,7 +8,7 @@ describe('the tools reference equals the registry @SC-1412', () => {
   const md = toolsReference()
 
   it('names every tool of every access tier once, and no other', () => {
-    const offered = [...ALWAYS_INJECTED_MCP_TOOLS, ...DEFAULT_ON_MCP_TOOLS, ...ADMINISTRATIVE_MCP_TOOLS].sort()
+    const offered = [...ALWAYS_INJECTED_MCP_TOOLS, ...DEFAULT_ON_MCP_TOOLS, ...ASK_FIRST_MCP_TOOLS, ...ADMINISTRATIVE_MCP_TOOLS].sort()
     expect(headings(md).sort()).toEqual(offered)
   })
 

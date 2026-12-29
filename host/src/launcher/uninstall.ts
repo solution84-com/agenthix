@@ -19,6 +19,7 @@ import type { ContainerSpec, Mount } from '../docker/containers'
 import type { Removal } from '../docker/removal'
 import { STATE_MOUNT } from '../service/context'
 import type { InstallNames } from '../state/namespace'
+import { mountedUnder, mountsHere } from '../lifecycle/siteFolder'
 import { DOCKER_SOCKET, hostLabels, type HostContainerRecord } from './record'
 
 /** Where the state folder is mounted in the helper. */
@@ -34,11 +35,11 @@ const FOLDER_NAME = /^[A-Za-z0-9._-]{1,255}$/
  * name it passes to the state folder and fails when one is missing here, or listed here and no longer written.
  */
 export const STATE_FILES: ReadonlySet<string> = new Set([
-  'installation.json', 'machine.json', 'secrets.json', 'upgrades.json', 'scheduled.json', 'resize.json', 'suspended.json', 'unchanged-since.json',
+  'installation.json', 'machine.json', 'secrets.json', 'upgrades.json', 'scheduled.json', 'resize.json', 'suspended.json', 'unchanged-since.json', 'lock.json', 'locked-notices.json',
 ])
 export const STATE_FOLDERS: ReadonlySet<string> = new Set([
   'site', 'hq', 'console', 'front-door', 'move', 'backups', 'bin', 'keys', 'exports', 'exports-held', 'link', 'launcher',
-  'identity', 'registry', 'remote-access',
+  'identity', 'registry', 'remote-access', 'cluster', 'restore',
 ])
 /** A file the host service was replacing whole when it stopped (`StateFolder.writePrivate`). */
 const HALF_WRITTEN = /^(.+)\.\d+\.tmp$/
@@ -52,7 +53,13 @@ const ownEntry = (name: string, entry: fs.Stats) => entry.isDirectory()
  * names it writes — a folder holding anything else is not its own (a home folder mounted as `/state`, say), and a
  * name such as `backups` may then be the person's — and returns what else it holds, by name.
  */
-function removeStateFolder(dir: string): string[] {
+function removeStateFolder(dir: string, mountList: string): string[] {
+  const root = fs.realpathSync(dir)
+  const mounted = mountedUnder(root, mountList).filter(at => at !== root)
+  if (mounted.length) {
+    throw new Error(`another machine's files are mounted in it, at ${mounted.map(at => path.relative(root, at)).join(', ')}, so nothing in it was removed. ` +
+      'Restart this machine, which ends that, then delete the folder yourself')
+  }
   const names = fs.readdirSync(dir).sort()
   // A link is never followed, and counts as something the host service did not write.
   const foreign = names.filter(name => {
@@ -101,6 +108,8 @@ export type HelperEnv = {
   /** Where the state folder is in the helper. */
   stateDir: string
   remove: { container: (name: string) => Promise<Removal>; volume: (name: string) => Promise<Removal> }
+  /** The kernel's list of what is mounted in the helper. */
+  mounts?: () => string
   sleep: (ms: number) => Promise<void>
   log: (line: string) => void
 }
@@ -147,7 +156,7 @@ export async function runHelper(env: HelperEnv): Promise<string[]> {
     await attempt(`what is in the state folder ${env.folder}`, async () => {
       if (!fs.existsSync(dir) || fs.readdirSync(dir).length === 0) return
       if (!recordsNamespace(dir, names.namespace)) throw new Error(`it does not record the namespace ${names.namespace}, so it was left`)
-      const foreign = removeStateFolder(dir)
+      const foreign = removeStateFolder(dir, (env.mounts ?? mountsHere)())
       if (foreign.length) {
         throw new Error(`it holds ${foreign.join(', ')}, which ${BRANDING.displayName} did not write, so nothing in it was removed. ` +
           'Once you have checked what it holds, you can delete it yourself')

@@ -29,10 +29,6 @@ export type BuiltImages = { tag: string; ids: Partial<Record<PublishedPart, stri
 /** `the images tagged <tag>`, for the sentences an upgrade says. */
 export const builtText = (tag: string) => `the images tagged ${tag}`
 
-/** The command that runs this upgrade again, which finishes or puts back one under way. */
-export const againCommand = (target: Target, to: string, built: string | null | undefined) =>
-  cmd(built ? `${target} upgrade --image-tag ${built}` : `${target} upgrade ${to}`)
-
 /** Refuses a built upgrade this host service cannot take, before anything is looked at. */
 export function checkBuiltUpgrade(ctx: Context, target: Target, tag: string): void {
   const host = ctx.machine.hostServiceVersion
@@ -59,6 +55,8 @@ export async function builtPins(ctx: Context, parts: readonly PublishedPart[], t
     // A bare image name is never a published one; checked all the same, since the rule is the point.
     if (fromTrustedPublisher(ref)) throw new Refusal('conflict', `${ref} names a published image. ${NOTHING}`)
     const image = await ctx.containers.image(ref)
+    // Only a site whose machines can run Computers needs it, and building it takes long.
+    if (!image && part === 'computer') continue
     if (!image) throw new Refusal('failed', `The image ${ref} is not on this machine. Build it, or tag one, as ${ref}, then run this again. ${NOTHING}`)
     pins[part] = ref
     ids[part] = image.id

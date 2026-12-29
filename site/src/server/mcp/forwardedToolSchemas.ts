@@ -20,6 +20,7 @@ import { z, type ZodRawShape } from 'zod'
 import type { ToolArea } from '@agenthix/core'
 import { FORWARDED_PLANNING_TOOLS } from './forwardedPlanningSchemas'
 import { FORWARDED_TASK_TOOLS } from './forwardedTaskSchemas'
+import { FORWARDED_COMPUTER_TOOLS } from './forwardedComputerSchemas'
 import { FORWARDED_WORKFLOW_TOOLS } from './forwardedWorkflowSchemas'
 import { FORWARDED_ATTACHMENT_TOOLS, FORWARDED_SKILL_TOOLS } from './forwardedSkillSchemas'
 import { FORWARDED_KNOWLEDGE_TOOLS } from './forwardedKnowledgeSchemas'
@@ -210,6 +211,7 @@ export const FORWARDED_TOOLS: ForwardedTool[] = [
   ...FORWARDED_TASK_TOOLS,
   // Workflows (adr-0148): built from core's declarations, as hq's copy is.
   ...FORWARDED_WORKFLOW_TOOLS,
+  ...FORWARDED_COMPUTER_TOOLS,
   ...FORWARDED_SKILL_TOOLS,
   ...FORWARDED_ATTACHMENT_TOOLS,
   ...FORWARDED_KNOWLEDGE_TOOLS,

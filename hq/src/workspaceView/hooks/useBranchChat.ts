@@ -17,6 +17,7 @@ export function useBranchChat(place: PlaceRef) {
     if (!dock) return
     setError(null)
     if (line.whose.kind === 'conversation') { dock.openConversation(line.whose.conversationId, null); return }
+    if (line.whose.kind !== 'task') return
     const { taskId, taskKey } = line.whose
     try {
       const found = await getTaskConversation({ taskId })

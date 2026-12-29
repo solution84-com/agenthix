@@ -72,6 +72,7 @@ Object.assign(ops, {
     const tips = shown.map((n) => s.branches.get(n))
     const logs = new Map()
     if (tips.length) for (const l of parseLog(git(s.at, ['log', '--no-walk=unsorted', '--format=' + LOG_FORMAT].concat([...new Set(tips)])).out)) logs.set(l.id, lineOf(l))
+    const pushed = pushedOf(s.gd)
     const branches = shown.map((name) => {
       const head = s.branches.get(name)
       const m = merged.get(name)
@@ -83,6 +84,7 @@ Object.assign(ops, {
         ahead: count(s, [head, '--not'].concat(notAhead)),
         behind: count(s, [s.mainTip, '--not'].concat(notBehind)),
         lastCommit: logs.get(head),
+        ...(pushed.get(name) === head ? { pushed: true } : {}),
       }
     })
     return {

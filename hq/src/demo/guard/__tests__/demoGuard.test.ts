@@ -66,7 +66,7 @@ describe('the demo guard refuses @SC-1967', () => {
   it.each([
     '/auth/username/login', '/auth/username/signup', '/api/auth/change-password', '/api/auth/accept-invite',
     '/api/auth/password-reset', '/api/auth/cloud/start', '/api/auth/cloud/finish', '/api/mobile/register-session',
-    '/mcp', '/api/v1/sites/leave', '/api/v1/hosts/leave', '/api/v1/move-check', '/api/v1/cloud/ai-token',
+    '/mcp', '/api/v1/sites/leave', '/api/v1/hosts/leave', '/api/v1/move-check', '/api/v1/cloud/ai-token', '/api/v1/sites/computer',
     '/api/auth/site-token', '/anything/new',
   ])('the write %s: a password change, signing in and every other write outside the operations', (url) => {
     expect(refusedInDemo('POST', url, {})).toBe(true)

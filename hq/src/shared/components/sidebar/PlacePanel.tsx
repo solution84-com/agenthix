@@ -37,7 +37,7 @@ function SectionLink({ nav, section, onNavigate }: {
     >
       <Icon size={16} className="shrink-0" />
       <span className="flex-1 truncate text-body">{section.label}</span>
-      {section.count && <span className={`shrink-0 text-small ${countTone(section.tone)}`}>{section.count}</span>}
+      {section.count && <span className={`-ml-1.5 shrink-0 text-small ${countTone(section.tone)}`}>{section.count}</span>}
     </Link>
   )
 }

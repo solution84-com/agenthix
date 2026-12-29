@@ -8,7 +8,7 @@ import { peopleByIds } from '../server/identity/people'
 import { openJson } from '../conversations/sealing'
 import type { BranchWhose } from './views'
 
-type Row = Pick<WorkspaceBranch, 'id' | 'taskId' | 'conversationId' | 'userId' | 'name'>
+type Row = Pick<WorkspaceBranch, 'id' | 'taskId' | 'conversationId' | 'userId' | 'name' | 'fromComputer'>
 
 const TITLE_MAX = 120
 
@@ -48,7 +48,7 @@ export async function whoseOf(rows: readonly Row[]): Promise<Map<string, BranchW
     } else if (r.conversationId) {
       const title = conversationById.get(r.conversationId)?.title ?? (await firstAsk(r.conversationId)) ?? r.name
       out.set(r.id, { kind: 'conversation', conversationId: r.conversationId, title, personId, personName })
-    }
+    } else if (r.fromComputer) out.set(r.id, { kind: 'computer', title: 'a Computer', personId: null, personName: null })
   }
   return out
 }
