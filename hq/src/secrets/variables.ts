@@ -42,6 +42,7 @@ export async function addVariable(
   const held = heldBack(v, opts.notASecret === true)
   if (held) return held
   if (!(await secretsDb().createVariable(place, name, v, byUserId))) {
+    await requireEnvironment(place)
     refuse('exists', `The environment ${environmentOf(place)} already has a variable ${name}: edit it, or choose another name.`)
   }
   return { saved: true, variable: await existing(place, name) }

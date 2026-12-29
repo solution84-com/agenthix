@@ -94,11 +94,12 @@ export const PROVIDER_NOTIFICATION_TYPES = {
 /** A secret due for rotation, or overdue (secrets/rotation.ts). */
 export const SECRET_ROTATION_NOTIFICATION = 'secret_rotation'
 
-/** A project's Computer that is about to be released for being unused, one that can't save its work, and one that an agent waited for and runs now (computers/notices.ts). */
+/** A project's Computer that is about to be released for being unused, one that can't save its work, one that an agent waited for and runs now, and one that will not come (computers/notices.ts). */
 export const COMPUTER_NOTIFICATION_TYPES = {
   releasedSoon: 'computer_released_soon',
   notSaved: 'computer_not_saved',
   ready: 'computer_ready',
+  wontCome: 'computer_wont_come',
 } as const
 
 /** An agent outside Agenthix asked the person something (`questions/notice.ts`): until it is answered, dismissed or closed. */

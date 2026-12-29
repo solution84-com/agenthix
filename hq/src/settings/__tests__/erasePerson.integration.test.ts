@@ -6,7 +6,7 @@
  * member". A project task's session filed under an admin for
  * bookkeeping survives that admin's erase, on hq and on the site.
  */
-import { describe, it, expect, vi } from 'vitest'
+import { afterEach, describe, it, expect, vi } from 'vitest'
 import { prisma } from '../../test/db'
 import { createUser, createUserWithRole, createSession, createProject, createAgent, createTestTask, ensureExecutionSite, createConversation } from '../../test/factories'
 
@@ -20,6 +20,8 @@ vi.mock('../../agents/TaskRunner', () => import('../../test/fakes/TaskRunner'))
 vi.mock('../../server/dashboard/debouncedPush', () => import('../../test/fakes/debouncedPush'))
 vi.mock('../../server/socket', () => ({ emitTaskUpdated: vi.fn() }))
 
+import { computersPass, type SiteAsk } from '../../computers/turns'
+import { RESTORE_NOTIFICATION_TYPES } from '../../sites/restoreReconcile'
 import { questionsOnReopen } from '../../questions/unseen'
 import { erasePerson, getErasedProjectCount } from '../erasePerson'
 import { WAITING_FOR_PERSON_REASON } from '../../agents/taskExecutionReasons'
@@ -302,5 +304,28 @@ describe('erasePerson — a question an agent asked them in a run', () => {
     await prisma.project.update({ where: { id: project.id }, data: { closedAt: null } })
     await questionsOnReopen(project.id)
     expect(runner.startedTasks).toHaveLength(1)
+  })
+})
+
+describe('erasePerson — the Computers of their own projects @SC-609', () => {
+  afterEach(() => { vi.unstubAllEnvs() })
+
+  it('end on their site, on an hq restored from a backup too, which does not take them for ones it never knew', async () => {
+    vi.stubEnv('HQ_RESTORED_FROM', '2026-12-20T02:00:00.000Z')
+    const admin = await createUserWithRole('ADMIN')
+    const { user } = await leftPerson()
+    const site = await ensureExecutionSite()
+    const project = await createProject({ personalOwnerId: user.id, executionSiteId: site.id } as any)
+    const { id } = await prisma.computer.create({ data: { projectId: project.id, executionSiteId: site.id, askedForUserId: user.id, state: 'RUNNING', startedAt: new Date(), lastUsedAt: new Date() } })
+    const there = new Set([id])
+    const ask: SiteAsk = {
+      online: () => true, start: async () => ({ started: false, why: 'full' }), save: async () => ({ saved: true, branches: [] }),
+      list: async () => [...there].map(computerId => ({ computerId, state: 'running', machine: 'agenthix-1' })),
+      end: async (_, gone) => { there.delete(gone) },
+    }
+    await erasePerson({ userId: user.id, confirm: 'Dana Reyes' }, ctx(admin.id))
+    // A pass under way with the real site, which is away, is joined rather than begun again.
+    await vi.waitFor(async () => { await computersPass(ask); expect(there.size).toBe(0) })
+    expect(await prisma.notification.count({ where: { type: RESTORE_NOTIFICATION_TYPES.unrecognised } })).toBe(0)
   })
 })

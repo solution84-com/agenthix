@@ -32,7 +32,9 @@ import { getPersonImagesDir } from '../server/hqStoragePaths'
 import { PERSON_SELECT, personSummary } from '../server/identity/personSummary'
 import { MEMBERSHIP_METHODS } from '@agenthix/core'
 import { heldInstructionRows, deliverHeldInstructionsTo } from '../sites/heldInstructions'
+import { projectDeletedWith } from '../computers/deleted'
 import { computersOfProjects } from '../computers/leaving'
+import { NOT_ENDED } from '../computers/line'
 import { sitesForProject } from '../sites/membershipEnding'
 import { personFilesThatStay } from '../sites/filesThatStay'
 import { Logger } from '../server/utils/logger'
@@ -162,6 +164,7 @@ export const erasePerson = async (
   // A conversation other people are in is never deleted because they are erased: they leave it (as Remove already
   // did), and only those no other person is in are deleted, whoever opened them.
   const left = await removePersonEverywhere(userId)
+  const theirComputers = await prisma.computer.findMany({ where: { project: ownProject, state: { in: NOT_ENDED } }, select: { id: true, executionSiteId: true } })
   const endTheirComputers = await computersOfProjects(ownProjectIds)
   await prisma.$transaction([
     // Told to every site that holds any of their projects' homes and containers; a site that is down gets it later.
@@ -220,6 +223,7 @@ export const erasePerson = async (
     prisma.user.update({ where: { id: userId }, data: { displayName: null, avatarUrl: null, avatarRecipe: Prisma.DbNull, coverUrl: null, coverRecipe: Prisma.DbNull, erasedAt: new Date() } }),
   ])
   void deliverHeldInstructionsTo(instructSites)
+  projectDeletedWith(theirComputers)
   void endTheirComputers()
   for (const taskId of new Set(waitedOn.flatMap(q => (q.taskId ? [q.taskId] : [])))) await wakeIfAnswered(taskId)
   await declineWaitingInThreads(taskThreadIds)

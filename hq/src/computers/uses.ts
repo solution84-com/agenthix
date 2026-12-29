@@ -75,6 +75,10 @@ export async function usedNow(computer: Computer, { sessionId, person }: Pick<Us
   await prisma.computer.updateMany({ where: { id: computer.id, state: 'RUNNING', lastUsedAt: { lt: before } }, data: { lastUsedAt: now } })
 }
 
+/** The agent knows by itself that none comes, so it is neither carried on nor told so. */
+export const waitsNoLonger = (sessionId: string, computerId?: string) =>
+  prisma.computerUse.updateMany({ where: { sessionId, computerId, waitedAt: { not: null } }, data: { waitedAt: null } })
+
 type Work = { conversationId: string | null; task: { number: number; project: { key: string } } | null }
 /** What a piece of work is called on a Computer. A task's is its key, so that people know it by sight. */
 export function workName(sessionId: string, session: Work | null): string {

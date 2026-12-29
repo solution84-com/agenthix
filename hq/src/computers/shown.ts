@@ -5,6 +5,7 @@ import { secretsDb } from '../secrets/db'
 import { environmentsForComputers } from '../secrets/environments'
 import { usernames } from '../projects/onBehalfOfOperations'
 import { placeInLine } from './line'
+import { releaseAt } from './idle'
 import { shortOfMemory } from './shortOfMemory'
 import { TOLD_BEFORE_MS, type ComputerSettings } from './settings'
 
@@ -58,8 +59,9 @@ export async function shownComputers(rows: Computer[], settings: ComputerSetting
   const people = await usernames([...rows.map(r => r.askedForUserId), ...uses.map(u => u.forUserId)])
   const agentIds = [...rows.flatMap(r => (r.askedByAgentId ? [r.askedByAgentId] : [])), ...uses.map(u => u.agentId)]
   const agents = new Map((await prisma.agent.findMany({ where: { id: { in: agentIds } }, select: { id: true, name: true } })).map(a => [a.id, a.name]))
+  const now = Date.now()
   return Promise.all(rows.map(async (c) => {
-    const releasedAt = c.state === 'RUNNING' && c.lastUsedAt ? new Date(c.lastUsedAt.getTime() + settings.idleMinutes * 60_000) : null
+    const releasedAt = c.state === 'RUNNING' ? releaseAt(c, settings.idleMinutes, now) : null
     return {
       id: c.id,
       state: c.state,
@@ -73,7 +75,7 @@ export async function shownComputers(rows: Computer[], settings: ComputerSetting
       })),
       apps: apps.filter(a => a.computerId === c.id).map(({ id, port, folder, branch, sessionId }) => ({ id, port, folder, branch, sessionId })),
       environment: await environmentOf(c),
-      releasedAt: releasedAt && releasedAt.getTime() - Date.now() < TOLD_BEFORE_MS ? releasedAt : null,
+      releasedAt: releasedAt && releasedAt.getTime() - now <= TOLD_BEFORE_MS ? releasedAt : null,
       problem: c.state === 'ENDING' ? c.saveProblem : null,
     }
   }))

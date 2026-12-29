@@ -29,6 +29,7 @@ export const NOTICE_PLACES: Readonly<Record<string, NoticePlace>> = {
   [COMPUTER_NOTIFICATION_TYPES.notSaved]: 'issue',
   // An agent waits in a conversation until its person tells it to carry on.
   [COMPUTER_NOTIFICATION_TYPES.ready]: 'issue',
+  [COMPUTER_NOTIFICATION_TYPES.wontCome]: 'issue',
   [COMPUTER_NOTIFICATION_TYPES.releasedSoon]: 'bell',
   [SITE_NOTIFICATION_TYPES.upgrade]: 'bell',
   [SITE_NOTIFICATION_TYPES.diskFilling]: 'bell',

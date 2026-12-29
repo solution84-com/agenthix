@@ -41,17 +41,21 @@ export async function addEnvironment(place: Place, byUserId: string, name: strin
   if (!(await secretsDb().createEnvironment(place, name, byUserId))) refuse('exists', `This place already has an environment ${name}: choose another name.`)
 }
 
-/** Only an empty one that no approved workflow uses: nothing is lost with it, and nothing stops working. */
+const stillHolds = (name: string) => `${name} still holds secrets or variables: delete them first.`
+
+/** Only an empty one that no approved workflow uses and no Computer has the values of: nothing is lost with it, and nothing stops working. */
 export async function deleteEnvironment(shelf: Shelf, byUserId: string): Promise<void> {
   await requireAdministerPlace(shelf, byUserId, 'Deleting an environment')
   const name = environmentOf(shelf)
   if (name === DEFAULT_ENVIRONMENT) refuse('invalid', `${DEFAULT_ENVIRONMENT} can't be deleted: workflows that name no environment use it.`)
   await requireEnvironment(shelf)
   const held = (await namesOfEnvironment(shelf, name))!
-  if (held.secretNames.length || held.variableNames.length) refuse('in_use', `${name} still holds secrets or variables: delete them first.`)
+  if (held.secretNames.length || held.variableNames.length) refuse('in_use', stillHolds(name))
   const using = (await secretsDb().approvedVersions(shelf)).filter(v => environmentOfWorkflow((v.definition ?? {}) as { environment?: string }) === name).map(v => v.workflowName)
   if (using.length) refuse('in_use', `${name} is used by ${using.join(', ')}: approve a version that uses another environment first.`, using)
-  await secretsDb().deleteEnvironment(shelf)
+  const holding = (await secretsDb().computersHolding(shelf)).environments.filter(e => e === name).length
+  if (holding) refuse('in_use', `${holding === 1 ? 'A Computer of this project still has' : `${holding} Computers of this project still have`} the values of ${name}: release ${holding === 1 ? 'it' : 'them'} on the Computers page first.`)
+  if (!(await secretsDb().deleteEnvironment(shelf))) refuse('in_use', stillHolds(name))
 }
 
 /** Those a project admin said its Computers may have. */

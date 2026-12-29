@@ -28,7 +28,8 @@ apart.
 
 - **Add one:** select **Add an environment** and enter a name. Workflows use the name, so it can't be changed later.
 - **Switch between them:** choose one under **Environment**. What you add, replace or delete is in the one shown.
-- **Delete one:** an empty one has a **Delete** button. **Default** can't be deleted.
+- **Delete one:** an empty one has a **Delete** button. **Default** can't be deleted. Nor can one whose values a
+  [Computer](../projects/computers.md) still has: release that Computer first.
 
 A workflow names the environment it uses, and gets values from no other. Changing it makes a new version that has to be
 approved: see [Approve a version](workflows.md#approve-a-version).

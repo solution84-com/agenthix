@@ -71,7 +71,11 @@ describe('the Computers page @SC-2649', () => {
   it('says where the work of one that ended is', async () => {
     const id = await running()
     await prisma.computer.update({ where: { id }, data: { state: 'ENDED', endedAt: new Date(), endedWhy: 'idle', savedAs: [{ folder: 'shop', branch: 'one' }] } })
-    expect((await page()).ended).toMatchObject([{ id, why: 'idle', by: null, saved: [{ folder: 'shop', branch: 'one' }] }])
+    expect((await page()).ended).toMatchObject([{ id, why: 'idle', by: null, saved: [{ folder: 'shop', branch: 'one' }], gaveUpWork: false }])
+    await prisma.computer.update({ where: { id }, data: { endAnyway: true } })
+    expect((await page()).ended).toMatchObject([{ gaveUpWork: true }])
+    await prisma.computer.update({ where: { id }, data: { savedAt: new Date() } })
+    expect((await page()).ended).toMatchObject([{ gaveUpWork: false }])
   })
 
   it('is refused to someone outside the project and to a Viewer, with everything on it', async () => {

@@ -195,7 +195,7 @@ describe('questions and issues @SC-2654', () => {
   })
 })
 
-it('tells a Planner and a Viewer of tasks, and nothing of a question, an answer, an issue or a run @AS3', async () => {
+it('tells a Planner and a Viewer of tasks, and nothing of a question, an answer, an issue or a run @AS3 @SC-2440', async () => {
   const w = await world()
   await joinProjectAs(w.bakery.id, w.outsider.id, 'VIEWER')
   const asks = await w.work('Bake', { runState: 'RUN_BLOCKED', runStateReason: WAITING_FOR_PERSON_REASON, createdAt: new Date(Date.now() - 9 * 86_400_000) })

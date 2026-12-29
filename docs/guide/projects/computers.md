@@ -49,6 +49,9 @@ and for a while afterwards. A site's first machine needs about 12 GB for a Compu
 one too, but the Computer may have to wait there for the agent that asked for it.
 Select **Leave the line** to stop waiting.
 
+If a Computer that an agent waits for will not come, for example because someone left the line or Computers were turned
+off, its task doesn't go on by itself: the task says why, and the person the agent works for gets a notification.
+
 A project may have one Computer at a time, unless an organisation admin allows more. At the limit, the project's agents
 share those there are.
 

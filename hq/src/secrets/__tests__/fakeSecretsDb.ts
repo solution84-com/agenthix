@@ -101,7 +101,9 @@ export class FakeSecretsDb implements SecretsDb {
     return true
   }
   async deleteEnvironment(place: Shelf) {
+    if (this.of(this.secretRows, place).length || this.of(this.variableRows, place).length) return false
     this.environmentRows = this.environmentRows.filter(e => key(e.place) !== key(place) || e.name !== environmentOf(place))
+    return true
   }
 
   async setForComputers(place: Shelf, on: boolean, byUserId: string) {
