@@ -50,7 +50,7 @@ const ops = {
     for (const m of msgs) for (const p of m.parts ?? []) if (p.type === 'tool') {
       const output = full ? p.state?.output : p.state?.output?.slice?.(0, 4000)
       const attachments = (p.state?.attachments ?? []).map(a => ({ mime: a.mime, url: a.url }))
-      tools.push({ tool: p.tool, status: p.state?.status, input: p.state?.input, output, error: p.state?.error, ...(full ? { attachments } : {}) })
+      tools.push({ callId: p.callID, tool: p.tool, status: p.state?.status, input: p.state?.input, output, error: p.state?.error, ...(full ? { attachments } : {}) })
     }
     const errors = msgs.map(m => m.info.error).filter(Boolean)
     const final = r.json?.parts?.filter?.(p => p.type === 'text').map(p => p.text).join('') ?? null

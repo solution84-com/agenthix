@@ -43,6 +43,16 @@ describe("a run's scratch folder", () => {
     expect(runScratchOf('run1', 's1')).toMatchObject({ serverRoot: scratch, sessionId: 's1' })
   })
 
+  it('is kept, with what is in it, when the same run goes on in a new container', async () => {
+    await registerRunScratch('run1', 's1', KEY)
+    await fs.mkdir(path.join(scratch, 's1', 'run1'))
+    await fs.writeFile(path.join(scratch, 's1', 'run1', 'index.html'), 'draft')
+    await registerRunScratch('run1', 's1', KEY)
+    expect(await fs.readFile(path.join(scratch, 's1', 'run1', 'index.html'), 'utf8')).toBe('draft')
+    await releaseRunScratch('run1')
+    expect(await exists(path.join(scratch, 's1', 'run1'))).toBe(false)
+  })
+
   it("is made afresh for each run of the conversation, so nothing of an earlier run's is left, and no other conversation's is touched", async () => {
     await registerRunScratch('run1', 's1', KEY)
     await fs.mkdir(path.join(scratch, 's1', 'run1', 'a'), { recursive: true })
