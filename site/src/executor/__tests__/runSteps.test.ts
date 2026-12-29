@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import type { WorkflowStepEvent } from '@agenthix/core'
+import { onceArgs } from '../../agents/runtime/containers/dockerOnceArgs'
 import { runSteps, type StepsContext } from '../runSteps'
 import { createMasker } from '../seams'
 import type { StepOutcome, StepRunInput } from '../stepRunner'
@@ -15,7 +16,7 @@ async function context(results: Partial<StepOutcome>[], over: Partial<StepsConte
     imageId: `sha256:${'d'.repeat(64)}`,
     folders,
     workdir: '/projects/proj-1/workspaces/ws-1',
-    networkArgs: ['--network', 'none'],
+    network: { kind: 'none' },
     signal: new AbortController().signal,
     deadline: Date.now() + 600_000,
     stopReason: () => null,
@@ -41,21 +42,21 @@ describe('a run\'s steps @SC-1341', () => {
     expect([has(0, CANARY), has(0, CANARY_B)]).toEqual([false, false])
     expect([has(1, CANARY), has(1, CANARY_B)]).toEqual([true, false])
     expect([has(2, CANARY), has(2, CANARY_B)]).toEqual([false, true])
-    for (const input of inputs) expect(JSON.stringify(input.command)).not.toMatch(/canary-/)
+    for (const input of inputs) expect(JSON.stringify({ ask: input.ask, ...onceArgs(input.ask) })).not.toMatch(/canary-/)
   })
 
   it('binds the snapshot read-only for steps with a secret only', async () => {
     const { ctx, inputs } = await context([])
     await runSteps(ctx)
-    const mode = (i: number) => inputs[i]!.command.args.find(a => a.startsWith('/r/snapshot:'))!.split(':')[2]
+    const mode = (i: number) => onceArgs(inputs[i]!.ask).args.find(a => a.startsWith('/r/snapshot:'))!.split(':')[2]
     expect([mode(0), mode(1), mode(2)]).toEqual(['rw', 'ro', 'ro'])
   })
 
   it('runs the version\'s file for ./ steps, never the workspace\'s', async () => {
     const { ctx, inputs } = await context([])
     await runSteps(ctx)
-    expect(inputs[1]!.command.args.at(-1)).toBe('/run/workflow/deploy/upload.sh')
-    expect(inputs[2]!.command.args.at(-1)).toBe('/run/workflow/deploy/upload.sh --migrate')
+    expect(onceArgs(inputs[1]!.ask).args.at(-1)).toBe('/run/workflow/deploy/upload.sh')
+    expect(onceArgs(inputs[2]!.ask).args.at(-1)).toBe('/run/workflow/deploy/upload.sh --migrate')
   })
 
   it('ends the run at the first failure and skips the rest', async () => {

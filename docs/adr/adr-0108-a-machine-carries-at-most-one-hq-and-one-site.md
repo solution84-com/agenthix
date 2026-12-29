@@ -7,6 +7,8 @@ description: Every machine carries at most one HQ and at most one site; HQ never
 
 **Status:** Accepted
 
+> *(Annotated 2026-12-22.)* **Amended by [adr-0240](adr-0240-a-site-is-one-or-more-linux-machines-run-as-one-k3s-cluster.md) — a Site may span machines.** A machine still carries at most one Site.
+
 ## Context
 
 With a host service on every machine (adr-0107), each operation names what it acts on. Allowing several sites on one

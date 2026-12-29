@@ -80,6 +80,23 @@ it: an app's port is 1024 to 65535 except these (`LIVE_PREVIEW_RESERVED_PORTS` i
 |---|---|
 | `HARNESS_PORTS.openCode` | 4096 |
 
+## A Site's cluster
+
+What K3s listens on, on the machines of a Site's cluster. The machines' firewall (`host/src/cluster/firewall.ts`)
+opens these to the Site's own machines and to nothing else. No service of the cluster is published on a machine's
+address: K3s's NodePort range answers nowhere.
+
+<!-- ports:cluster -->
+| Name | Value | On |
+|---|---|---|
+| `CLUSTER_PORTS.kubernetesApi` | 6443 | the first machine |
+| `CLUSTER_PORTS.kubelet` | 10250 | every machine |
+| `CLUSTER_PORTS.wireGuard` | 51820 | every machine, UDP: all traffic between their pods |
+| `CLUSTER_PORTS.admission` | 4501 | inside its pod: the check that only signed images run |
+| `CLUSTER_PORTS.files` | 2049 | inside its pod, on a Site of several machines: a machine's folders, for the others (NFS) |
+| `CLUSTER_PORTS.siteLink` | 4202 | inside the site's pod, on a Site of several machines: called by the site's own processes for the other machines |
+| `CLUSTER_PORTS.computers` | 4203 | inside the site's pod: called by the Site's Computers, which reach no other port of it |
+
 ## Tests take free ports
 
 The cross-app suite and the user guide's screenshots ask the operating system for free ports (they bind port 0) and
@@ -177,6 +194,13 @@ their own, so none overlaps another.
 | `agents` | 10.213.0.0/16 | installations' agents: a slice of /20 per installation |
 | `devAgents` | 10.212.0.0/16 | development's site's agents |
 | `tests` | 10.211.0.0/16 | networks that tests create |
+| `clusterPods` | 10.42.0.0/16 | pods of a Site's cluster, K3s's own default: a /24 on each machine |
+| `clusterServices` | 10.43.0.0/16 | services of a Site's cluster, K3s's own default |
+
+The Site has one fixed address among a cluster's services, 10.43.0.20 (`CLUSTER_SITE_ADDRESS`), in the part Kubernetes
+never gives out by itself, so its agents need no name server to find it. On a Site of several machines, each has two more
+there by its number: its files server from 10.43.0.64 on (`clusterFilesAddress`), and, on every machine but the first, the
+Site's process for the projects it is home to, from 10.43.0.129 on (`clusterSiteAddress`).
 
 ### The agent slice
 

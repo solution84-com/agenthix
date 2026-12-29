@@ -21,7 +21,7 @@ import { installed, machinePathsFrom, waitsFor, type Context } from './service/c
 import { PRIVATE, SHARED, listen } from './sockets/lineServer'
 import { StateFolder } from './state/folder'
 import { namesFor } from './state/namespace'
-import { readInstallation, startInstallation } from './state/installation'
+import { clusterAddresses, installationOf, readInstallation, startInstallation } from './state/installation'
 import { figuresVolumeWarning } from './figures/mount'
 import { checkSignature, cosignCli } from './images/signatures'
 import { registryEnv, registryLogin } from './images/registryAuth'
@@ -30,14 +30,26 @@ import { registryPlatformDigestWith } from './upgrades/unchangedSince'
 import { DEVELOPMENT, ownVersion } from './images/ownVersion'
 import { machineStatus } from './status/machineStatus'
 import { Firewall, nftCli } from './protections/firewall'
-import { machineRules } from './protections/machine'
+import { machineRules, realMachine } from './protections/machine'
+import { ClusterFirewallKeeper } from './cluster/firewallKeeper'
+import { watchFiles } from './cluster/files'
+import { Kubectl } from './cluster/kubectl'
+import { Machine } from './cluster/machine'
+import { watchComputers } from './cluster/computers'
+import { watchDisk } from './cluster/diskMark'
+import { watchMachine } from './cluster/machineWatch'
+import { watchVersion } from './cluster/oneVersion'
+import { SiteProject } from './cluster/siteProject'
 import { readPublicAddresses, recordPublicAddress } from './protections/publicAddress'
 import { AgentProtections, publicAddressRecorded, useProtections } from './protections/protections'
 import { dockerBackupIO } from './backups/io'
 import { startNightlyBackups } from './backups/nightly'
+import { startHourlyBackups } from './backups/hourly/schedule'
 import { startDemoResets } from './demo/reset'
 import { startHeldExportSweep } from './backups/exportDownload'
 import { startScheduler } from './scheduled/scheduler'
+import { keepEnding } from './lifecycle/underLock'
+import { takeOverUpgradeRecords } from './lifecycle/lock'
 import { startUpgrades } from './upgrades/automatic'
 import { DOCKER_SOCKET, recordHostContainer } from './launcher/record'
 import { afterSwitch } from './launcher/start'
@@ -91,11 +103,18 @@ async function main(): Promise<void> {
     },
   })
   const names = namesFor(installation.namespace)
-  const docker = new Docker(dockerCli)
+  const machine = new Machine(dockerCli, dockerStream, names.hostContainer)
+  const site = new SiteProject(new Kubectl(machine), state.path('site', 'compose.json'), async () => {
+    const r = await dockerCli(['volume', 'inspect', '--format', '{{.Mountpoint}}', names.hostFiguresVolume], { timeoutMs: 30_000 })
+    if (r.code !== 0) throw new Error(`The volume ${names.hostFiguresVolume} is not on this machine.`)
+    return r.stdout.trim()
+  }, () => (installationOf(state).cluster?.others ?? []).map(o => o.machine))
+  const docker = new Docker(dockerCli, site)
   const ctx: Context = {
     state,
     names,
     docker,
+    machineItself: machine,
     containers,
     hqControl: new HqControl(docker, names.container('hq-server')),
     machine: { name: machineName(state), hostServiceVersion: version },
@@ -108,9 +127,11 @@ async function main(): Promise<void> {
     sleep: ms => new Promise(resolve => setTimeout(resolve, ms)),
     now: () => new Date(),
     waits: waitsFor(version === DEVELOPMENT, process.env),
-    backupIO: dockerBackupIO(new DockerStreams(dockerCli, dockerStream, names.hostContainer), state),
+    backupIO: dockerBackupIO(new DockerStreams(dockerCli, dockerStream, names.hostContainer, site), state),
     log: line => console.warn(line),
   }
+  // Before anything can ask whether something here is locked.
+  takeOverUpgradeRecords(ctx)
   // This machine's own keys, made once, before anything can ask for them (spec §6).
   await hostKeys(state)
   // A Fleet Console's envelopes, along the one outward connection to HQ's relay (spec §4 C3).
@@ -170,9 +191,14 @@ async function main(): Promise<void> {
   const stopLocalConsole = keepLocalConsoleJoined(ctx, 60_000, line => console.warn(line))
   // A machine that disconnected itself while HQ did not answer tells HQ it left once HQ does (spec §6).
   const stopLeaving = startLeavingNotices(state, 60_000, line => console.warn(line))
-  const protections = new AgentProtections(new Firewall(nftCli), machineRules(
-    names.namespace, () => readInstallation(state)?.agentRange ?? null, undefined, () => readPublicAddresses(state),
-  ))
+  const firewall = new Firewall(nftCli)
+  const clusterFirewall = new ClusterFirewallKeeper(firewall, names.namespace, () => {
+    const cluster = readInstallation(state)?.cluster
+    return cluster ? clusterAddresses(cluster) : null
+  })
+  const protections = new AgentProtections(firewall, machineRules(
+    names.namespace, () => readInstallation(state)?.agentRange ?? null, { ...realMachine, system: () => ctx.docker.system() }, () => readPublicAddresses(state),
+  ), undefined, () => clusterFirewall.check())
   useProtections(protections)
   const stopProtections = protections.start(undefined, line => console.log(line))
   const owner = await listen(OWNER_SOCKET, PRIVATE, ownerHandler(ctx))
@@ -182,8 +208,14 @@ async function main(): Promise<void> {
     noteFiguresRead(ctx)
     return { ...(await collectFigures(ctx)), scheduledNotices: noticesForSite(ctx) }
   }))
+  const stopWatching = watchMachine(ctx, 5 * 60_000, line => console.warn(line))
+  const stopDisk = watchDisk(ctx, 60_000, line => console.warn(line))
+  const stopComputers = watchComputers(ctx, 60_000, line => console.warn(line))
+  const stopVersion = watchVersion(ctx, 30_000, line => console.warn(line))
+  const stopFiles = watchFiles(ctx, line => console.warn(line))
   const stopScheduler = startScheduler(ctx, 15_000, line => console.warn(line))
-  // Finishes an upgrade a restart cut short, and schedules fixes for the maintenance window (spec §11).
+  const stopEnding = keepEnding(ctx, line => console.warn(line))
+  // Schedules fixes for the maintenance window (spec §11).
   const stopUpgrades = startUpgrades(ctx, line => console.warn(line))
   console.log(`Host service ${version} on ${ctx.machine.name}: namespace ${names.namespace}, owner socket ${OWNER_SOCKET}, figures socket ${FIGURES_SOCKET}.`)
   if (ctx.figuresWarning) console.warn(ctx.figuresWarning)
@@ -203,6 +235,7 @@ async function main(): Promise<void> {
   // After a reboot, a part whose published port another program took first cannot start: the log says so (Rule 4).
   const stopBlocked = reportBlockedAfterStart(ctx, line => console.warn(line))
   const stopBackups = startNightlyBackups(ctx)
+  const stopHourly = startHourlyBackups(ctx)
   // A demo's reset at its times; nothing on any other installation (adr-0186).
   const stopDemoResets = startDemoResets(ctx, line => console.warn(line))
   const stopHeldExports = startHeldExportSweep(ctx)
@@ -219,13 +252,20 @@ async function main(): Promise<void> {
     follower.stop()
     link.stop()
     cloud?.stop()
+    stopDisk()
+    stopComputers()
+    stopVersion()
+    stopFiles()
     stopBackups()
+    stopHourly()
     stopDemoResets()
     stopHeldExports()
     stopPurge()
     clearInterval(relay)
     stopBlocked()
     stopUpgrades()
+    stopEnding()
+    stopWatching()
     stopScheduler()
     stopProtections()
     owner.close()

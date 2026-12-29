@@ -40,7 +40,7 @@ function fakeDocker() {
 
 function depsWith(docker: ReturnType<typeof fakeDocker>, slots = new Slots(HELPER_SLOTS)): HelperDeps {
   return {
-    ...helperDeps, contained: () => true, spawnDocker: docker.spawnDocker, removeContainer: async () => null,
+    ...helperDeps, contained: () => true, open: docker.spawnDocker, removeContainer: async () => null,
     nonce: () => 'n', protectionsProblem: async () => null, slots, folderThere: async () => true,
   }
 }

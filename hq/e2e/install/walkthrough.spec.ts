@@ -26,6 +26,15 @@ const ADMIN = { name: 'Install Test', username: 'install-test-admin', password: 
 
 const onStep = (page: Page, step: string) => page.waitForURL((url) => url.pathname === '/setup' && url.searchParams.get('step') === step)
 
+/** Calls one of hq's operations as the signed-in person. */
+async function ask<T>(page: Page, operation: string, args: unknown): Promise<T> {
+  const raw = await page.evaluate(() => localStorage.getItem('wasp:sessionId'))
+  const headers = { Authorization: `Bearer ${JSON.parse(raw!)}`, 'Content-Type': 'application/json' }
+  const res = await page.request.post(`${HQ}/operations/${operation}`, { headers, data: { json: args }, failOnStatusCode: false })
+  expect(res.status(), `${operation}: ${await res.text()}`).toBe(200)
+  return (await res.json()).json as T
+}
+
 test.describe.configure({ mode: 'serial' })
 
 test.describe('HQ installed at a network address over plain http @SC-1149', () => {
@@ -119,6 +128,38 @@ test.describe('HQ installed at a network address over plain http @SC-1149', () =
     await expect(page.getByText('Hello from the install test.').first()).toBeVisible()
     await expect(page.getByText(REPLY).first()).toBeVisible({ timeout: 120_000 })
     expect(errors).toEqual([])
+  })
+
+  test('a task is run by an agent on the Site, in a container, and what its command printed comes back', async () => {
+    // A Site on a cluster can't call a model on its own machine, which is where run.sh has the stand-in on Linux.
+    test.skip(!process.env.INSTALL_TEST_AGENT_RUN, 'run where the Site can reach the stand-in: scripts/cluster/walk.mjs')
+    const space = (await ask<{ id: string; kind: string }[]>(page, 'get-spaces', null)).find((s) => s.kind === 'TEAM')
+    const agent = await ask<{ id: string }>(page, 'create-agent', { name: 'Install Runner', handle: 'install-runner' })
+    // Nobody is there to approve the command.
+    await ask(page, 'update-agent-settings', { agentId: agent.id, approval: 'bypassed' })
+    const project = await ask<{ id: string }>(page, 'create-project', { name: 'Install run', spaceId: space!.id })
+    await ask(page, 'add-agent-to-project', { projectId: project.id, agentId: agent.id })
+    const title = 'stand-in: run echo ran by $(id -u) on $(uname -s)'
+    const task = await ask<{ id: string }>(page, 'create-task', { projectId: project.id, title, assignedAgentId: agent.id })
+    await ask(page, 'run-task', { taskId: task.id })
+    let last: { runState?: string } = {}
+    await expect.poll(async () => {
+      last = await ask<{ runState: string }>(page, 'get-task', { taskId: task.id })
+      return ['RUN_QUEUED', 'RUN_ACTIVE'].includes(last.runState!) ? 'going' : 'ended'
+    }, { timeout: 180_000, intervals: [1_000] }).toBe('ended')
+    expect(last.runState, JSON.stringify(last)).not.toBe('RUN_FAILED')
+    const said = JSON.stringify(await ask(page, 'get-task-session', { taskId: task.id }))
+    expect(said).toContain('ran by 1001 on Linux')
+  })
+
+  test('a sign-in to a Claude subscription starts in a container of its own on the Site, and gives its link', async () => {
+    test.skip(!process.env.INSTALL_TEST_AGENT_RUN, 'run where the Site is on a cluster: scripts/cluster/walk.mjs')
+    const raw = await page.evaluate(() => localStorage.getItem('wasp:sessionId'))
+    const me = await (await page.request.get(`${HQ}/auth/me`, { headers: { Authorization: `Bearer ${JSON.parse(raw!)}` } })).json()
+    // Only the link is asked for: nobody signs in, and the sign-in is given up.
+    const login = await ask<{ loginId: string; url: string }>(page, 'start-claude-login', { ownerType: 'user', ownerId: me.json.id, termsAccepted: true })
+    expect(login.url).toMatch(/^https:\/\/claude\.(ai|com)\/.*oauth/)
+    await ask(page, 'cancel-claude-login', { loginId: login.loginId })
   })
 
   test('the Fleet Console opens on this machine and lets the first admin in', async ({ browser }) => {

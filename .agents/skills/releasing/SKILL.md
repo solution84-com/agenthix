@@ -69,11 +69,15 @@ One run goes at a time. Each stage is a job; the first that fails stops the run,
    pushes it to the branch with the pin's deploy key, which starts *Checks* for it; that commit is the one proved and
    tagged.
 4. **The release build** (`release-build.yml`): every image part with a new key built for amd64 and arm64, started and
-   attested; the install test; core packed.
+   attested; the install test, once with the site's agents in a K3s cluster and once in Docker, as on a Mac; core packed.
 5. **The container suites** (`container-tests.yml`): host's and the site's `npm run test:container`, each on a Linux
    runner, against the candidate's amd64 images pulled by digest. A test that fails stops the release, and so does a
    test that was skipped (`scripts/release/container-skips.mjs`), but for the host suite's `HOST_E2E` blocks, skipped by
-   design. Pull requests' checks don't run these suites; this is the one place CI does.
+   design. Pull requests' checks don't run these suites; this is the one place CI does. They prove the isolation of
+   agents in Docker. That of agents on K3s is proved by the isolation suite (`tests/cluster/`), which no CI runner can
+   run: before starting *Release*, run it on a dev machine at the commit to be released, with the install tests on two
+   machines (`testing-a-change`), one of them with `--download`: the others' machines have every download beforehand, so
+   only that one finds an address that no longer works.
 6. **The tag**, on the branch's last commit, once *Checks* passed for it; then *Publish release* at the tag, which
    verifies each image's attestation and recomputed key, signs each version's index, publishes core and makes the
    release page with the screenshots linked to the tag.

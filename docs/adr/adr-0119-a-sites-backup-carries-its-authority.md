@@ -7,6 +7,9 @@ description: A site's sealed backup carries the credential the site proves itsel
 
 **Status:** Accepted
 
+> *(Annotated 2026-12-22.)* **Extended by [adr-0245](adr-0245-hourly-backups-are-kept-on-another-machine.md).** In a Site of several machines, a lost machine's projects are
+> restored onto another of its machines. What a backup carries stands.
+
 ## Context
 
 When a site's machine is lost, its backup survives only in the backup location or in an export file, sealed with a

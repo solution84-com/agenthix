@@ -10,6 +10,18 @@ This page is for whoever installs Agenthix on a computer or a server. One instal
 runs them; and the **Fleet Console**, where the machines are looked after.
 [How Agenthix works](how-agenthix-works.md) explains them.
 
+## Linux or a Mac
+
+**For a team, install on Linux.** There, Agenthix also installs *K3s*, a small version of Kubernetes, which runs the
+site and its agents. That is what lets a site grow to [several machines](../running-agenthix/add-a-site.md) and, on a
+machine that can, run [Computers](../projects/computers.md).
+
+**On a Mac, Agenthix is for one person**, trying it or working alone. It runs in the Docker you already have, and agents
+are kept apart as they are on Linux. The site stays on that one Mac and runs no Computers. To move to Linux later,
+[restore a backup](../running-agenthix/backups-and-restoring.md#from-a-mac-to-linux) there.
+
+**Windows isn't supported yet.** It is planned for later.
+
 ## Install from an image
 
 Most installs start from Agenthix's published images: the packaged programs Docker runs, built and signed by
@@ -17,10 +29,13 @@ Agenthix's release, for Intel and ARM machines alike. Nothing is built on your m
 
 ### What you need
 
-- **On Linux, kernel 6.12 or newer**
+- **On Linux, kernel 6.12 or newer, with systemd**
   That is Debian 13, Ubuntu 24.04 with its newer kernel (`linux-generic-hwe-24.04`), or Debian 12 with the kernel
-  from its backports. Agenthix needs it to keep each agent's commands contained, and won't install without it.
-- **On a Mac or Windows, a current Docker Desktop**
+  from its backports. Agenthix needs it to keep each agent's commands contained, and won't install without it. The
+  machine needs an IPv4 address, port 6443 free, and no K3s of its own.
+- **On a Mac, a current Docker Desktop**
+- **At least 4 GB of memory and 2 processors.** With 4 GB, a Linux server has room for about three agents at work; a
+  fourth waits its turn. Give it more for a team.
 - **Docker Engine 26.0 or later, with Compose v2.** Docker is the tool that runs each part of Agenthix in its own *container*, a packaged
   program kept apart from the rest of the machine; Compose v2 is its part that runs several containers together, the
   `docker compose` command.
@@ -68,10 +83,13 @@ Installing from source means getting a copy of Agenthix's code and building it o
 
 ### What you need
 
-- **On Linux, kernel 6.12 or newer**
+- **On Linux, kernel 6.12 or newer, with systemd**
   That is Debian 13, Ubuntu 24.04 with its newer kernel (`linux-generic-hwe-24.04`), or Debian 12 with the kernel
-  from its backports. Agenthix needs it to keep each agent's commands contained, and won't install without it.
-- **On a Mac or Windows, a current Docker Desktop**
+  from its backports. Agenthix needs it to keep each agent's commands contained, and won't install without it. The
+  machine needs an IPv4 address, port 6443 free, and no K3s of its own.
+- **On a Mac, a current Docker Desktop**
+- **At least 4 GB of memory and 2 processors.** With 4 GB, a Linux server has room for about three agents at work; a
+  fourth waits its turn. Give it more for a team.
 - **Docker Engine 26.0 or later, with Compose v2.** Docker is the tool that runs each part of Agenthix in its own *container*, a packaged
   program kept apart from the rest of the machine; Compose v2 is its part that runs several containers together, the
   `docker compose` command. Nothing else is installed on the machine: every part is built and run inside Docker.
@@ -117,8 +135,15 @@ address. [Address and front door](../running-agenthix/domain-and-https.md) has t
    docker build -f relay/docker/Dockerfile --target relay -t agenthix-relay .
    docker build -f site/docker/Dockerfile -t agenthix-site-server .
    docker build -f site/docker/agent.Dockerfile -t agenthix-agent .
+   docker build -f site/docker/executor.Dockerfile -t agenthix-executor .
    docker build -f console/docker/Dockerfile -t agenthix-console .
    docker build -f host/docker/Dockerfile -t agenthix-host .
+   ```
+
+   For [Computers](../projects/computers.md), on a Linux machine that can run them, build their image as well:
+
+   ```sh
+   docker build -f computer/docker/Dockerfile -t agenthix-computer .
    ```
 
 3. Start the host service, the container named `agenthix-host`:
@@ -175,7 +200,9 @@ The ports are kept from then on, and running `install` again does not change the
 
 - **The host service**, the container named `agenthix-host`: a small program that installs, runs, upgrades and backs up
   everything else on this machine. Every `agenthix` command runs in it.
-- **HQ**, at the address you gave, and **its site**, named after this machine.
+- **HQ**, at the address you gave, and **its site**, named after this machine until you
+  rename it.
+- **On Linux, K3s**, for the site and its agents. `agenthix uninstall` takes it away again.
 - **The Fleet Console**, at `http://127.0.0.1:7801` on this machine only: the screens for looking after the machines,
   with backups, upgrades and more sites. It is not HQ's address. On a server you reach over SSH, open it through a
   tunnel, as [Run it on a server](../running-agenthix/index.md#open-the-fleet-console) describes.

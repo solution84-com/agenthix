@@ -7,6 +7,9 @@ description: The Execution Site leaves Wasp and is a plain Node TypeScript serve
 
 **Status:** Accepted
 
+> *(Annotated 2026-12-22.)* **Amended by [adr-0240](adr-0240-a-site-is-one-or-more-linux-machines-run-as-one-k3s-cluster.md) — what "the Site" is.** It is a Site-wide part on its first
+> machine and a per-machine part on each, not one process.
+
 ## Context
 
 The site was a Wasp app that used very little of Wasp. It declares no authentication, no

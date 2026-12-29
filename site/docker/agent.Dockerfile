@@ -9,11 +9,12 @@
 FROM alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e AS launcher
 RUN apk add --no-cache gcc musl-dev
 WORKDIR /src
-COPY site/docker/launcher/agenthix-contain.c site/docker/launcher/secret-env.list ./
+COPY site/docker/launcher/agenthix-contain.c site/docker/launcher/agenthix-start.c site/docker/launcher/secret-env.list ./
 RUN awk '/^[[:space:]]*(#|$)/ { next } \
       $1 !~ /^[A-Za-z_][A-Za-z0-9_]*$/ { print "secret-env.list: bad name " $1 > "/dev/stderr"; exit 1 } \
       { printf "\"%s\",\n", $1 }' secret-env.list > secret_env.h \
- && gcc -O2 -static -Wall -Wextra -Werror -o agenthix-contain agenthix-contain.c
+ && gcc -O2 -static -Wall -Wextra -Werror -o agenthix-contain agenthix-contain.c \
+ && gcc -O2 -static -Wall -Wextra -Werror -o agenthix-start agenthix-start.c
 
 # Agenthix's OpenCode plugin, bundled into one file with the core modules it uses.
 FROM node:24.23.0-alpine3.23@sha256:5628fc5dfc8988bba1d56977ef27a39c4d42e3f33f6cf59c207e19e1379c8b35 AS plugin
@@ -63,6 +64,7 @@ RUN git config --system credential.helper '!f() { [ "$1" = get ] || exit 0; echo
 # Everything of Agenthix's own in the image, root-owned so nothing an agent
 # runs can change it:
 #   bin/agenthix-contain        the command launcher
+#   bin/agenthix-start          what a pod's processes start through
 #   bin/claude-shell-prefix     Claude Code's CLAUDE_CODE_SHELL_PREFIX
 #   shell/bash                  OpenCode's `shell`
 #   opencode/plugin/agenthix.js the OpenCode plugin
@@ -78,6 +80,7 @@ RUN git config --system credential.helper '!f() { [ "$1" = get ] || exit 0; echo
 # those run with a command's reach, and a harness's git runs no hook or
 # file-system monitor at all.
 COPY --from=launcher --chmod=0755 /src/agenthix-contain /usr/local/lib/agenthix/bin/agenthix-contain
+COPY --from=launcher --chmod=0755 /src/agenthix-start /usr/local/lib/agenthix/bin/agenthix-start
 COPY --chmod=0755 site/docker/launcher/claude-shell-prefix /usr/local/lib/agenthix/bin/claude-shell-prefix
 COPY --chmod=0755 site/docker/launcher/bash /usr/local/lib/agenthix/shell/bash
 COPY --chmod=0755 site/docker/launcher/rg /usr/local/bin/rg

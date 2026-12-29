@@ -76,7 +76,7 @@ export async function inviteRefusal(invite: Invite, now = new Date()): Promise<R
       return refused(410, 'already_set_up', `${org.name}'s HQ is already set up.`)
     }
     if (invite.revokedAt || (invite.expiresAt && invite.expiresAt <= now)) {
-      return refused(410, 'expired', `This setup link no longer works. Run ./${BRANDING.cliCommand} invite-admin on HQ's machine for a new one.`)
+      return refused(410, 'expired', `This setup link no longer works. Run ${BRANDING.cliCommand} hq invite-admin on HQ's machine for a new one.`)
     }
     return null
   }

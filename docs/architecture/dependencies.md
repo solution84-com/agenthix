@@ -10,11 +10,15 @@ this document is how it works today.
 
 | Level | Where it is named | Pinned by | Moved by |
 |---|---|---|---|
-| **npm packages** | each module's `package.json` (the root, `hq`, `site`, `site/opencode-plugin`, `host`, `console`, `console-web`, `ui`, `core`, `relay`, `cli`, `tests/cross-app`) | its `package-lock.json` | `scripts/deps/npm.mjs` |
+| **npm packages** | each module's `package.json` (the root, `hq`, `site`, `site/opencode-plugin`, `host`, `console`, `console-web`, `ui`, `core`, `relay`, `cli`, `tests/cross-app`, `tests/cluster`) | its `package-lock.json` | `scripts/deps/npm.mjs` |
 | **Images from outside** | the `FROM` lines of every Dockerfile; `image:` in compose files and in workflows' service containers; image constants in code (the Postgres and Caddy images the host service runs) | a digest (`name:tag@sha256:…`) | `scripts/deps/images.mjs` |
 | **Workflow actions** | the `uses:` lines of `.github/workflows/` | a commit, with the release in a comment (`@<commit> # v7.0.1`) | `scripts/deps/actions.mjs` |
 | **Node** | `.nvmrc`, every Dockerfile's `FROM`, each module's `engines`, and the comments, documents and test scripts that name the version | the exact version in `.nvmrc` | `scripts/deps/images.mjs`, with the images |
 | **cosign** | the host image and the workflows' `COSIGN_VERSION` | the exact version, held equal by a test | `scripts/deps/images.mjs`, both together |
+| **restic**, which keeps the hourly backups | the host image, from its Alpine release's packages | the Alpine release the base image's digest fixes | with the base image |
+| **K3s**, with what it carries: its network plugin (flannel), its network policy controller (kube-router) and its container runtime (containerd) | `host/src/cluster/pins.ts` | the exact version, and the SHA-256 of its program, its image archive and its install script, for each processor type | by hand, [below](#moving-k3s-and-kubevirt) |
+| **KubeVirt** | `host/src/cluster/pins.ts` | the exact version, the SHA-256 of its manifest, and a digest for each image it runs | by hand, with K3s |
+| **The test cluster's systems** (Ubuntu's cloud images) | `scripts/cluster/machines.mjs` | a dated release and its SHA-256 | by hand, with K3s |
 
 Our own images (`agenthix-…`) are built here and are not outside dependencies. The development tools a person
 installs on their own machine are not covered.
@@ -100,6 +104,19 @@ Once a month, on the dev machine, and tested there before anything is pushed:
 Without `--record`, `update.sh` makes the same changes and prints what moved, without recording the run or raising the
 epoch.
 
+### Moving K3s and KubeVirt
+
+They hold a Site's machines together and carry its isolation, so no script moves them. In the monthly updates, look at
+the releases of each (`k3s-io/k3s`, `kubevirt/kubevirt`) and take a patch, or a minor once KubeVirt supports that
+Kubernetes version:
+
+1. Put the new version and its checksums in `host/src/cluster/pins.ts`: K3s publishes `sha256sum-<arch>.txt` with each
+   release; KubeVirt's images are read with `docker buildx imagetools inspect`. The install script's and the manifest's
+   checksums are of the files at that release, read before they are taken.
+2. Make the test cluster again (`node scripts/cluster/cluster.mjs down`, then `up`), and the machine the install tests copy (`node scripts/cluster/base.mjs`).
+3. Run the isolation suite and its proof: `npm test` and `npm run prove` in `tests/cluster`. A rule that fails holds
+   the update back.
+
 ### Knowing a month has passed
 
 The record is the repository itself: **a month is done when the month in `taken.json` is the current month**, in
@@ -161,7 +178,7 @@ A fix is never a workaround, and no check is switched off to clear an alert.
 
 **How soon:** a **critical or high alert in shipped code** is decided within **7 days** of GitHub opening it: warned
 about from that day, at every dev start and at the top of the full and affected regressions, and after day 7 Release
-stops. *Shipped* is what GitHub calls a runtime dependency, in any module but the root's tools and the cross-app suite,
+stops. *Shipped* is what GitHub calls a runtime dependency, in any module but the root's tools and the cross-app and cluster suites,
 which no image installs; GitHub reports `site/opencode-plugin` as development. Any other alert (medium or low, or
 development-only) is decided in the next monthly dependency updates; the reminder line counts them only while those
 updates are due.

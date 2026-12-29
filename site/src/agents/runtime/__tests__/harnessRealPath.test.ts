@@ -7,12 +7,13 @@ import path from 'node:path'
 const h = vi.hoisted(() => ({ dockerWithin: vi.fn() }))
 vi.mock('../containerLifecycle', () => ({ dockerWithin: h.dockerWithin }))
 
-import { REAL_PATH_SCRIPT, containerRealPathArgs, containerRealPathResolver, hostRealPathResolver } from '../harnessRealPath'
+import { REAL_PATH_SCRIPT, containerRealPathResolver, hostRealPathResolver } from '../harnessRealPath'
 
 describe('containerRealPathResolver', () => {
-  it('runs as the image user, with the path as an argument and never inside the script', () => {
-    const args = containerRealPathArgs('agent-c1', '/projects/p1/$(rm -rf ~)')
-    expect(args).toEqual(['exec', '-u', 'appuser', 'agent-c1', 'sh', '-c', REAL_PATH_SCRIPT, 'agenthix-realpath', '/projects/p1/$(rm -rf ~)'])
+  it('runs as the image user, with the path as an argument and never inside the script', async () => {
+    h.dockerWithin.mockResolvedValueOnce({ stdout: '/x\n', stderr: '' })
+    await containerRealPathResolver('agent-c1')('/projects/p1/$(rm -rf ~)')
+    expect(h.dockerWithin.mock.calls.at(-1)![0]).toEqual(['exec', '-u', 'appuser', 'agent-c1', 'sh', '-c', REAL_PATH_SCRIPT, 'agenthix-realpath', '/projects/p1/$(rm -rf ~)'])
     expect(REAL_PATH_SCRIPT).not.toContain('projects')
   })
 

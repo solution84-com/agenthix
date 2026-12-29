@@ -35,7 +35,7 @@ export const OPENCODE_CONFIG_CONTAINER_DIRS: readonly string[] = CONFIG_DIRS_IN_
 )
 
 /** What OpenCode itself writes into a configuration folder's `.gitignore`. */
-const GITIGNORE = ['node_modules', 'package.json', 'package-lock.json', 'bun.lock', '.gitignore'].join('\n')
+export const OPENCODE_CONFIG_GITIGNORE = ['node_modules', 'package.json', 'package-lock.json', 'bun.lock', '.gitignore'].join('\n')
 
 /** The site's one source folder for both mounts: under the site root, beside the homes, never inside one. */
 export function openCodeConfigSourceDir(): string {
@@ -56,7 +56,7 @@ export function openCodeConfigMountArgs(): string[] {
 export async function prepareOpenCodeConfigMounts(key: ContainerKey): Promise<void> {
   const source = openCodeConfigSourceDir()
   await fs.mkdir(source, { recursive: true })
-  await fs.writeFile(path.join(source, '.gitignore'), GITIGNORE, { flag: 'wx', mode: 0o444 }).catch((err: NodeJS.ErrnoException) => {
+  await fs.writeFile(path.join(source, '.gitignore'), OPENCODE_CONFIG_GITIGNORE, { flag: 'wx', mode: 0o444 }).catch((err: NodeJS.ErrnoException) => {
     if (err.code !== 'EEXIST') throw err
   })
 

@@ -7,13 +7,14 @@
  * All three are real: the run's network and its egress proxy (egress/), masking and the changed-file scan (masking/).
  */
 import type { WorkflowHost, WorkflowLeak, WorkflowMaskingMaterial } from '@agenthix/core'
+import type { OnceNetwork } from '../agents/runtime/containers/openOnce'
 import { startRunNetwork, sweepEgress } from './egress/runNetwork'
 import { createFormMasker } from './masking/masker'
 import { scanChanges } from './masking/scan'
 
 export type RunNetwork = {
-  /** What `docker run` is given for this run's network: `--network`, and `--dns` when there is a proxy. */
-  dockerArgs: string[]
+  /** The network its steps are opened with: none, or only its proxy. */
+  reach: OnceNetwork
   /** Removes whatever the network needed; safe to call twice. */
   release(): Promise<void>
 }

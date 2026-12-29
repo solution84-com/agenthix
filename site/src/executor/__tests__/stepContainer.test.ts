@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, it, expect } from 'vitest'
 import { WORKFLOW_CONTAINER_LIMITS } from '@agenthix/core'
-import { buildStepRunCommand, valuesArchive, type StepContainerSpec } from '../stepContainer'
+import { onceArgs } from '../../agents/runtime/containers/dockerOnceArgs'
+import { stepAsk, valuesArchive, type StepContainerSpec } from '../stepContainer'
 import { commandForStep } from '../approvedFiles'
 import { CANARY } from './fixtures'
 import { setKernelIpv6ForTests } from '../../agents/runtime/ipv6Off'
@@ -9,7 +10,7 @@ const spec = (over: Partial<StepContainerSpec> = {}): StepContainerSpec => ({
   runId: 'run-1', index: 1, image: `sha256:${'c'.repeat(64)}`,
   workflowDir: '/site/executor/runs/run-1/workflow', outDir: '/site/executor/runs/run-1/out',
   snapshotDir: '/site/executor/runs/run-1/snapshot', workdir: '/projects/p/workspaces/w',
-  readOnlyWorkspace: true, limits: WORKFLOW_CONTAINER_LIMITS, networkArgs: ['--network', 'none'],
+  readOnlyWorkspace: true, limits: WORKFLOW_CONTAINER_LIMITS, network: { kind: 'none' },
   variables: { STAGING_HOST: 'staging.example.com' }, github: null, command: '/run/workflow/deploy/upload.sh',
   ...over,
 })
@@ -20,7 +21,7 @@ beforeAll(() => setKernelIpv6ForTests(true))
 afterAll(() => setKernelIpv6ForTests(null))
 
 describe('how an executor container is started @SC-1342', () => {
-  const { args, clientEnv } = buildStepRunCommand(spec())
+  const { args, clientEnv } = onceArgs(stepAsk(spec()))
 
   it('has IPv6 off on every interface it has and gets', () => {
     expect(pair(args, '--sysctl')).toEqual(['net.ipv6.conf.all.disable_ipv6=1', 'net.ipv6.conf.default.disable_ipv6=1'])
@@ -48,7 +49,7 @@ describe('how an executor container is started @SC-1342', () => {
 
   it("runs every git with no hook and no file-system monitor, whatever the workspace's repository names", () => {
     expect(pair(args, '-e')).toContain("GIT_CONFIG_PARAMETERS='core.hooksPath=/dev/null' 'core.fsmonitor=false'")
-    const named = buildStepRunCommand(spec({ variables: { GIT_CONFIG_PARAMETERS: "'core.hooksPath=.git/hooks'" } }))
+    const named = onceArgs(stepAsk(spec({ variables: { GIT_CONFIG_PARAMETERS: "'core.hooksPath=.git/hooks'" } })))
     expect(pair(named.args, '-e').filter(e => e!.startsWith('GIT_CONFIG_PARAMETERS'))).toEqual(["GIT_CONFIG_PARAMETERS='core.hooksPath=/dev/null' 'core.fsmonitor=false'"])
     expect(named.clientEnv).not.toHaveProperty('GIT_CONFIG_PARAMETERS')
   })
@@ -61,7 +62,7 @@ describe('how an executor container is started @SC-1342', () => {
 
   it('binds the snapshot at the agent\'s path, read-only for a step with a secret and writable without one', () => {
     expect(pair(args, '-v')).toContain('/site/executor/runs/run-1/snapshot:/projects/p/workspaces/w:ro')
-    const plain = buildStepRunCommand(spec({ readOnlyWorkspace: false })).args
+    const plain = onceArgs(stepAsk(spec({ readOnlyWorkspace: false }))).args
     expect(pair(plain, '-v')).toContain('/site/executor/runs/run-1/snapshot:/projects/p/workspaces/w:rw')
   })
 
@@ -92,7 +93,7 @@ describe('the values archive @SC-1342', () => {
     expect(tar.subarray(345, 352).toString()).toBe('secrets')
     expect(tar.subarray(100, 107).toString()).toBe('0000400')
     expect(tar.includes(Buffer.from(CANARY))).toBe(true)
-    const { args, clientEnv } = buildStepRunCommand(spec())
+    const { args, clientEnv } = onceArgs(stepAsk(spec()))
     expect(JSON.stringify({ args, clientEnv })).not.toContain(CANARY)
   })
 
@@ -109,7 +110,7 @@ describe('a step\'s command @SC-1342', () => {
   })
 
   it('gives every step the run\'s repository, and lets a step run programs from /tmp', () => {
-    const { args } = buildStepRunCommand(spec({ github: { repository: 'acme/site', cloneUrl: 'https://github.com/acme/site.git' } }))
+    const { args } = onceArgs(stepAsk(spec({ github: { repository: 'acme/site', cloneUrl: 'https://github.com/acme/site.git' } })))
     expect(args).toContain('GITHUB_REPOSITORY=acme/site')
     expect(args).toContain('GITHUB_REPOSITORY_URL=https://github.com/acme/site.git')
     expect(args.find(a => a.startsWith('/tmp:'))).toMatch(/(^|,)exec(,|$)/)

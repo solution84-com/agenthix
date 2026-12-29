@@ -2,26 +2,18 @@
  * A run's two Docker networks (workflows spec part 2, *How an executor container is started*, Network): an internal
  * one, the steps' only network, whose only other member is the run's egress proxy, and the proxy's own way out.
  * Each is a /29 of the site's agent range (`AGENT_NETWORK_RANGE`, docs/architecture/ports.md), allocated as the
- * agents' networks are (`agents/runtime/containerNetwork.ts`), so the host service's agent protections — no machine
+ * agents' networks are (`containerNetwork.ts`), so the host service's agent protections — no machine
  * ports, no published ports, no metadata address — cover the steps and the proxy too. IPv4 only, like the agents'.
  *
  * The networks carry `<namespace>.network=workflow`, never the agents' `agent`, so the agent network sweep leaves
  * them alone, and `<namespace>.workflow-run=<run>`, which this module's sweep finds them by.
  */
-import { allocateSubnet, agentNetworkLabel } from '../../agents/runtime/containerNetwork'
-import { docker, dockerWithin, DOCKER_SWEEP_TIMEOUT_MS } from '../../agents/runtime/containerLifecycle'
-import { resolveComposeProjectName, siteIdFilterArgs, siteIdLabelArgs, siteNamespace } from '../../agents/runtime/containerLabels'
-import { runLabel } from '../stepContainer'
+import { allocateSubnet, agentNetworkLabel } from '../containerNetwork'
+import { docker, dockerWithin, DOCKER_SWEEP_TIMEOUT_MS } from '../containerLifecycle'
+import { labelKey, resolveComposeProjectName, siteIdFilterArgs, siteIdLabelArgs } from '../containerLabels'
 
 const NETWORK_KIND = 'workflow'
 const CREATE_ATTEMPTS = 8
-
-export type RunNetworkNames = { internal: string; egress: string; proxy: string }
-
-export function runNetworkNames(runId: string): RunNetworkNames {
-  const base = `${siteNamespace()}-workflow-${runId}`
-  return { internal: `${base}-net`, egress: `${base}-egress`, proxy: `${base}-proxy` }
-}
 
 /** The proxy's address on a /29: the first after the gateway, which Docker gives the first. */
 export function proxyAddress(subnet: string): string {
@@ -59,7 +51,7 @@ export function createRunNetwork(name: string, runId: string, internal: boolean)
           'network', 'create', '--driver', 'bridge', '--subnet', subnet, '--ipv6=false',
           ...(internal ? ['--internal'] : []),
           '--label', `${agentNetworkLabel()}=${NETWORK_KIND}`,
-          '--label', `${runLabel()}=${runId}`,
+          '--label', `${labelKey('workflow-run')}=${runId}`,
           '--label', `com.docker.compose.project=${resolveComposeProjectName()}`,
           ...siteIdLabelArgs(),
           name,

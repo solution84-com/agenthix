@@ -16,23 +16,19 @@
  */
 import { statfs } from 'node:fs/promises'
 import type { RunResourceShortage } from '@agenthix/core'
-import { dockerWithin } from './containerLifecycle'
+import { containers, type ContainerFacts, type Containers } from './containers'
 import { dockerSizeBytes, resolveContainerLimits } from './containerLimits'
 import { getStorageRoot } from '../../server/storage/paths'
 
 export type ContainerCounters = { oomKills: number; pidsRefused: number }
 
-type Docker = (args: string[]) => Promise<{ stdout: string; stderr: string }>
-
 export type CauseDeps = {
-  docker?: Docker
+  containers?: Containers
   /** Free bytes where the site keeps project files and workspaces. */
   freeBytes?: () => Promise<number>
 }
 
 const READ_TIMEOUT_MS = 5_000
-
-const defaultDocker: Docker = args => dockerWithin(args, READ_TIMEOUT_MS)
 
 async function storageFree(): Promise<number> {
   const s = await statfs(getStorageRoot())
@@ -53,26 +49,17 @@ export function parseCounters(text: string): ContainerCounters | null {
   return { oomKills: oom ? Number(oom[1]) : 0, pidsRefused: pids ? Number(pids[1]) : 0 }
 }
 
-/** The container's counters now; null when they cannot be read (the container is gone, or Docker does not answer). */
-export async function readContainerCounters(containerName: string, docker: Docker = defaultDocker): Promise<ContainerCounters | null> {
+/** The container's counters now; null when they cannot be read (the container is gone, or what runs it does not answer). */
+export async function readContainerCounters(containerName: string, on: Containers = containers()): Promise<ContainerCounters | null> {
   try {
-    const { stdout } = await docker(['exec', containerName, 'sh', '-c', `cat ${COUNTER_FILES.join(' ')} 2>/dev/null; true`])
+    const { stdout } = await on.run(containerName, ['sh', '-c', `cat ${COUNTER_FILES.join(' ')} 2>/dev/null; true`], { timeoutMs: READ_TIMEOUT_MS })
     return parseCounters(stdout)
   } catch {
     return null
   }
 }
 
-/** What Docker says of the container from outside it: whether it was killed for memory, and its two limits. */
-async function inspect(containerName: string, docker: Docker): Promise<{ oomKilled: boolean; memory: number; pids: number } | null> {
-  try {
-    const { stdout } = await docker(['inspect', '--format', '{{.State.OOMKilled}} {{.HostConfig.Memory}} {{.HostConfig.PidsLimit}}', containerName])
-    const [oom, memory, pids] = stdout.trim().split(/\s+/)
-    return { oomKilled: oom === 'true', memory: Number(memory) || 0, pids: Number(pids) || 0 }
-  } catch {
-    return null
-  }
-}
+const factsOf = (containerName: string, on: Containers): Promise<ContainerFacts | null> => on.facts(containerName, READ_TIMEOUT_MS).catch(() => null)
 
 const DISK_FULL = /ENOSPC|no space left on device|disk quota exceeded/i
 const PROCESS_LIMIT = /\b(fork|spawn|pthread_create|clone)\b[^\n]*(EAGAIN|resource temporarily unavailable)|EAGAIN[^\n]*\b(fork|spawn|pthread_create|clone)\b|cannot fork/i
@@ -89,20 +76,20 @@ export type CauseInput = {
 
 /** Why the run failed, when it was for lack of resources; null when it was something else, or cannot be told. */
 export async function runResourceCause(input: CauseInput, deps: CauseDeps = {}): Promise<RunResourceShortage | null> {
-  const docker = deps.docker ?? defaultDocker
+  const on = deps.containers ?? containers()
   const message = input.error ?? ''
   if (DISK_FULL.test(message)) return { cause: 'disk', limit: null }
 
   let cause: 'memory' | 'processes' | null = null
-  let facts: Awaited<ReturnType<typeof inspect>> = null
+  let facts: ContainerFacts | null = null
   if (input.containerName) {
-    const [before, now] = await Promise.all([input.baseline ?? Promise.resolve(null), readContainerCounters(input.containerName, docker)])
+    const [before, now] = await Promise.all([input.baseline ?? Promise.resolve(null), readContainerCounters(input.containerName, on)])
     if (before && now) {
       if (now.oomKills > before.oomKills) cause = 'memory'
       else if (now.pidsRefused > before.pidsRefused) cause = 'processes'
     }
     if (!cause && !now) {
-      facts = await inspect(input.containerName, docker)
+      facts = await factsOf(input.containerName, on)
       if (facts?.oomKilled) cause = 'memory'
     }
   }
@@ -112,7 +99,7 @@ export async function runResourceCause(input: CauseInput, deps: CauseDeps = {}):
     return free !== null && free < DISK_FULL_BYTES ? { cause: 'disk', limit: null } : null
   }
 
-  if (!facts && input.containerName) facts = await inspect(input.containerName, docker)
+  if (!facts && input.containerName) facts = await factsOf(input.containerName, on)
   const own = resolveContainerLimits()
   const limit = cause === 'memory'
     ? (facts?.memory || dockerSizeBytes(own.memory)) || null

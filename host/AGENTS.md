@@ -52,9 +52,34 @@ compose never creates or removes it. Without it the service starts and warns, an
 
 `--network host --cap-add NET_ADMIN` is what the agent protections need (spec §8, `src/protections/`), and nothing
 more: sharing the machine's network makes the firewall the host service changes the machine's own — on Docker
-Desktop, the virtual machine's, where the containers run — and `NET_ADMIN` lets it change it. No `--privileged`.
+Desktop, the virtual machine's, where the containers run — and `NET_ADMIN` lets it change it. The host service is
+not `--privileged`; what it does to the machine itself, it does from a container of its own image that is and that ends
+with the command (`src/cluster/machine.ts`).
 The rules are an nftables table of their own (`<namespace>_agents`), applied with the image's `nft` at start and
 checked every minute; they have no setting. The image must carry `nft` (Alpine's `nftables`).
+
+## A Site's cluster
+
+What a Site of one or more machines is made of ([ADR-0240](../docs/adr/adr-0240-a-site-is-one-or-more-linux-machines-run-as-one-k3s-cluster.md),
+[ADR-0241](../docs/adr/adr-0241-isolation-on-kubernetes-uses-its-standard-pieces.md)). On Linux an install
+sets it up ([installing](../docs/architecture/installing.md#the-sites-cluster)); `scripts/cluster/install.mjs` proves that on a
+new machine, and the isolation suite (`tests/cluster/`) proves the rules on a real cluster:
+
+- `src/cluster/pins.ts`, `k3s.ts` and `kubevirt.ts`: the exact K3s and KubeVirt, and how each is set up. They import nothing, because
+  the test cluster's script reads them with plain Node.
+- `src/cluster/firewall.ts`: the machine's nftables rules for a cluster, a table of their own beside the agents'.
+- `src/cluster/joinCheck.ts`: the oldest kernel a machine may join with.
+- `src/cluster/installCluster.ts`, called by `src/install/cluster.ts`: what the machine must have, then K3s and the
+  signing check. Every step may be run again.
+- `src/cluster/firewallKeeper.ts`: applies the cluster's table and checks it every minute.
+- `src/cluster/sitePods.ts` and `siteProject.ts`: the site's compose project as Kubernetes objects, and what compose is
+  asked for done there. `Docker` (`src/docker/docker.ts`) chooses between the two by the project file, so nothing else
+  in the host service asks which one a site runs in. On a Site of several machines they also run the site's process for
+  each machine after the first.
+- `src/cluster/files.ts` and `filesPod.ts`: each machine's files server, and the other machines' folders mounted here.
+- `src/admission/`: the signing check as Kubernetes asks it, the image's third entry point (`node
+  /app/dist/admission.js`). It runs as a pod, not inside the host service, which listens on nothing. A pod must name
+  each image by version **and** digest. No answer is a refusal.
 
 ## Moving to a new version of itself
 

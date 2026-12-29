@@ -58,6 +58,11 @@ export function siteIdFilterArgs(): string[] {
   return containerSiteId ? ['--filter', `label=${siteIdLabelKey()}=${containerSiteId}`] : []
 }
 
+/** What every container this install of the site starts carries, to find its own and no other's. */
+export function installLabels(): Record<string, string> {
+  return { 'com.docker.compose.project': resolveComposeProjectName(), ...(containerSiteId ? { [siteIdLabelKey()]: containerSiteId } : {}) }
+}
+
 /**
  * The group the agents a site starts are in: `<namespace>-agents`, set as their `com.docker.compose.project` label,
  * which Docker Desktop groups containers by. They are started with `docker run`, so nothing sets it for them.
@@ -147,13 +152,16 @@ export function runnerLabelValue(runner: CapabilityRunner): string {
  * a name (`removeContainersFor`).
  */
 export function containerRunLabels(key: ContainerKey, ctx: ContainerContext): string[] {
-  const owner = `${key.ownerType}:${key.ownerId}`
-  return [
-    '--label', `${labelKey('owner')}=${owner}`,
-    '--label', `${labelKey('runner')}=${runnerLabelValue(key.runner)}`,
-    '--label', `${labelKey('session')}=${ctx.sessionId}`,
-    '--label', `${labelKey('agent')}=${ctx.handle}`,
-    ...(ctx.invokerUserId ? ['--label', `${labelKey('invoker')}=${ctx.invokerUserId}`] : []),
-    ...(ctx.taskId ? ['--label', `${labelKey('task')}=${ctx.taskId}`] : []),
-  ]
+  return Object.entries(agentLabels(key, ctx)).flatMap(([label, value]) => ['--label', `${label}=${value}`])
+}
+
+export function agentLabels(key: ContainerKey, ctx: ContainerContext): Record<string, string> {
+  return {
+    [labelKey('owner')]: `${key.ownerType}:${key.ownerId}`,
+    [labelKey('runner')]: runnerLabelValue(key.runner),
+    [labelKey('session')]: ctx.sessionId,
+    [labelKey('agent')]: ctx.handle,
+    ...(ctx.invokerUserId ? { [labelKey('invoker')]: ctx.invokerUserId } : {}),
+    ...(ctx.taskId ? { [labelKey('task')]: ctx.taskId } : {}),
+  }
 }

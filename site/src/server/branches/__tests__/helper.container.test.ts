@@ -12,7 +12,8 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import { buildHelperArgs, helperDeps, runHelper } from '../helperContainer'
+import { onceArgs } from '../../../agents/runtime/containers/dockerOnceArgs'
+import { helperAsk, helperDeps, runHelper } from '../helperContainer'
 import { AGENT, AUTHOR, COPY_A, at, makeOwner, sh, write, type Owner } from './gitFixture'
 
 const IMAGE = process.env.AGENT_TEST_IMAGE ?? 'imgtest/agent:dev'
@@ -47,7 +48,7 @@ const op = (q: Record<string, unknown>, ws: boolean, copy?: boolean) => {
 
 describe.skipIf(!available)('the commit helper in its container @SC-1720', () => {
   it('starts with no network, no capability, a read-only root and only the folders named', () => {
-    const args = buildHelperArgs({ workspaceId: 'w1', ws: { dir: '/s/w', readOnly: true }, network: false, timeoutMs: 1 }, 'n', 'none')
+    const args = onceArgs(helperAsk({ workspaceId: 'w1', ws: { dir: '/s/w', readOnly: true }, network: false, timeoutMs: 1 }, 'n')).args
     for (const flag of [['--network', 'none'], ['--cap-drop', 'ALL'], ['--security-opt', 'no-new-privileges']]) {
       expect(args[args.indexOf(flag[0]) + 1]).toBe(flag[1])
     }
@@ -101,7 +102,7 @@ describe.skipIf(!available)('the commit helper in its container @SC-1720', () =>
       // Relative, as a run would make it: on this machine it leads to another project's copy.
       fs.symlinkSync(path.join('..', '..', '..', 'p2', 'container', 'clones', COPY_A), path.join(boundary, 'clones', COPY_A))
       const spec = { workspaceId: 'w1', copy: { dir: path.join(boundary, 'clones', COPY_A), readOnly: true }, network: false, timeoutMs: 60_000 }
-      expect(buildHelperArgs(spec, 'n', 'none').filter(a => a.startsWith('type=bind'))).toEqual([`type=bind,source=${boundary},target=/o/b,readonly`])
+      expect(onceArgs(helperAsk(spec, 'n')).args.filter(a => a.startsWith('type=bind'))).toEqual([`type=bind,source=${boundary},target=/o/b,readonly`])
       const answer = await runHelper(spec, { op: 'copyHead', branch: 'main' }, contained)
       expect(answer.refused).toBeDefined()
       expect(fs.readdirSync(other)).toEqual(['.git'])

@@ -12,7 +12,8 @@ import {
 import { commandForStep } from './approvedFiles'
 import type { RunFolders } from './runFolders'
 import type { Masker } from './seams'
-import { buildStepRunCommand, stepContainerName, valuesArchive } from './stepContainer'
+import type { OnceNetwork } from '../agents/runtime/containers/openOnce'
+import { stepAsk, valuesArchive } from './stepContainer'
 import type { StepOutcome, StepRunInput } from './stepRunner'
 
 const PROGRESS_EVERY_MS = 1000
@@ -22,7 +23,7 @@ export type StepsContext = {
   imageId: string
   folders: RunFolders
   workdir: string
-  networkArgs: string[]
+  network: OnceNetwork
   signal: AbortSignal
   /** When the run's own time limit is up, in ms since the epoch. */
   deadline: number
@@ -85,7 +86,7 @@ export async function runSteps(ctx: StepsContext): Promise<StepsOutcome> {
     ctx.emit(event(r))
 
     const secrets = Object.fromEntries(Object.entries(ins.steps[index]!.secrets).map(([k, v]) => [k, Buffer.from(v, 'base64')]))
-    const command = buildStepRunCommand({
+    const ask = stepAsk({
       runId: ins.runId,
       index,
       image: ctx.imageId,
@@ -95,7 +96,7 @@ export async function runSteps(ctx: StepsContext): Promise<StepsOutcome> {
       workdir: ctx.workdir,
       readOnlyWorkspace: step.secrets.length > 0,
       limits: ins.limits,
-      networkArgs: ctx.networkArgs,
+      network: ctx.network,
       variables: ins.variables,
       github: ins.github ? { repository: ins.github.repository, cloneUrl: ins.github.cloneUrl } : null,
       command: commandForStep(step.run, files, fileNamedByRun(step.run)),
@@ -104,8 +105,7 @@ export async function runSteps(ctx: StepsContext): Promise<StepsOutcome> {
     let outcome: StepOutcome
     try {
       outcome = await ctx.runStep({
-        command,
-        containerName: stepContainerName(ins.runId, index),
+        ask,
         stdin: valuesArchive(secrets, ins.parameters),
         maskers: { stdout: ctx.createMasker(ins.masking), stderr: ctx.createMasker(ins.masking) },
         timeoutMs,

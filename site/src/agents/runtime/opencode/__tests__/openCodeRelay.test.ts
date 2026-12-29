@@ -10,7 +10,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import net from 'node:net'
-import { ProcessRelay, relayDockerArgs, type RelayServerExit } from '../openCodeRelay'
+import { ProcessRelay, relayCommand, type RelayServerExit } from '../openCodeRelay'
 import { RELAY_SOURCE } from '../relayScript'
 
 const STAND_IN = String.raw`
@@ -83,11 +83,8 @@ afterEach(() => {
 })
 
 describe('the relay', () => {
-  it('runs as the image user through one docker exec, with nothing secret on its command line', () => {
-    const args = relayDockerArgs('agent-c1')
-    expect(args.slice(0, 5)).toEqual(['exec', '-i', '-u', 'appuser', 'agent-c1'])
-    expect(args).not.toContain('-e' + 'OPENCODE_SERVER_PASSWORD')
-    expect(args.join(' ')).not.toMatch(/PASSWORD=|HARNESS_KEY=/)
+  it('has nothing secret on its command line', () => {
+    expect(relayCommand().join(' ')).not.toMatch(/PASSWORD=|HARNESS_KEY=/)
   })
 
   it('starts the server, carries requests with its password, and streams its events', async () => {

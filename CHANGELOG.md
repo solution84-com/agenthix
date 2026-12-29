@@ -9,6 +9,7 @@ Agenthix, not for its developers. The rule for when an entry is written is in
 
 ### Added
 
+- **An agent whose site has no room waits its turn** and says so.
 - **Recent errors lists the runs HQ refuses** before they reach a site, such as one for a closed project or a person without access, with what to do.
 - **An address with nothing at it says so, with a way on**, instead of an error box. Something that doesn't exist and something you may not see read the same.
 
@@ -24,6 +25,17 @@ Agenthix, not for its developers. The rule for when an entry is written is in
 
 ### Changed
 
+- **Breaking: a site on Linux runs in K3s, a small Kubernetes, which the install sets up.** An installation of 0.2 on Linux
+  keeps running in Docker after the upgrade, without several machines or Computers, until you bring it back from a backup or move it: [the steps](docs/guide/running-agenthix/backups-and-restoring.md#from-02-on-linux). On a Mac nothing changes: it runs in Docker.
+- **Breaking: a site in K3s can't reach a model server on its own machines.** If you run a model yourself, run it on a machine
+  outside the site and use that machine's address. A site on a Mac still reaches one on the same Mac.
+- **Breaking: more names are refused for a workflow's variables.** A variable can't have a name that the Docker client reads for
+  its own settings: `DOCKER_CONFIG`, `DOCKER_CONTEXT`, `DOCKER_CERT_PATH`, `DOCKER_TLS`, `DOCKER_TLS_VERIFY`, `DOCKER_API_VERSION`,
+  `DOCKER_AUTH_CONFIG`, `DOCKER_DEFAULT_PLATFORM`, `DOCKER_CUSTOM_HEADERS`, and any that starts with `DOCKER_CLI_` or
+  `DOCKER_CONTENT_TRUST`. `DOCKER_HOST` was refused already. A workflow that uses one no longer starts: add the variable under
+  another name, and approve a version that uses it.
+- **A Mac is for one person, and Windows isn't supported yet.** Teams run HQ on Linux. An installation moves from a Mac to
+  Linux by backup and restore.
 - **"For" on a task is now Owner**, and anyone who works in the project can change it. An agent doesn't start with a new owner's access until they have read the task, unless they took it themselves.
 - **A task's start time runs as whoever set it**, and setting one no longer changes the task's owner.
 - **Changes made through a connection name it and its person**, such as "Claude Code, for Avery". A connection that has **Change tasks** can now also ask questions, add events, report on work and change *Working with you*.
@@ -31,12 +43,12 @@ Agenthix, not for its developers. The rule for when an entry is written is in
 - **Pictures and covers no longer load again on every page.** Your browser keeps each for a few minutes.
 - **When something you confirmed fails, the question closes and one message says why**, for providers, secrets, Library assets and skills.
 - **A large JSON file's folded records show their first values**, and its text view ends at a whole record.
-- **More names are refused for a workflow's variables.** A variable can't have a name that the Docker client reads for its own settings: `DOCKER_CONFIG`, `DOCKER_CONTEXT`, `DOCKER_CERT_PATH`, `DOCKER_TLS`, `DOCKER_TLS_VERIFY`, `DOCKER_API_VERSION`, `DOCKER_AUTH_CONFIG`, `DOCKER_DEFAULT_PLATFORM`, `DOCKER_CUSTOM_HEADERS`, and any that starts with `DOCKER_CLI_` or `DOCKER_CONTENT_TRUST`. `DOCKER_HOST` was refused already. A workflow that uses one no longer starts. Add the variable under another name, and approve a version of the workflow that uses it.
 
 ### Fixed
 
 - **Closing a project that fails part-way leaves it as it was**: open, with its tasks back in line and their start times kept.
 - **One skill proposal can't be published twice** when two reviewers accept it at the same moment.
+- **A workflow run ends in HQ even when some of its output could not be scanned for secrets.** It used to stay running.
 - **The limit of 24 unsent photos and files holds** when several are uploaded at once.
 - **Removing someone from a closed project no longer asks where their tasks go**: they wait, as the project does.
 - **Deleting a project removes its notifications and the voice recaps that could summarise it.**

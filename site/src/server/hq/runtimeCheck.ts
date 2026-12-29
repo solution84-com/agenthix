@@ -1,3 +1,4 @@
+import { hereInCluster } from '../../agents/cluster/here'
 import { dockerWithin } from '../../agents/runtime/containerLifecycle'
 import { agentImageName } from '../../agents/runtime/agentImage'
 import { siteInDemoMode } from '../../demo/runtime/noContainers'
@@ -35,6 +36,14 @@ export async function runtimeCheck(deps: RuntimeCheckDeps = {}): Promise<SiteRun
 
   // The demo's runs are scripted and need no container runtime; asking Docker would report a site that works as broken.
   if (siteInDemoMode()) return { containerRuntime: 'available', detail: 'scripted runs, no containers', agentImage: image, imagePresent: true }
+
+  const here = deps.docker ? null : hereInCluster()
+  if (here) {
+    return here.api.call<{ gitVersion: string }>('GET', '/version', { timeoutMs: RUNTIME_CHECK_TIMEOUT_MS }).then(
+      // The host service fetches the site's images before it starts the site, and the cluster fetches one that is gone.
+      ({ gitVersion }) => ({ containerRuntime: 'available', detail: gitVersion, agentImage: image, imagePresent: true }),
+      (err: unknown) => ({ containerRuntime: 'unavailable', detail: err instanceof Error ? err.message : String(err), agentImage: image, imagePresent: false }))
+  }
 
   try {
     const { stdout } = await docker(['version', '--format', '{{.Server.Version}}'])

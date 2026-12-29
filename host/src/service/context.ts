@@ -21,6 +21,7 @@ import type { TagLister } from '../upgrades/versions'
 import type { PlatformDigest } from '../upgrades/unchangedSince'
 import type { LinkHandle } from '../link/link'
 import type { Dial } from '../link/socket'
+import type { Machine } from '../cluster/machine'
 
 /** Where the state folder is mounted inside it. */
 export const STATE_MOUNT = '/state'
@@ -29,6 +30,8 @@ export type Context = {
   state: StateFolder
   names: InstallNames
   docker: Docker
+  /** This machine itself, where a site's cluster is installed (cluster/installCluster.ts); absent in tests without one. */
+  machineItself?: Machine
   /** The host service's own container and its launcher (ADR-0118). */
   containers: ContainerOps
   hqControl: HqControl

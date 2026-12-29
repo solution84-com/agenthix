@@ -20,23 +20,50 @@ docker exec -it agenthix-host agenthix install
   in the container's time.
 - **The figures volume** holds the socket the site reads the machine's ceilings and protections from.
 - **`--network host --cap-add NET_ADMIN`** is what the agent protections need: the firewall the host service
-  changes is the machine's own. No `--privileged`.
+  changes is the machine's own. The host service itself is not `--privileged`. On Linux it installs K3s by running
+  commands on the machine from a container of its own image that is, removed when each command ends
+  (`host/src/cluster/machine.ts`). The Docker socket already allows that, so it adds no power.
 
 `agenthix install` (`host/src/install/install.ts`) asks one question — the address people will open hq at — then:
 
 1. checks every image's signature, and pulls them by digest;
-2. makes every secret in the state folder — hq's database password, `JWT_SECRET`, hq's and the site's own
+2. on Linux, sets the machine up as the site's cluster ([below](#the-sites-cluster));
+3. makes every secret in the state folder — hq's database password, `JWT_SECRET`, hq's and the site's own
    `SECRETS_MASTER_KEY`, the site's database password, `HQ_PAIRING_SECRET` and `HQ_CONSOLE_PAIRING_SECRET`
    (`host/src/state/secrets.ts`) — and writes hq's and the site's compose projects (`host/src/compose/projects.ts`).
    A value already set is never replaced, so running it again starts what is stopped and changes nothing;
-3. starts hq and waits for it, then the site, named after the machine, which dials hq-web over hq's private link
-   network;
-4. starts the Fleet Console and connects this machine to it;
-5. prints one link for the first account, which holds the organisation admin and fleet admin roles. The link opens
+4. starts hq and waits for it, then the site, named after the machine to begin with, which dials hq-web over hq's
+   private link network;
+5. starts the Fleet Console and connects this machine to it;
+6. prints one link for the first account, which holds the organisation admin and fleet admin roles. The link opens
    setup, which happens in hq ([deployment.md](deployment.md#setup-happens-in-hq)).
 
 It then prints a one-line command that saves a two-line shortcut, `/usr/local/bin/agenthix` (or `~/.local/bin`), which
 runs `docker exec -it agenthix-host agenthix "$@"`; without it, the `docker exec` form works the same.
+
+### The site's cluster
+
+On Linux the site and its database run in a K3s cluster, at first of this one machine
+([ADR-0240](../adr/adr-0240-a-site-is-one-or-more-linux-machines-run-as-one-k3s-cluster.md)); hq and the Fleet Console
+stay in Docker. On Docker Desktop, in a demo, and where a site was already installed in Docker, the site is in Docker.
+
+- **What it asks of the machine**, before it changes anything (`machineRefusal`, `host/src/cluster/installCluster.ts`):
+  Linux 6.12 or later, x86-64 or 64-bit ARM, systemd, an IPv4 address, port 6443 free, and no K3s that is someone
+  else's. A machine that can't is refused in words.
+- **What it does**: applies the cluster's firewall, installs the K3s it is pinned to from files checked against their
+  checksums, then the signing check, and puts the site's images in the cluster's store. A development build runs images
+  built on the machine, which carry no signature, so it installs no signing check.
+- **The firewall is checked every minute** with the agent protections, and put back when something changed it. While it
+  can't be, the site starts no agent. Nor does it before K3s has applied its network policies after a start of the machine.
+- **The site's project file stays the one description of the site**, wherever it runs. With a cluster recorded in
+  `installation.json`, the host service turns it into Kubernetes objects (`host/src/cluster/sitePods.ts`) and sends what
+  it would ask compose to the cluster instead (`siteProject.ts`), so upgrades, backups, moves and erases are the same
+  steps. The site is in the namespace `agenthix-site`, its database in `agenthix-site-db`.
+- **How the site reaches hq**: hq-web has a fixed address on hq's private link network, and that network alone is opened
+  to the machine's pods. The network rules of an agent's pod keep it off every installation network.
+- **More machines** are added and taken out in the Fleet Console ([host-management.md](host-management.md#adding-a-site-and-leaving)).
+  The site and its database stay on the first.
+- **Uninstall removes K3s** and its firewall table. Erasing hq or the site leaves them for the next install.
 
 **An installation** is everything one host service runs on a machine, and it is identified by its **namespace**. The
 host service records it once, at its first start, in `installation.json` in its state folder, from `INSTALL_NAMESPACE` on

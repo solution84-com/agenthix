@@ -34,7 +34,9 @@ import { readInstallation, recordDemo, recordPorts } from '../state/installation
 import { checkPorts, CONSOLE_BIND } from './portCheck'
 import { refuseOldEngine } from './dockerEngine'
 import { refuseWhileReceiving } from '../move/record'
+import { refuseWhileRestorePartway } from '../backups/partway'
 import { kernelStep } from './landlock'
+import { clusterStep } from './cluster'
 
 async function step<T>(progress: (p: Progress) => void, name: string, run: () => Promise<{ value: T; outcome: string }>): Promise<T> {
   progress({ event: 'step', step: name })
@@ -134,6 +136,7 @@ async function run(ctx: Context, ask: InstallAsk, progress: (p: Progress) => voi
     throw new Refusal('conflict', `This host service is ${ctx.machine.hostServiceVersion}, a published version: it installs only its own published, signed images, never --image-tag. Nothing was changed.`)
   }
   refuseWhileReceiving(ctx)
+  refuseWhileRestorePartway(ctx)
 
   const before = installed(ctx)
   if (before.hq && before.hq.settings.address !== address) {
@@ -173,14 +176,16 @@ async function run(ctx: Context, ask: InstallAsk, progress: (p: Progress) => voi
   const at = ctx.now().toISOString()
   const version = ctx.machine.hostServiceVersion
   const keptHq: StoredHq = before.hq?.settings ?? { address, ...listenerFor(address), ...(files ?? filesKept(ctx.state, address)), version, installedAt: at }
-  // Every machine carries one site, always named after the machine (spec §6).
-  const keptSite: StoredSite = { ...(before.site?.settings ?? { version, installedAt: at }), name: ctx.machine.name }
+  // HQ's own site has the machine's name until a fleet admin gives it its own.
+  const keptSite: StoredSite = before.site?.settings ?? { version, installedAt: at, name: ctx.machine.name }
   // Before anything is fetched or written: an engine that cannot mount the relay's folders could never start HQ.
   await refuseOldEngine(ctx, keptHq.version, 'install')
   // Before anything is written: an image that fails its check leaves the machine as it was.
   const images = await getImages(progress, ctx, keptHq, keptSite, !demo, ask.imageTag)
   // Nothing is installed where no agent could work: asked of the agent image just fetched, before anything is written.
   await kernelStep(ctx, progress, images.site.agent!, 'install')
+  // A demo's site starts no agent, and one that was installed in Docker stays there: 0.3 moves none by itself.
+  if (!demo && (!before.site || readInstallation(ctx.state)?.cluster)) await clusterStep(ctx, progress, paths)
   const hq: StoredHq = { ...keptHq, images: images.hq }
   const site: StoredSite = { ...keptSite, images: images.site }
 

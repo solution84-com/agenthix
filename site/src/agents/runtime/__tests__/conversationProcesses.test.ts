@@ -12,7 +12,6 @@ import {
   END_PROCESSES_SCRIPT,
   conversationProcessTag,
   endConversationProcesses,
-  endConversationProcessesArgs,
   parseEndProcessesOutput,
 } from '../conversationProcesses'
 
@@ -28,12 +27,13 @@ describe('the conversation process tag', () => {
 })
 
 describe('the finder command', () => {
-  it('runs as the image user, with the id and the pass limit as arguments', () => {
-    expect(endConversationProcessesArgs('agent-c1', 'conv-1')).toEqual(
+  it('runs as the image user, with the id and the pass limit as arguments', async () => {
+    h.dockerWithin.mockResolvedValueOnce({ stdout: 'cleared 0\n', stderr: '' })
+    await endConversationProcesses('agent-c1', 'conv-1')
+    expect(h.dockerWithin.mock.calls.at(-1)![0]).toEqual(
       ['exec', '-u', 'appuser', 'agent-c1', 'sh', '-c', END_PROCESSES_SCRIPT, 'agenthix-end-processes', 'conv-1', '50'],
     )
     expect(END_PROCESSES_SCRIPT).not.toContain('conv-1')
-    expect(endConversationProcessesArgs('c', 'conv-1')).not.toContain('root')
   })
 
   it('matches the whole environment entry literally, over every process, and freezes before it kills', () => {

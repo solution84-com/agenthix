@@ -52,10 +52,14 @@ export function runScratchFor(key: ContainerKey): string {
 /** Whether a container of this key has scratch folders: only one whose role writes. */
 const hasScratch = (key: ContainerKey): boolean => key.mode === 'rw'
 
-/** The docker bind, read-write, for `docker run`'s argv; none for a container whose role only reads. */
-export function runScratchMountArgs(key: ContainerKey): string[] {
-  return hasScratch(key) ? ['-v', `${runScratchFor(key)}:${RUN_SCRATCH_CONTAINER_DIR}:rw`] : []
+/** The folder and where a container sees it, to write; none for a container whose role only reads. */
+export function runScratchMounts(key: ContainerKey): { hostDir: string; containerDir: string }[] {
+  return hasScratch(key) ? [{ hostDir: runScratchFor(key), containerDir: RUN_SCRATCH_CONTAINER_DIR }] : []
 }
+
+/** The docker bind for `docker run`'s argv. */
+export const runScratchMountArgs = (key: ContainerKey): string[] =>
+  runScratchMounts(key).flatMap(m => ['-v', `${m.hostDir}:${m.containerDir}:rw`])
 
 /** Before `docker run`: the folder, so Docker never makes a missing source root-owned. */
 export async function prepareRunScratch(key: ContainerKey): Promise<void> {

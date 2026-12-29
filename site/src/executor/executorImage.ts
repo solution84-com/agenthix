@@ -6,7 +6,8 @@
  * moved to can stand in for it.
  */
 import { executorImageName } from '../agents/runtime/agentImage'
-import { dockerWithin } from '../agents/runtime/containerLifecycle'
+import { inCluster } from '../agents/cluster/here'
+import { imageId } from '../agents/runtime/containers/images'
 
 const INSPECT_TIMEOUT_MS = 30_000
 
@@ -25,10 +26,11 @@ export function imageCandidates(digest: string, configured = executorImageName()
 
 /** The image id to run, or null when this machine has no image at that digest. */
 export async function resolveExecutorImage(digest: string): Promise<string | null> {
+  // The cluster starts an image only by its version and digest, and this site's own is the one it knows both of.
+  if (inCluster()) return executorImageName().endsWith(`@${digest}`) ? executorImageName() : null
   for (const ref of imageCandidates(digest)) {
     try {
-      const { stdout } = await dockerWithin(['image', 'inspect', '--format', '{{.Id}}', ref], INSPECT_TIMEOUT_MS)
-      const id = stdout.trim()
+      const id = await imageId(ref, INSPECT_TIMEOUT_MS)
       if (/^sha256:[0-9a-f]{64}$/.test(id)) return id
     } catch {
       // Not this one.

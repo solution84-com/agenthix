@@ -7,6 +7,9 @@ description: Every site is backed up nightly on its own machine, always sealed; 
 
 **Status:** Accepted
 
+> *(Annotated 2026-12-22.)* **Extended by [adr-0245](adr-0245-hourly-backups-are-kept-on-another-machine.md).** Backups run every hour and are kept on another machine of the Site.
+> How they are sealed stands.
+
 ## Context
 
 Today backups are `pg_dump` and `tar` commands run by hand, unsealed, and HQ's secrets are unreadable after a restore

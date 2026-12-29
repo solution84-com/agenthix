@@ -155,6 +155,29 @@ key (`containerNameFor`, `containerLabels.ts`), for example `agenthix-dev-agent-
 | Hardening | `--cap-drop ALL`, `--security-opt no-new-privileges` and a read-only root, apart from its own writable folders |
 | Secrets | No provider API key, no capability, no GitHub token and no secret of a place. A harness gets only short-lived tokens the site can revoke (its platform token and its relay token), and for a Claude subscription, the login in its harness home |
 
+### On a cluster
+
+On Linux a site runs in a K3s cluster of one or more machines
+([ADR-0240](../adr/adr-0240-a-site-is-one-or-more-linux-machines-run-as-one-k3s-cluster.md),
+[ADR-0241](../adr/adr-0241-isolation-on-kubernetes-uses-its-standard-pieces.md)); on a Mac it runs in Docker
+([ADR-0244](../adr/adr-0244-a-mac-runs-agenthix-in-docker-as-a-solo-setup.md)). What a container is for, its key, its
+folders, its limits and when it is removed are the same on both, and what sits above the containers does not know
+which it is on. The code for pods is `site/src/agents/cluster/`. What differs:
+
+| | In Docker | On a cluster |
+|---|---|---|
+| A container is | A container started with `docker run` (`containerRunArgs.ts`) | A pod in a Kubernetes namespace of its own (`agentPod.ts`). The namespace outlives the pod, so the next one of that name finds its folders |
+| A command in it | `docker exec` | The Kubernetes API's exec over a WebSocket, in the shape of a child process (`podProcess.ts`) |
+| Its network | A private network that only the site joins | A network policy (`boundary.ts`): nothing reaches the pod, and it reaches the name server, the site's ports for agents and the internet. The cluster's own addresses, its machines and the cloud metadata addresses are left out |
+| Hardening | The flags above | The same, written as Kubernetes settings, and its *restricted* security standard on the namespace, which refuses a pod without them |
+| Its folders | Bind mounts | Volumes of its namespace, each for one folder, at the same path on every machine |
+| Its machine | The site's | Its project's home machine first, and another with room to spare when home stays full ([storage-and-placement.md](storage-and-placement.md#a-site-of-several-machines)) |
+| Room | The containers at once | That, and the memory each sets aside ([capacity](deployment.md#capacity)) |
+| What the site may do | It holds Docker's socket, so anything Docker can | What its account in the cluster is given. It can read no secret there |
+
+Kubernetes stores each pod's description, so it holds nothing secret: tokens and commands go in as a command starts.
+A container that runs one command, such as a workflow's step, is a pod too, whose namespace goes with it (`oncePod.ts`).
+
 **Without container isolation.** Containers are used only when `AGENT_CONTAINER_ISOLATION=true` (the
 example environment files set it). Without it, a Claude run is a child process of the site, with the API
 key in its environment and no model relay, and an OpenCode run fails. It exists for development; the compose
@@ -185,6 +208,7 @@ when it ends (`hq/src/agents/TaskRunner.ts`). Who starts those tasks is a person
 | One running task per agent per project | hq, `TaskRunner` | A task, before it is dispatched; it stays queued and says its agent is busy |
 | One turn at a time per conversation | site, `runQueueKey.ts` | A run behind the conversation's earlier turn |
 | At most `AGENT_MAX_CONCURRENT_RUNS` runs at once | site, `GlobalSlots` | Any run, after its conversation's queue |
+| Room on the machine, on a cluster | site, `cluster/startPod.ts` | A run whose container is to start: no machine has the memory, processor or places it asks for. It starts once there is room, and stopping the run ends the wait. While one waits, containers idle for a minute are removed |
 
 A run that finds the site at its limit sends hq a one-way `run.waiting` event (`waiting: true`), and sends
 `waiting: false` when a slot frees. hq shows the task as running and says it is waiting for a slot; it could not

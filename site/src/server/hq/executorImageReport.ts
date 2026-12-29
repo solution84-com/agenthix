@@ -8,7 +8,7 @@
  * The tools key is the image's `TOOLS_KEY_LABEL` label, set by the image build; an image without one reports none,
  * and hq then asks for every approval again rather than assume the tools are unchanged.
  */
-import type { ExecutorImageReport } from '@agenthix/core'
+import { CLUSTER_ENV, type ExecutorImageReport } from '@agenthix/core'
 import { executorImageName } from '../../agents/runtime/agentImage'
 
 export const TOOLS_KEY_LABEL = 'tools-stage-key'
@@ -59,4 +59,10 @@ export async function executorImageReport(docker: Docker, name: string = executo
   const toolsKey = typeof labels[TOOLS_KEY_LABEL] === 'string' ? (labels[TOOLS_KEY_LABEL] as string) : null
   // The executor image comes with the site's own release, as the agent image does.
   return { name, present: true, digest, release: process.env.APP_VERSION || null, toolsKey: toolsKey || null }
+}
+
+/** On a cluster, which does not say what an image holds: from its pinned name, and the key the host service read. */
+export function clusterExecutorImage(name: string = executorImageName()): ExecutorImageReport {
+  const digest = digestOf(name, null, null)
+  return { name, present: !!digest, digest, release: process.env.APP_VERSION || null, toolsKey: process.env[CLUSTER_ENV.executorToolsKey] || null }
 }

@@ -22,10 +22,9 @@
  * run's grant (subscriptionLogins.ts) rather than onto a shared file. Freshest-wins
  * survives in both directions; the shared seed it arbitrated does not.
  */
-import { execFile } from 'node:child_process'
 import type { CredentialHealthEvent } from '@agenthix/core'
 import { isRelayed, type SiteRunCredential } from '../../server/modelRelay/runAccess'
-import { refuseContainerInDemo } from '../../demo/runtime/noContainers'
+import { containers } from './containers'
 import { Logger } from '../../server/utils/logger'
 import { hqConnectionManager } from '../../server/hq/hqConnection'
 import { CLAUDE_SDK_RUNTIME } from './types'
@@ -214,18 +213,6 @@ function sendCredentialHealthEvent(agentHandle: string, state: CredentialHealthE
   hqConnectionManager.sendEvent('site.credentialHealth', payload)
 }
 
-// Promisify-style wrapper — avoids `node:child_process/promises` which doesn't exist.
-// Using a local helper (not util.promisify) so the import can be mocked in tests.
-function docker(args: string[]): Promise<{ stdout: string; stderr: string }> {
-  return new Promise((resolve, reject) => {
-    try { refuseContainerInDemo() } catch (err) { return reject(err) }
-    execFile('docker', args, (err, stdout, stderr) => {
-      if (err) reject(err)
-      else resolve({ stdout, stderr })
-    })
-  })
-}
-
 /**
  * What to tell the person, per credential kind. The old text named a
  * `docker run … claude login` command against the site's shared operator
@@ -295,7 +282,7 @@ export async function checkAgentCredentials(args: {
   const advice = remediation(credential, key)
 
   try {
-    await docker(['exec', containerName, 'test', '-f', '/home/appuser/.claude/.credentials.json'])
+    await containers().run(containerName, ['test', '-f', '/home/appuser/.claude/.credentials.json'])
   } catch {
     sendCredentialHealthEvent(agentHandle, 'missing', `No OAuth credentials file found in agent container "${containerName}".`)
     throw new Error(`OAuth credentials not found in agent container "${containerName}". ${advice}`)

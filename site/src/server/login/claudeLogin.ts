@@ -1,20 +1,20 @@
-import { spawn as nodeSpawn, type ChildProcessWithoutNullStreams } from 'node:child_process'
+import type { ChildProcess } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import type { ClaudeLoginCancelResult, ClaudeLoginFinishResult, ClaudeLoginStartResult } from '@agenthix/core'
-import { dockerWithin } from '../../agents/runtime/containerLifecycle'
 import { AGENT_CONTAINER_CLAUDE_HOME, getSiteRoot } from '../../agents/agentDiskPaths'
 import { agentImageName } from '../../agents/runtime/agentImage'
-import { ensureAgentNetwork, releaseAgentNetwork } from '../../agents/runtime/containerNetwork'
-import { ipv6OffArgs } from '../../agents/runtime/ipv6Off'
-import { composeProjectLabelArgs, siteNamespace } from '../../agents/runtime/containerLabels'
+import { containers } from '../../agents/runtime/containers'
+import { openOnce, outsideNetwork, type OnceAsk, type OpenOnce } from '../../agents/runtime/containers/openOnce'
+import { siteNamespace } from '../../agents/runtime/containerLabels'
 import { readCredentialFile } from '../../agents/runtime/credentialFile'
-import { refuseContainerInDemo } from '../../demo/runtime/noContainers'
 import { Logger } from '../utils/logger'
 
 const logger = new Logger('ClaudeLogin')
 
+/** The agent image's user (agent.Dockerfile). */
+const IMAGE_UID = 1001
 const LOGIN_LIFETIME_MS = 10 * 60_000
 const URL_WAIT_MS = 30_000
 const FINISH_WAIT_MS = 60_000
@@ -29,7 +29,7 @@ const UNKNOWN_LOGIN = 'This sign-in is unknown or has expired — start again'
 
 /** Everything the driver touches outside itself, so a test can fake the process and the clock. */
 export interface LoginDeps {
-  spawn: (command: string, args: string[]) => ChildProcessWithoutNullStreams
+  open: OpenOnce
   mkScratch: () => Promise<string>
   rmScratch: (dir: string) => Promise<void>
   killContainer: (name: string) => Promise<void>
@@ -42,7 +42,7 @@ export interface LoginDeps {
    * The container's own network, from the agents' range (containerNetwork.ts), so the host service's agent
    * protections cover it as they cover an agent's: it runs the harness's sign-in, and must not reach the machine.
    */
-  network: { ensure: (name: string) => Promise<string>; release: (name: string) => void }
+  network: { ensure: (name: string) => Promise<void>; release: (name: string) => void }
 }
 
 /** Where sign-ins hold Claude's folder while they run: under the site's data folder. */
@@ -76,11 +76,11 @@ export async function clearSignInScratch(): Promise<void> {
 }
 
 const realDeps = (): LoginDeps => ({
-  spawn: (command, args) => nodeSpawn(command, args, { stdio: ['pipe', 'pipe', 'pipe'] }),
+  open: openOnce,
   mkScratch: makeSignInScratch,
   rmScratch: dir => fs.rm(dir, { recursive: true, force: true }),
   killContainer: async name => {
-    await dockerWithin(['kill', name], KILL_TIMEOUT_MS)
+    await containers().remove(name, KILL_TIMEOUT_MS)
   },
   now: () => Date.now(),
   setTimer: (fn, ms) => {
@@ -90,14 +90,14 @@ const realDeps = (): LoginDeps => ({
   },
   image: agentImageName(),
   maxConcurrent: MAX_CONCURRENT,
-  network: { ensure: ensureAgentNetwork, release: releaseAgentNetwork },
+  network: outsideNetwork,
 })
 
 interface Login {
   id: string
   name: string
   scratch: string | null
-  proc: ChildProcessWithoutNullStreams | null
+  proc: ChildProcess | null
   /** Resolves with the exit code (or -1 when the process could not run); never rejects. */
   exited: Promise<number> | null
   output: string
@@ -105,14 +105,14 @@ interface Login {
   finishing: boolean
   cleaned: boolean
   /** Set once its network exists, until cleanup releases it. */
-  network: string | null
+  networked: boolean
   cancelTimers: Array<() => void>
   cleanup: () => Promise<void>
 }
 
 const registry = new Map<string, Login>()
 
-/** Forget every login and its timers without touching Docker — for tests only. */
+/** Forget every login and its timers without touching a container — for tests only. */
 export function _resetForTests(): void {
   for (const login of registry.values()) login.cancelTimers.forEach(cancel => cancel())
   registry.clear()
@@ -131,22 +131,21 @@ function trimOutput(text: string): string {
   return text.length > OUTPUT_KEEP ? text.slice(-OUTPUT_KEEP) : text
 }
 
-function args(login: Login, scratch: string, image: string, network: string): string[] {
-  return [
-    'run', '-i', '--rm',
-    '--name', login.name,
-    // In the agents' group, which erasing the site takes down with any sign-in left running.
-    ...composeProjectLabelArgs('claude-login'),
-    '--network', network,
-    '--cap-drop', 'ALL',
-    '--security-opt', 'no-new-privileges',
-    ...ipv6OffArgs(),
-    '--memory', '512m',
-    '--pids-limit', '256',
-    '-v', `${scratch}:${AGENT_CONTAINER_CLAUDE_HOME}`,
-    '--entrypoint', 'claude',
-    image, 'auth', 'login',
-  ]
+function signInAsk(name: string, scratch: string, image: string): OnceAsk {
+  return {
+    kind: 'claude-login',
+    name,
+    image,
+    command: ['claude', 'auth', 'login'],
+    // The rest of the image is read-only, and Claude writes beside its own folder: without this it ends at once, saying nothing.
+    memoryFolders: [
+      { target: path.posix.dirname(AGENT_CONTAINER_CLAUDE_HOME), bytes: 64 * 1024 ** 2, programs: false, owner: IMAGE_UID },
+      { target: '/tmp', bytes: 64 * 1024 ** 2, programs: false, owner: 'everyone' },
+    ],
+    folders: [{ source: scratch, target: AGENT_CONTAINER_CLAUDE_HOME, readOnly: false }],
+    limits: { memoryBytes: 512 * 1024 ** 2, processes: 256 },
+    network: { kind: 'outside' },
+  }
 }
 
 function makeCleanup(login: Login, d: LoginDeps): () => Promise<void> {
@@ -162,14 +161,14 @@ function makeCleanup(login: Login, d: LoginDeps): () => Promise<void> {
     })
     try { login.proc?.kill() } catch { /* already gone */ }
     // The network sweep takes it once the container is gone (containerNetwork.ts).
-    if (login.network) d.network.release(login.name)
+    if (login.networked) d.network.release(login.name)
     if (login.scratch) {
       await d.rmScratch(login.scratch).catch(() => logger.warn(`could not remove scratch for login ${login.id}`))
     }
   }
 }
 
-function waitForLink(login: Login, proc: ChildProcessWithoutNullStreams, d: LoginDeps): Promise<string> {
+function waitForLink(login: Login, proc: ChildProcess, d: LoginDeps): Promise<string> {
   return new Promise<string>((resolve, reject) => {
     let settled = false
     const stopTimer = d.setTimer(() => settle(() => reject(new Error(redact(login.output) || 'no output'))), URL_WAIT_MS)
@@ -185,8 +184,8 @@ function waitForLink(login: Login, proc: ChildProcessWithoutNullStreams, d: Logi
       const found = LINK.exec(login.output)
       if (found) settle(() => resolve(found[0]))
     }
-    proc.stdout.on('data', onData)
-    proc.stderr.on('data', onData)
+    proc.stdout!.on('data', onData)
+    proc.stderr!.on('data', onData)
     void login.exited?.then(code => {
       settle(() => reject(new Error(`${redact(login.output) || 'no output'} (exit ${code})`)))
     })
@@ -202,7 +201,7 @@ export async function startLogin(deps: Partial<LoginDeps> = {}): Promise<ClaudeL
   const id = randomUUID()
   const login: Login = {
     id, name: `${siteNamespace()}-claude-login-${id}`, scratch: null, proc: null, exited: null,
-    output: '', ready: false, finishing: false, cleaned: false, network: null, cancelTimers: [],
+    output: '', ready: false, finishing: false, cleaned: false, networked: false, cancelTimers: [],
     cleanup: async () => undefined,
   }
   login.cleanup = makeCleanup(login, d)
@@ -210,9 +209,9 @@ export async function startLogin(deps: Partial<LoginDeps> = {}): Promise<ClaudeL
 
   try {
     login.scratch = await d.mkScratch()
-    login.network = await d.network.ensure(login.name)
-    refuseContainerInDemo()
-    const proc = d.spawn('docker', args(login, login.scratch, d.image, login.network))
+    await d.network.ensure(login.name)
+    login.networked = true
+    const proc = d.open(signInAsk(login.name, login.scratch, d.image))
     login.proc = proc
     login.exited = new Promise<number>(resolve => {
       proc.on('exit', code => resolve(code ?? -1))
@@ -222,7 +221,7 @@ export async function startLogin(deps: Partial<LoginDeps> = {}): Promise<ClaudeL
       })
     })
     // A write after the process has gone would otherwise be an unhandled 'error' on the stream.
-    proc.stdin.on('error', () => undefined)
+    proc.stdin!.on('error', () => undefined)
     login.cancelTimers.push(d.setTimer(() => {
       logger.info(`login ${id} abandoned; removing`)
       void login.cleanup()
@@ -279,7 +278,7 @@ export async function finishLogin(params: unknown, deps: Partial<LoginDeps> = {}
 
   login.finishing = true
   try {
-    login.proc.stdin.write(`${code}\n`)
+    login.proc.stdin!.write(`${code}\n`)
     let stopTimer: () => void = () => undefined
     const timedOut = new Promise<'timeout'>(resolve => { stopTimer = d.setTimer(() => resolve('timeout'), FINISH_WAIT_MS) })
     const exit = await Promise.race([login.exited, timedOut])

@@ -48,7 +48,7 @@ function ForgotPassword({ org, onBack }: { org: string | null; onBack: () => voi
       <details className="mt-3.5 text-small text-text-muted">
         <summary className={`cursor-pointer ${TEXT_LINK}`}>If you're the only admin</summary>
         <p className="mt-1.5">
-          Whoever runs HQ's machine can make a link there with a command: <code className="font-mono text-text-secondary">./{BRANDING.cliCommand} reset-password &lt;username&gt;</code>.
+          Whoever runs HQ's machine can make a link there with a command: <code className="font-mono text-text-secondary">{BRANDING.cliCommand} hq reset-password &lt;username&gt;</code>.
         </p>
       </details>
       <button type="button" onClick={onBack} className={`${SECONDARY} mt-5 w-full`}>Back to sign in</button>

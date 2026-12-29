@@ -4,7 +4,7 @@
  * when the site starts. A run left unfinished by a crash is recorded as failed, with nothing more written back.
  */
 import type { WorkflowRunResult } from '@agenthix/core'
-import { dockerWithin } from '../agents/runtime/containerLifecycle'
+import { containers } from '../agents/runtime/containers'
 import { Logger } from '../server/utils/logger'
 import { listRunFolderIds, removeRunFolders } from './runFolders'
 import * as record from './runRecord'
@@ -17,9 +17,8 @@ const LIST_TIMEOUT_MS = 30_000
 
 /** Step containers on this machine: of one run, or of every run. */
 export async function listStepContainers(runId?: string): Promise<string[]> {
-  const filter = runId ? `label=${runLabel()}=${runId}` : `label=${runLabel()}`
-  const { stdout } = await dockerWithin(['ps', '-a', '--filter', filter, '--format', '{{.Names}}'], LIST_TIMEOUT_MS)
-  return stdout.split('\n').map(s => s.trim()).filter(Boolean)
+  const found = await containers().list({ labels: { [runLabel()]: runId ?? null }, stopped: true, timeoutMs: LIST_TIMEOUT_MS })
+  return found.map(c => c.name)
 }
 
 export async function cleanUpRun(runId: string, network: RunNetwork): Promise<void> {
@@ -52,11 +51,11 @@ export async function sweepExecutorLeftovers(): Promise<{ runs: number; containe
     }
     await record.recordResult(result)
   }
-  let containers = 0
+  let removed = 0
   try {
     for (const name of await listStepContainers()) {
       await removeContainer(name)
-      containers++
+      removed++
     }
   } catch (err) {
     logger.warn('Could not remove leftover workflow containers', { error: err instanceof Error ? err.message : String(err) })
@@ -67,5 +66,5 @@ export async function sweepExecutorLeftovers(): Promise<{ runs: number; containe
     await removeRunFolders(id)
     await record.recordSnapshotRemoved(id)
   }
-  return { runs: unfinished.length, containers, folders: ids.size }
+  return { runs: unfinished.length, containers: removed, folders: ids.size }
 }

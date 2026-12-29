@@ -13,6 +13,7 @@ import { chmodSync, mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync, s
 import { tmpdir } from 'node:os'
 import { delimiter, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { dockerConfigWithoutHelper } from '../dev/docker-config.mjs'
 
 export const LABEL = 'agenthix-test-run'
 const FOLDER = 'test-containers-'
@@ -52,6 +53,9 @@ function removeOldFolders() {
 export default function setup() {
   const found = spawnSync('sh', ['-c', 'command -v docker'], { encoding: 'utf8' }).stdout.trim()
   if (!found) return // no Docker here: the run makes nothing in it
+  // A credential helper can wait for ever with no terminal; the images these suites pull are public.
+  const config = dockerConfigWithoutHelper()
+  if (config) process.env.DOCKER_CONFIG = config
   removeOldFolders()
   const id = randomBytes(8).toString('hex')
   const dir = realpathSync(mkdtempSync(join(tmpdir(), FOLDER)))

@@ -1,8 +1,9 @@
 import { execFile } from 'node:child_process'
 import { Logger } from '../../server/utils/logger'
-import { labelKey, resolveComposeProjectName, siteIdFilterArgs } from './containerLabels'
+import { installLabels, labelKey } from './containerLabels'
+import { containers } from './containers'
 import { notifyContainerDestroyed } from './containerDestroyed'
-import type { ContainerState } from './containerTypes'
+import type { ContainerContext, ContainerState } from './containerTypes'
 import { refuseContainerInDemo } from '../../demo/runtime/noContainers'
 
 /**
@@ -32,6 +33,7 @@ const logger = new Logger('AgentContainerManager')
  *  decided to remove and is awaiting the `rm` — is closed separately by
  *  `ContainerState.stopping` (see ensureRunning and sweepIdle). */
 const SWEEP_GRACE_FLOOR_MS = 60_000
+const MAKE_ROOM_EVERY_MS = 5_000
 
 // Promisify-style wrapper — avoids `node:child_process/promises` which doesn't exist.
 // Using a local helper (not util.promisify) so the import can be mocked in tests.
@@ -97,6 +99,10 @@ export function within<T>(work: Promise<T>, timeoutMs: number, what: string): Pr
 /** Deadline for each docker call made by a sweep, so a wedged daemon fails the sweep rather than hanging it. */
 export const DOCKER_SWEEP_TIMEOUT_MS = 30_000
 
+/** Whether a sweep's removal landed. A container that was not there, or no answer in time, is false. */
+export const removeContainer = (name: string): Promise<boolean> =>
+  containers().remove(name, DOCKER_SWEEP_TIMEOUT_MS).then(ended => ended === 'removed', () => false)
+
 export class ContainerLifecycle {
   constructor(private containerStates: Map<string, ContainerState>) {}
 
@@ -111,13 +117,8 @@ export class ContainerLifecycle {
 
   /** Filters shared with removeOrphans' label branch — one function so the two
    *  scans of "this install's boundary containers" cannot drift apart. */
-  private scopedBoundaryLabelFilters(): string[] {
-    const project = resolveComposeProjectName()
-    return [
-      '--filter', `label=${labelKey('owner')}`,
-      '--filter', `label=com.docker.compose.project=${project}`,
-      ...siteIdFilterArgs(),
-    ]
+  private scopedBoundaryLabels(): Record<string, string | null> {
+    return { [labelKey('owner')]: null, ...installLabels() }
   }
 
   /**
@@ -142,19 +143,16 @@ export class ContainerLifecycle {
     try {
       let removed = 0
 
-      const { stdout: labeled } = await dockerWithin([
-        'ps', '-a',
-        ...this.scopedBoundaryLabelFilters(),
-        '--format', `{{.Names}}\t{{.Label "${labelKey('owner')}"}}`,
-      ], DOCKER_SWEEP_TIMEOUT_MS)
-      for (const line of labeled.trim().split('\n').filter(Boolean)) {
-        const [name, owner] = line.split('\t')
-        if (!name) continue
+      const labeled = await containers().list({
+        labels: this.scopedBoundaryLabels(), show: [labelKey('owner')], stopped: true, timeoutMs: DOCKER_SWEEP_TIMEOUT_MS,
+      })
+      for (const { name, labels } of labeled) {
+        const owner = labels[labelKey('owner')]
         // An empty owner label is treated like a missing one — removed: its
         // boundary cannot be established.
         if (owner && activeBoundaries.has(owner)) continue
 
-        const ok = await dockerWithin(['rm', '-f', name], DOCKER_SWEEP_TIMEOUT_MS).then(() => true).catch(() => false)
+        const ok = await removeContainer(name)
         if (ok) {
           this.containerStates.delete(name)
           notifyContainerDestroyed(name)
@@ -173,13 +171,31 @@ export class ContainerLifecycle {
   }
 
   /**
+   * For a container that is to start: while it waits for room on the machine, removes what stands idle there, which
+   * would otherwise keep its place until its idle window ends. `waiting` is told as the wait starts and stops.
+   */
+  makeRoom(tell?: ContainerContext['onWaitForRoom']): { waiting: NonNullable<ContainerContext['onWaitForRoom']>; done: () => void } {
+    let timer: ReturnType<typeof setInterval> | undefined
+    const done = () => { clearInterval(timer); timer = undefined }
+    const waiting = (now: boolean, what?: 'slot' | 'disk') => {
+      done()
+      if (now) {
+        void this.sweepIdle(SWEEP_GRACE_FLOOR_MS)
+        timer = setInterval(() => void this.sweepIdle(SWEEP_GRACE_FLOOR_MS), MAKE_ROOM_EVERY_MS)
+      }
+      tell?.(now, what)
+    }
+    return { waiting, done }
+  }
+
+  /**
    * ADR-0049: idle teardown is mandatory, not an optimisation — a boundary
    * otherwise leaves a permanently-running container. Stops this install's
    * boundary containers that have no live run and no activity within `idleMs`.
    * ADR-0057 changed only what this keys by; the mechanism below is unchanged.
    *
    * Lists via the SAME scoped filters as removeOrphans' label branch
-   * (`scopedBoundaryLabelFilters`) so the two scans of "this install's boundary
+   * (`scopedBoundaryLabels`) so the two scans of "this install's boundary
    * containers" cannot drift apart — but only running containers (`docker ps`,
    * no `-a`), since a stopped container is already torn down.
    *
@@ -214,22 +230,18 @@ export class ContainerLifecycle {
       // teardown, so this listing no longer needs the handle for that — left
       // in the format string as the cheaper option over re-deriving it
       // elsewhere later.
-      const { stdout } = await dockerWithin([
-        'ps',
-        ...this.scopedBoundaryLabelFilters(),
-        '--format', `{{.Names}}\t{{.Label "${labelKey('agent')}"}}`,
-      ], DOCKER_SWEEP_TIMEOUT_MS)
+      const found = await containers().list({
+        labels: this.scopedBoundaryLabels(), show: [labelKey('agent')], timeoutMs: DOCKER_SWEEP_TIMEOUT_MS,
+      })
       const now = Date.now()
 
-      for (const line of stdout.trim().split('\n').filter(Boolean)) {
-        const [name] = line.split('\t')
-        if (!name) continue
+      for (const { name } of found) {
         const state = this.getOrCreateState(name)
         if (state.activeRuns > 0 || state.starting || state.stopping) continue
         if (now - state.lastActivity < SWEEP_GRACE_FLOOR_MS) continue
         if (now - state.lastActivity <= idleMs) continue
 
-        const stopPromise = dockerWithin(['rm', '-f', name], DOCKER_SWEEP_TIMEOUT_MS).then(() => true).catch(() => false)
+        const stopPromise = removeContainer(name)
         state.stopping = stopPromise.then(() => undefined)
         const ok = await stopPromise
         delete state.stopping

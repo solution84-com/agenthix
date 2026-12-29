@@ -42,17 +42,23 @@ flowchart TB
 | Thing | What it is |
 |---|---|
 | **HQ** | The organisation's own instance: its people, projects, agents and data ([ADR-0042](../../adr/adr-0042-hq-is-the-orgs-own.md)). One per organisation, on one machine |
-| **Site** | An Execution Site: where agents run and the projects' files are kept. HQ's machine always carries one, *HQ's site*; every other site is on a machine of its own |
+| **Site** | An Execution Site: where agents run and the projects' files are kept. HQ's machine always carries one, *HQ's site*; every other site is on one or more Linux machines of its own ([ADR-0240](../../adr/adr-0240-a-site-is-one-or-more-linux-machines-run-as-one-k3s-cluster.md)) |
 | **Relay** | A fleet member that carries file bytes between people's browsers and the sites assigned to it, and decides nothing: HQ checks who may open a file and signs a ticket, and the relay passes the bytes the site serves. Sites dial out to their relay and listen on nothing. **HQ's relay** is always there, on HQ's machine, and every site is on it today ([opening a file](../file-sharing/opening-files.md), [ADR-0153](../../adr/adr-0153-relays-carry-every-file-byte-and-hq-only-signs-tickets.md)). Not the model relay, which forwards a site's model requests |
 | **Machine** | A computer or virtual machine running a host service. It carries at most one HQ and at most one site ([ADR-0108](../../adr/adr-0108-a-machine-carries-at-most-one-hq-and-one-site.md)). Outside HQ's machine it carries a site or a relay, never both ([ADR-0154](../../adr/adr-0154-a-machine-carries-a-site-or-a-relay-never-both-outside-hqs.md)). A second organisation is a second machine |
+| **Computer** | A virtual machine on one of a site's Linux machines, which a project's agents share to build, run and test an app in ([computers.md](../../architecture/computers.md)) |
 | **Host service** | The one service on each machine that installs, upgrades, backs up, restores, moves and erases what runs there, holds the machine's capacity, and keeps agents off the machine itself. Nothing else has authority over the machine ([ADR-0107](../../adr/adr-0107-the-host-service-alone-holds-a-machines-authority.md)) |
 | **Fleet Console** | The fleet admins' screens for the whole fleet. It runs beside HQ by default, opens only on its own machine (bar remote access on a machine Agenthix Cloud runs), has no accounts and no authority of its own: it asks host services to act, and HQ passes each request on without being able to read it ([ADR-0109](../../adr/adr-0109-the-host-manager-is-a-site-that-signs-its-commands.md)) |
 
-**A site is named after its machine** — *office-server* — in the Fleet Console, in HQ and on the machine. When a site
-moves to another machine, or is restored onto one, it takes that machine's name. HQ's own site is shown with a tag,
+**A site has a name of its own**, which a fleet admin gives when they add it and can change later. It is the same in the
+Fleet Console, in HQ and on its machines, and it stays when the site moves or is restored onto another machine. No two
+sites have the same name. HQ's own site starts with its machine's name and is shown with a tag,
 *hq-box · HQ's site*. A name is a label only: machines are told apart and trusted by their fingerprints.
 
-**HQ's relay is named the same way**, tagged the same way: *hq-box · HQ's relay*. Where a file cannot be opened the
+**Teams run HQ on Linux.** A Mac is a solo setup: HQ and its one site in Docker, on that machine alone, without Computers
+([ADR-0244](../../adr/adr-0244-a-mac-runs-agenthix-in-docker-as-a-solo-setup.md)). It never joins a site with other
+machines, and moves to Linux by backup and restore.
+
+**HQ's relay is named after HQ's machine** and tagged the same way: *hq-box · HQ's relay*. Where a file cannot be opened the
 message names the site and the relay — "Files on hq-box · HQ's site can't be opened right now: hq-box · HQ's relay isn't
 answering" — so a stopped relay is not read as the machine being down.
 
@@ -98,6 +104,8 @@ in.
 - **Adding a site.** *Add a site* gives a one-time code; on the new machine, its machine admin runs
   `agenthix console connect <hq address> <code>`; the two compare the machine's fingerprint, and the fleet admin
   confirms. The site starts and takes part at once.
+- **Adding a machine to a site.** The site's page adds one the same way, with a code and a confirmation, and takes one
+  out again unless a project's files are on it. The machines must be on one network, where each reaches the others.
 - **Maintenance.** Each change is done now, or scheduled. From the moment it is scheduled, HQ tells the members whose
   work it affects; a few minutes before, it starts no new runs there and pauses those going; afterwards they carry on.
   An upgrade takes a backup first and is put back if what it upgraded does not come up healthy.

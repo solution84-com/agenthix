@@ -66,6 +66,11 @@ with **Create New API Key**.
 Your own OpenAI-compatible endpoint needs its **Address** and, if the server wants one, the key that server gives you;
 how you get it depends on the server.
 
+The address must be one that the site can reach, so never `localhost`. If the server runs on the site's own machine:
+
+- **On a Mac**, use `host.docker.internal`, such as `http://host.docker.internal:11434/v1`.
+- **On Linux**, a site can't reach servers on its own machines. Run the model on a machine outside the site, and use that machine's address.
+
 ## If a key is refused
 
 The form says the plain reason first: the key is wrong, the account has no credit, or the provider can't be reached.

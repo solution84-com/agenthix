@@ -49,7 +49,7 @@ vi.mock('../../../../server/modelRelay/relaySource', async importOriginal => {
 
 import { OpenCodeRuntime } from '../../OpenCodeRuntime'
 import { OpenCodeServers } from '../openCodeServers'
-import { ProcessRelay, dockerRelaySpawn } from '../openCodeRelay'
+import { ProcessRelay, containerRelaySpawn } from '../openCodeRelay'
 import { requireLandlock } from '../../landlockCheck'
 import { openCodeConnectionName } from '../openCodeConnection'
 import { OPENCODE_KEY_PLACEHOLDER } from '../openCodeConfig'
@@ -198,7 +198,7 @@ describe.skipIf(!available)('the OpenCode runtime in an agent container', () => 
 
     servers = new OpenCodeServers({
       spawnRelay: (name, handlers) => {
-        const relay = new ProcessRelay(dockerRelaySpawn(name), handlers)
+        const relay = new ProcessRelay(containerRelaySpawn(name), handlers)
         const start = relay.start.bind(relay)
         relay.start = (argv, env, port, timeoutMs) => {
           passwords.push(env.OPENCODE_SERVER_PASSWORD)

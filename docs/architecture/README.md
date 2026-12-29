@@ -34,8 +34,11 @@ flowchart LR
     EX -->|"approved hosts only, through a proxy: git over HTTPS"| GH["GitHub"]
     HM["Fleet Console: fleet admins' portal, 127.0.0.1 only"] <-->|"console link: commands signed and sealed to a host service"| HQ
     HSA["host service, on each machine"] <-->|"host link: the same commands, relayed unread"| HQ
-    HSA -->|"Docker"| SA
+    HSA -->|"Docker, or K3s on Linux"| SA
 ```
+
+**On Linux** a site and its containers run in a K3s cluster of one or more machines, and hq stays in Docker. **On a Mac**
+everything is in Docker, on that one machine ([container-runtime.md](container-runtime.md#on-a-cluster)).
 
 **Two applications run the organisation's work, and two more look after the machines.**
 
@@ -109,7 +112,7 @@ repository's `AGENTS.md` has the stack, the conventions and how to run them.
 | **Resolver** | The one module in hq that decides, for every model and voice call, the model via its provider, the runtime and what the cost belongs to |
 | **Ledger** | hq's append-only record of every call and its cost, kept against a billing profile |
 | **Agent's line** | The tasks started for one agent in a project, taken one at a time in the project's rank order. Work starts only by an explicit act: a person's Run, Run at… or an agent's Start, or an agent's tool |
-| **Machine** | A computer or virtual machine running a host service. It carries at most one site, named after it; outside hq's machine, a site or a relay, never both |
+| **Machine** | A computer or virtual machine running a host service. It carries at most one site, or is one of a site's machines; outside hq's machine, a site or a relay, never both |
 | **Relay** | A fleet member that carries the bytes of files between browsers and sites, and decides nothing. Today the one relay is **hq's relay**, on hq's machine ([files-and-relays.md](files-and-relays.md)). Not the site's model relay, nor hq relaying the Fleet Console's commands |
 | **Files address** | The origin a relay answers browsers on, apart from hq's own, with no session, so a file opened there cannot act as the person in hq |
 | **Ticket** | hq's signed permission for one stream of one file at one version, for one person, through one relay; five minutes long |
@@ -221,6 +224,7 @@ sequenceDiagram
 | [control-channel.md](control-channel.md) | How hq and a site connect, the messages they pass, how they read each other's data; how to add a method |
 | [storage-and-placement.md](storage-and-placement.md) | Whose storage exists, where it is on disk, which site holds it, how a run is sent there |
 | [container-runtime.md](container-runtime.md) | How a run gets a container and a harness, what it receives, what keeps it contained |
+| [computers.md](computers.md) | The virtual machines a project's agents share: where they run, who decides what, starting, saving and ending one, what it can reach, what it may push |
 | [identity-and-trust.md](identity-and-trust.md) | Every credential: who issues it, who holds it, what it allows, how it is checked |
 | [project-access.md](project-access.md) | Who sees a project's tasks and who has its work: the two checks and where each is asked, the two shapes of a task, held starts, what ends with a role |
 | [host-management.md](host-management.md) | The host service and the Fleet Console: adding a site, a machine that stops answering, hq's view of sites |

@@ -39,6 +39,43 @@ when a change reaches them:
   `AGENT_TEST_IMAGE`, `EXECUTOR_TEST_IMAGE`, `HOST_IMAGE`, `CONSOLE_IMAGE`) and read the skipped count. Docker Desktop
   on a Mac fails some of the site's tests that pass on Linux.
 
+**On the dev machine only, by hand** — the isolation suite, `tests/cluster/`, which proves on a real two-machine K3s
+cluster that a run and a Computer reach only what they may. No CI job runs it: it needs machines that can start virtual
+machines. Run it when a change reaches `host/src/cluster/`, `host/src/admission/`, `site/src/agents/cluster/`, core's
+`cluster/`, or the K3s or KubeVirt version:
+
+```bash
+node scripts/cluster/cluster.mjs up     # two virtual machines, 11 GB of memory while up (needs Lima)
+scripts/images/start-test-all.sh host                         # the signing check's image
+(cd tests/cluster && npm ci && npm test && npm run prove)     # prove: each guard left out must fail its own tests
+node scripts/cluster/cluster.mjs stop                         # or down, which deletes them
+```
+
+`tests/cluster/computer-heavy-work.test.ts` is left out of `npm test`: it builds hq and runs its browser tests on a real
+Computer, which needs a machine of 24 GB or more. The file says how to run it, and how to only measure a Computer's speed.
+A machine that is itself a virtual one, as on a Mac, makes a Computer several times slower: judge its speed on a server.
+
+What it downloads, the machines' system included, is kept in the checkout's `node_modules/.cache/cluster` (up to 2 GB). To keep
+it on another disk, name a folder there in `TEST_CLUSTER_DOWNLOADS`, and one for the machines in Lima's own `LIMA_HOME`. Make
+both first: when one is missing, as when its disk is not connected, the scripts stop and write nothing.
+
+**The install test on new machines**, by hand too, since CI has only one: `scripts/cluster/install.mjs`, from this
+checkout's images. Run the one whose part of the host service changed. Each takes 10 to 30 minutes and makes machines of
+its own, which it deletes once it passes. Run them, and the cluster above, one at a time, through the machine's queue if it
+has one. **Build and download first, as steps of their own**, so that the test, which needs
+most of the computer's memory, never holds it while it waits for a network. `--download`, beside any form, has the new
+machines download everything themselves instead, as a person's does: once for each release, and otherwise not:
+
+```bash
+scripts/images/start-test-all.sh host site-server agent executor         # and those the form of the test asks for
+node scripts/cluster/base.mjs                                            # the kept machine they are copied from, with every download in it
+node scripts/cluster/install.mjs --two             # a machine added, lost, taken out; hourly backups; restores
+node scripts/cluster/install.mjs --from-older-k3s  # an upgrade that moves K3s on both: when its version changes
+node scripts/cluster/install.mjs --first-lost      # the first machine is lost, and the Site restored on a new one
+node scripts/cluster/install.mjs --computers       # a project's secrets, from the Vault's switch to a command on a Computer
+node scripts/cluster/install.mjs --computer-leaves # a machine is taken out while a Computer with unsaved work runs on it
+```
+
 **What a change reaches.** `node scripts/affected.mjs <base>` names the modules, suites and image checks, a module's
 dependents too; any path it has not seen selects everything. *Checks* runs from it:
 

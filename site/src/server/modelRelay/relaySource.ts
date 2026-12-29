@@ -5,7 +5,7 @@
  * the site (containerNetwork.ts, ADR-0066), so its requests reach the site
  * from its own address on that network. The check compares the request's
  * source — the socket's peer, never a forwarded-for header — with that
- * address, read from Docker and kept per container. A mismatch reads the
+ * address, read from the runtime and kept per container. A mismatch reads the
  * address again (at most once a second), in case the container was recreated
  * under the same name, before it refuses.
  *
@@ -19,8 +19,7 @@
  * the request came from this machine and nothing about which container; the
  * token alone ties it to the turn.
  */
-import { dockerWithin } from '../../agents/runtime/containerLifecycle'
-import { agentNetworkName } from '../../agents/runtime/containerNetwork'
+import { containerAddress, forwardedByVm } from '../../agents/runtime/containers/addresses'
 
 export type SourceCheck = (containerName: string, remoteAddress: string | undefined) => Promise<boolean>
 
@@ -40,29 +39,6 @@ export function isLoopback(address: string): boolean {
   return address === '::1' || /^127\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(address)
 }
 
-/** The container's address on its own agent network, or null when it has none. */
-export async function readContainerAddress(containerName: string): Promise<string | null> {
-  try {
-    const { stdout } = await dockerWithin(['container', 'inspect', '--format', '{{json .NetworkSettings.Networks}}', containerName], INSPECT_TIMEOUT_MS)
-    const networks = JSON.parse(stdout.trim() || '{}') as Record<string, { IPAddress?: string }>
-    return networks[agentNetworkName(containerName)]?.IPAddress || null
-  } catch {
-    return null
-  }
-}
-
-/** Whether containers' requests reach this site through a virtual machine's port forwarder. */
-async function readForwarded(): Promise<boolean> {
-  if (process.env.SITE_CONTAINER_NAME) return false
-  if (process.platform !== 'linux') return true
-  try {
-    const { stdout } = await dockerWithin(['info', '--format', '{{.OperatingSystem}}'], INSPECT_TIMEOUT_MS)
-    return /docker desktop/i.test(stdout)
-  } catch {
-    return false
-  }
-}
-
 export type SourceCheckDeps = {
   containerAddress: (containerName: string) => Promise<string | null>
   forwardedByVm: () => Promise<boolean>
@@ -70,8 +46,8 @@ export type SourceCheckDeps = {
 }
 
 const defaultDeps: SourceCheckDeps = {
-  containerAddress: readContainerAddress,
-  forwardedByVm: () => (forwarded ??= readForwarded()),
+  containerAddress: name => containerAddress(name, INSPECT_TIMEOUT_MS),
+  forwardedByVm: () => (forwarded ??= forwardedByVm(INSPECT_TIMEOUT_MS)),
   now: Date.now,
 }
 

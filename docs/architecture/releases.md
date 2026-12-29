@@ -27,7 +27,9 @@ committed before the release. The rehearsal itself changes no file.
 2. The **candidate record** (the artifact `candidate`) holds the commit, its tree, and per part its key and two
    platform digests.
 3. *Install test* (`install-test.yml`) installs the candidate's amd64 images by digest and walks through the product in
-   a browser, so it proves the images the release ships; *Guide screenshots* captures the guide's screenshots and
+   a browser, so it proves the images the release ships. It runs twice: with the site's agents in a K3s cluster, as on
+   Linux, and in Docker, as on a Mac, on a runner that Docker describes as a Mac's own virtual machine does
+   (`scripts/install-test/dockers-own-machine.sh`). *Guide screenshots* captures the guide's screenshots and
    keeps them as the set the tag takes the release's screenshots from. When *Release* calls the release build, it has
    already captured them in the same run, before pinning the guide's pages, and the release build doesn't capture them
    again.
@@ -40,7 +42,8 @@ committed before the release. The rehearsal itself changes no file.
 its release branch. It checks the commit and the version, captures the guide's screenshots and pins
 them to the tag (committing and pushing the edit when there is one), runs the release build for that commit as a
 workflow it calls, runs host's and the site's container suites against the candidate's images
-(`.github/workflows/container-tests.yml`, failing on a test skipped as on one failed), then creates the tag and starts *Publish release* at it. A dry run on any branch does all of it but
+(`.github/workflows/container-tests.yml`, failing on a test skipped as on one failed), which prove what agents in
+Docker can't reach, then creates the tag and starts *Publish release* at it. A dry run on any branch does all of it but
 push, tag and publish. The steps are the [`releasing`](../../.agents/skills/releasing/SKILL.md) skill's.
 
 **The tag** runs *Publish release*, `.github/workflows/publish-images.yml`, which builds nothing and only publishes, in
