@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>B · A Site page with its machines</title>
+<style>
+/*
+ * VISUAL COMPANION DESIGN SYSTEM
+ *
+ * One stylesheet, three layers. Extend it in that order and never skip one:
+ *
+ *   1. Scale tokens     spacing, radius, type, fonts. Theme-independent.
+ *   2. Colour tokens    semantic roles (surface, text, accent, status), defined
+ *                       once for light and once for dark. Every text/background
+ *                       pair meets WCAG AA (4.5:1) in both themes.
+ *   3. Components       options, cards, callouts, tables, board layout, devices…
+ *                       They use layer-1 and layer-2 tokens only. No literal
+ *                       colours below the token blocks.
+ *
+ * Theme: theme-init.js always resolves <html data-theme="light|dark">. Any element
+ * can carry its own data-theme to pin a region (a "theme island"), and any wrapper
+ * can redefine colour tokens to brand a region (a "token scope").
+ *
+ */
+
+/* ===== 1. SCALE TOKENS ===== */
+:root {
+  --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+  --text-xs: 0.8rem;    /* smallest permitted text */
+  --text-sm: 0.9rem;
+  --text-md: 1rem;
+  --text-lg: 1.15rem;
+  --text-xl: 1.6rem;
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+  --radius-sm: 6px;
+  --radius: 10px;
+  --radius-lg: 14px;
+  --board-nav-width: 280px;
+}
+
+/* ===== 2. COLOUR TOKENS: LIGHT (default, and any [data-theme="light"] island) ===== */
+:root, [data-theme="light"] {
+  color-scheme: light;
+  --bg-primary: #f4f4f5;      /* page; input fields */
+  --bg-secondary: #ffffff;    /* raised surfaces: panels, cards, nav */
+  --bg-tertiary: #e8e8ec;     /* insets: headers, chips, image wells, hover */
+  --border: #c4c4cc;
+  --border-strong: #a1a1aa;
+  --text-primary: #18181b;    /* 17.7:1 on bg-secondary */
+  --text-secondary: #52525b;  /* 7.7:1 */
+  --text-tertiary: #63636b;   /* 4.9:1 on bg-tertiary; placeholders only */
+  --accent: #0b5fd6;          /* links, accent text, borders (5.8:1) */
+  --accent-hover: #0a52b8;
+  --accent-fill: #0b5fd6;     /* filled buttons and badges */
+  --on-accent: #ffffff;       /* text on accent-fill (5.8:1) */
+  --selected-bg: #e6efff;
+  --selected-border: #0b5fd6;
+  --success: #15803d;  --success-bg: #e8f6ec;  --success-text: #14532d;
+  --warning: #a15c07;  --warning-bg: #fff4dc;  --warning-text: #6b3d00;
+  --error:   #c42b1c;  --error-bg:   #fdecec;  --error-text:   #7f1d1d;
+  --info:    #0b5fd6;  --info-bg:    #e6efff;  --info-text:    #0b3f8a;
+  --device-bezel: #27272a;
+  --shadow: 0 4px 14px rgba(0, 0, 0, 0.08);
+}
+
+/* ===== 2. COLOUR TOKENS: DARK ===== */
+[data-theme="dark"] {
+  color-scheme: dark;
+  --bg-primary: #18181b;
+  --bg-secondary: #232328;
+  --bg-tertiary: #313138;
+  --border: #4a4a54;
+  --border-strong: #6b6b76;
+  --text-primary: #f4f4f5;    /* 14.2:1 on bg-secondary */
+  --text-secondary: #c8c8d0;  /* 9.4:1 */
+  --text-tertiary: #a8a8b3;   /* 5.5:1 on bg-tertiary */
+  --accent: #6aa6ff;          /* 6.3:1 on bg-secondary */
+  --accent-hover: #8cbaff;
+  --accent-fill: #2f6fe0;
+  --on-accent: #ffffff;       /* 4.7:1 on accent-fill */
+  --selected-bg: #1c2a44;
+  --selected-border: #6aa6ff;
+  --success: #4ade80;  --success-bg: #163222;  --success-text: #bbf7d0;
+  --warning: #fbbf24;  --warning-bg: #3a2a0a;  --warning-text: #fde68a;
+  --error:   #f87171;  --error-bg:   #3d1717;  --error-text:   #fecaca;
+  --info:    #6aa6ff;  --info-bg:    #1c2a44;  --info-text:    #c7dcff;
+  --device-bezel: #52525b;
+  --shadow: 0 4px 14px rgba(0, 0, 0, 0.4);
+}
+
+/* A pinned island re-resolves inherited text and paints its own ground,
+   so light text from a dark page never lands on a light island. */
+[data-theme]:not(:root) { color: var(--text-primary); background-color: var(--bg-primary); }
+
+/* ===== 3. BASE ELEMENTS ===== */
+body {
+  font-family: var(--font-sans);
+  font-size: 15px;
+  line-height: 1.55;
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  -webkit-font-smoothing: antialiased;
+}
+h2 { font-size: var(--text-xl); font-weight: 650; line-height: 1.25; margin-bottom: var(--space-2); letter-spacing: -0.01em; }
+h3 { font-size: var(--text-lg); font-weight: 600; line-height: 1.35; margin-bottom: 0.35rem; }
+h4 { font-size: 0.95rem; font-weight: 600; margin-bottom: 0.35rem; }
+p + p { margin-top: 0.6rem; }
+ul, ol { padding-left: 1.4rem; }
+li + li { margin-top: 0.2rem; }
+a { color: var(--accent); text-underline-offset: 2px; }
+a:hover { color: var(--accent-hover); }
+strong, b { font-weight: 600; }
+code, kbd {
+  font-family: var(--font-mono); font-size: 0.88em;
+  background: var(--bg-tertiary); color: var(--text-primary);
+  padding: 0.1em 0.35em; border-radius: 4px;
+}
+pre { background: var(--bg-tertiary); color: var(--text-primary); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 0.9rem 1rem; overflow-x: auto; margin: var(--space-3) 0; }
+pre code { background: none; padding: 0; }
+hr { border: none; border-top: 1px solid var(--border); margin: var(--space-5) 0; }
+
+.subtitle { color: var(--text-secondary); font-size: var(--text-md); margin-bottom: 1.75rem; max-width: 75ch; }
+.section { margin-bottom: 2.25rem; }
+.label { font-size: 0.75rem; font-weight: 600; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 0.6rem; }
+.muted { color: var(--text-secondary); }
+
+/* ===== 3. TABLES ===== */
+table { border-collapse: collapse; width: 100%; background: var(--bg-secondary); color: var(--text-primary); border: 1px solid var(--border); border-radius: var(--radius-sm); overflow: hidden; font-size: var(--text-sm); }
+th, td { text-align: left; padding: 0.6rem 0.85rem; border-bottom: 1px solid var(--border); vertical-align: top; }
+th { background: var(--bg-tertiary); font-weight: 600; font-size: 0.82rem; }
+tr:last-child td { border-bottom: none; }
+
+/* ===== 3. OPTIONS (A/B/C choices) ===== */
+.options { display: flex; flex-direction: column; gap: var(--space-3); }
+.option {
+  background: var(--bg-secondary); color: var(--text-primary);
+  border: 2px solid var(--border); border-radius: var(--radius-lg);
+  padding: var(--space-4) 1.25rem; cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+  display: flex; align-items: flex-start; gap: var(--space-4);
+}
+.option:hover { border-color: var(--accent); }
+.option.selected { background: var(--selected-bg); border-color: var(--selected-border); }
+.option .letter {
+  background: var(--bg-tertiary); color: var(--text-primary);
+  width: 1.9rem; height: 1.9rem; border-radius: 7px;
+  display: flex; align-items: center; justify-content: center;
+  font-weight: 650; font-size: var(--text-sm); flex-shrink: 0;
+}
+.option.selected .letter { background: var(--accent-fill); color: var(--on-accent); }
+.option .content { flex: 1; min-width: 0; }
+.option .content h3 { font-size: var(--text-md); margin-bottom: 0.2rem; }
+.option .content p { color: var(--text-secondary); font-size: var(--text-sm); margin: 0; }
+
+/* ===== 3. CARDS ===== */
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: var(--space-4); }
+.card {
+  background: var(--bg-secondary); color: var(--text-primary);
+  border: 2px solid var(--border); border-radius: var(--radius-lg);
+  overflow: hidden; cursor: pointer;
+  transition: border-color 0.15s ease, transform 0.15s ease, box-shadow 0.15s ease;
+}
+.card:hover { border-color: var(--accent); transform: translateY(-2px); box-shadow: var(--shadow); }
+.card.selected { border-color: var(--selected-border); background: var(--selected-bg); }
+.card-image { background: var(--bg-tertiary); aspect-ratio: 16/10; display: flex; align-items: center; justify-content: center; padding: var(--space-4); }
+.card-body { padding: var(--space-4) 1.1rem 1.1rem; }
+.card-body h3 { margin-bottom: var(--space-1); }
+.card-body p { color: var(--text-secondary); font-size: var(--text-sm); }
+
+/* ===== 3. MOCKUP CONTAINER ===== */
+.mockup { background: var(--bg-secondary); color: var(--text-primary); border: 1px solid var(--border); border-radius: var(--radius-lg); overflow: hidden; margin-bottom: var(--space-5); }
+.mockup-header { background: var(--bg-tertiary); padding: 0.55rem var(--space-4); font-size: var(--text-xs); font-weight: 600; color: var(--text-secondary); border-bottom: 1px solid var(--border); }
+.mockup-body { padding: var(--space-5); }
+
+/* ===== 3. SPLIT VIEW AND PROS/CONS ===== */
+.split { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-5); }
+.pros-cons { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-4); margin: var(--space-4) 0; }
+.pros, .cons { background: var(--bg-secondary); color: var(--text-primary); border: 1px solid var(--border); border-top-width: 3px; border-radius: var(--radius); padding: var(--space-4) 1.1rem; }
+.pros { border-top-color: var(--success); }
+.cons { border-top-color: var(--error); }
+.pros h4 { color: var(--success); }
+.cons h4 { color: var(--error); }
+.pros ul, .cons ul { font-size: var(--text-sm); }
+@media (max-width: 700px) { .split, .pros-cons { grid-template-columns: 1fr; } }
+
+/* ===== 3. CALLOUTS AND TAGS ===== */
+.callout { border: 1px solid var(--border); border-left-width: 4px; border-radius: var(--radius-sm); padding: var(--space-3) var(--space-4); margin: var(--space-3) 0; background: var(--bg-secondary); color: var(--text-primary); }
+.callout.info    { background: var(--info-bg);    color: var(--info-text);    border-color: var(--info); }
+.callout.success { background: var(--success-bg); color: var(--success-text); border-color: var(--success); }
+.callout.warning { background: var(--warning-bg); color: var(--warning-text); border-color: var(--warning); }
+.callout.error   { background: var(--error-bg);   color: var(--error-text);   border-color: var(--error); }
+.tag { display: inline-block; font-size: 0.75rem; font-weight: 600; line-height: 1.4; padding: 0.1rem 0.55rem; border-radius: 999px; background: var(--bg-tertiary); color: var(--text-primary); vertical-align: middle; white-space: nowrap; }
+.tag.accent  { background: var(--accent-fill); color: var(--on-accent); }
+.tag.info    { background: var(--info-bg);    color: var(--info-text); }
+.tag.success { background: var(--success-bg); color: var(--success-text); }
+.tag.warning { background: var(--warning-bg); color: var(--warning-text); }
+.tag.error   { background: var(--error-bg);   color: var(--error-text); }
+
+/* ===== 3. BUTTONS ===== */
+.btn, .mock-button {
+  display: inline-flex; align-items: center; gap: var(--space-2);
+  font: inherit; font-size: var(--text-sm); font-weight: 600; line-height: 1.2;
+  padding: 0.55rem 1.1rem; border-radius: 7px; cursor: pointer;
+  background: var(--bg-secondary); color: var(--text-primary); border: 1px solid var(--border-strong);
+}
+.btn:hover { border-color: var(--accent); }
+.btn.primary, .mock-button { background: var(--accent-fill); color: var(--on-accent); border-color: var(--accent-fill); }
+.mock-button.secondary { background: transparent; color: var(--text-primary); border-color: var(--border-strong); }
+.btn:disabled { opacity: 0.5; cursor: default; }
+
+/* ===== 3. PLACEHOLDER AND WIREFRAME ELEMENTS ===== */
+.placeholder { background: var(--bg-tertiary); color: var(--text-tertiary); border: 2px dashed var(--border-strong); border-radius: var(--radius-sm); padding: var(--space-6); text-align: center; font-weight: 500; }
+.mock-nav { background: var(--accent-fill); color: var(--on-accent); padding: var(--space-3) var(--space-4); display: flex; gap: var(--space-5); font-size: var(--text-sm); border-radius: var(--radius-sm) var(--radius-sm) 0 0; }
+.mock-sidebar { background: var(--bg-tertiary); color: var(--text-primary); padding: var(--space-4); min-width: 180px; }
+.mock-content { padding: var(--space-5); flex: 1; }
+.mock-input { background: var(--bg-primary); color: var(--text-primary); border: 1px solid var(--border-strong); border-radius: 7px; padding: 0.55rem 0.7rem; width: 100%; font: inherit; font-size: var(--text-sm); }
+.mock-input::placeholder { color: var(--text-tertiary); }
+
+/* ===== 3. DEVICE FRAMES (a product screen drawn inside a phone or browser) ===== */
+.device { background: var(--bg-secondary); color: var(--text-primary); border: 1px solid var(--border-strong); border-radius: var(--radius-lg); overflow: hidden; box-shadow: var(--shadow); display: flex; flex-direction: column; }
+.device-screen { flex: 1; min-height: 0; overflow-y: auto; padding: var(--space-4); }
+.device.phone { width: min(100%, 375px); aspect-ratio: 9 / 19.5; border: 10px solid var(--device-bezel); border-radius: 40px; }
+.device.browser { width: 100%; }
+.device-bar { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-2) var(--space-3); background: var(--bg-tertiary); color: var(--text-secondary); border-bottom: 1px solid var(--border); font-size: var(--text-xs); }
+.device-bar .url { flex: 1; background: var(--bg-primary); color: var(--text-secondary); border-radius: var(--radius-sm); padding: 0.2rem 0.6rem; }
+
+/* ===== 3. BOARD LAYOUT (left navigation between design boards) ===== */
+.board-layout { display: grid; grid-template-columns: var(--board-nav-width) minmax(0, 1fr); height: 100%; min-height: 0; background: var(--bg-primary); color: var(--text-primary); }
+body > .board-layout { height: 100vh; }
+.board-nav { background: var(--bg-secondary); color: var(--text-primary); border-right: 1px solid var(--border); overflow-y: auto; padding: var(--space-4) 0 var(--space-6); }
+.board-nav-header { padding: 0 var(--space-4) var(--space-3); margin-bottom: var(--space-2); border-bottom: 1px solid var(--border); }
+.board-nav-header h3 { margin: 0; }
+.board-nav-header p { margin: 0.15rem 0 0; font-size: var(--text-xs); color: var(--text-secondary); }
+.nav-group { padding: var(--space-1) 0; }
+.nav-group > summary, .nav-group-title {
+  list-style: none; cursor: pointer; user-select: none;
+  display: flex; align-items: center; gap: var(--space-2);
+  padding: var(--space-2) var(--space-4);
+  font-size: 0.75rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase;
+  color: var(--text-secondary);
+}
+.nav-group-title { cursor: default; }
+.nav-group > summary::-webkit-details-marker { display: none; }
+.nav-group > summary::after { content: '▾'; margin-left: auto; font-size: var(--text-xs); transition: transform 0.15s ease; }
+.nav-group:not([open]) > summary::after { transform: rotate(-90deg); }
+.nav-group > summary:hover { color: var(--text-primary); }
+.nav-item {
+  display: flex; align-items: center; gap: var(--space-2);
+  padding: 0.45rem var(--space-4) 0.45rem 1.25rem;
+  font-size: var(--text-sm); color: var(--text-primary); text-decoration: none;
+  border-left: 3px solid transparent; cursor: pointer;
+}
+.nav-item:hover { background: var(--bg-tertiary); color: var(--text-primary); }
+.nav-item.active { background: var(--selected-bg); border-left-color: var(--selected-border); font-weight: 600; color: var(--text-primary); }
+.nav-item .tag { margin-left: auto; }
+.nav-num { flex-shrink: 0; min-width: 1.5rem; height: 1.5rem; border-radius: var(--radius-sm); display: inline-flex; align-items: center; justify-content: center; font-size: 0.75rem; font-weight: 700; background: var(--bg-tertiary); color: var(--text-primary); }
+.nav-item.active .nav-num { background: var(--accent-fill); color: var(--on-accent); }
+.board-stage { min-width: 0; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; }
+.board-panel { display: none; flex: 1; padding: var(--space-6); }
+.board-panel.active { display: block; }
+.board-layout:not(.js-boards) .board-panel:first-of-type { display: block; } /* before JS runs */
+.board-split { display: grid; grid-template-columns: minmax(260px, 380px) minmax(0, 1fr); gap: var(--space-6); align-items: start; }
+.board-notes { color: var(--text-primary); }
+.board-notes p { color: var(--text-secondary); }
+.board-canvas { display: flex; justify-content: center; align-items: flex-start; gap: var(--space-5); flex-wrap: wrap; }
+.board-pager { position: sticky; bottom: 0; display: flex; align-items: center; justify-content: center; gap: var(--space-3); padding: var(--space-2) var(--space-4); background: var(--bg-secondary); color: var(--text-secondary); border-top: 1px solid var(--border); font-size: var(--text-sm); }
+@media (max-width: 760px) {
+  .board-layout { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); }
+  .board-nav { max-height: 38vh; border-right: none; border-bottom: 1px solid var(--border); }
+  .board-split { grid-template-columns: 1fr; }
+  .board-panel { padding: var(--space-4); }
+}
+
+/* ===== 3. THEME TOGGLE (frame header; usable on full documents too) ===== */
+.theme-toggle {
+  font: inherit; font-size: 0.75rem; line-height: 1;
+  color: var(--text-secondary); background: transparent;
+  border: 1px solid var(--border); border-radius: 999px;
+  padding: 0.3rem 0.65rem; cursor: pointer; white-space: nowrap;
+}
+.theme-toggle:hover { color: var(--text-primary); border-color: var(--border-strong); }
+
+
+.dia{display:flex;flex-direction:column;gap:var(--space-3);padding:var(--space-4);background:var(--bg-secondary);color:var(--text-primary);border:1px solid var(--border);border-radius:var(--radius-lg)}
+.row{display:flex;gap:var(--space-3);flex-wrap:wrap;align-items:stretch}
+.mach{flex:1 1 170px;border:2px solid var(--border-strong);border-radius:var(--radius);padding:var(--space-3);background:var(--bg-primary);color:var(--text-primary)}
+.mach h4{margin:0 0 var(--space-2)}
+.box{border:1px solid var(--border);border-radius:var(--radius-sm);padding:var(--space-1) var(--space-2);margin:var(--space-1) 0;background:var(--bg-tertiary);color:var(--text-primary);font-size:var(--text-sm)}
+.box.hq{border-color:var(--accent)}
+.box.comp{border-color:var(--warning)}
+.site{border:2px solid var(--accent);border-radius:var(--radius-lg);padding:var(--space-3);background:var(--bg-tertiary);color:var(--text-primary)}
+.arrow{text-align:center;color:var(--text-secondary);font-size:var(--text-sm)}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:var(--space-3);margin-top:var(--space-3)}
+.fact{border:1px solid var(--border);border-radius:var(--radius);padding:var(--space-3);background:var(--bg-secondary);color:var(--text-primary)}
+.fact h4{margin:0 0 var(--space-1)}
+.fact p{margin:0;font-size:var(--text-sm)}
+.bars{display:flex;flex-direction:column;gap:var(--space-2);margin:var(--space-2) 0}
+.bar{display:flex;align-items:center;gap:var(--space-2);font-size:var(--text-sm)}
+.bar span.l{width:10em;flex:none}
+.bar .fill{height:18px;border-radius:var(--radius-sm);background:var(--accent-fill)}
+.bar .fill.c{background:var(--warning)}
+.lay{flex:1 1 230px;border:1px solid var(--border);border-radius:var(--radius);padding:var(--space-3);background:var(--bg-secondary);color:var(--text-primary)}
+.lay h4{margin:0 0 var(--space-2)}
+.stack{border:2px solid var(--border-strong);border-radius:var(--radius-sm);padding:var(--space-2);margin-top:var(--space-1);background:var(--bg-primary);color:var(--text-primary);font-size:var(--text-sm)}
+.stack.comp{border-color:var(--warning)}
+.lay ul{font-size:var(--text-sm);padding-left:1.2em;margin:var(--space-2) 0 0}
+
+body{margin:0} .board-panel.active{display:block}
+</style>
+<script>{const r=document.documentElement;if(!r.dataset.theme){try{if(matchMedia('(prefers-color-scheme: dark)').matches)r.dataset.theme='dark'}catch(e){}}}</script>
+</head><body>
+<p style="padding:12px 24px 0;margin:0"><a href="README.md">All boards</a></p>
+<section class="board-panel active" data-board="site-page" data-title="B · Fleet Console Site page">
+      <div class="board-notes" style="max-width:none">
+        <div class="label">Screens · B · Fleet Console · <span class="tag success">Agreed (the owner, 22 Dec)</span></div>
+        <h2>A Site's page, with its machines</h2>
+        <div class="device browser">
+          <div class="device-bar"><span class="url">Fleet Console · Sites · Home</span></div>
+          <div class="device-screen">
+            <h3 style="margin-top:0">Home <span class="tag warning">Changed</span></h3>
+            <p class="muted">A Site is named for itself, not for a machine. Today the page is named after its machine.</p>
+            <div class="facts">
+              <div class="fact"><h4>Runs <span class="tag warning">Changed</span></h4><p>Now 3 of 12 at once, across 3 machines</p></div>
+              <div class="fact"><h4>Version <span class="tag success">Reused</span></h4><p>Running 0.3.0 · planned: none</p></div>
+              <div class="fact"><h4>Backups <span class="tag warning">Changed</span></h4><p>Every hour · last 10:00 · kept on another machine. See board E</p></div>
+              <div class="fact"><h4>Health <span class="tag warning">Changed</span></h4><p>The Site's verdict; each machine's figures move to Machines</p></div>
+              <div class="fact"><h4>Protections <span class="tag success">Reused</span></h4><p>What agents can reach</p></div>
+              <div class="fact"><h4>System <span class="tag success">Reused</span></h4><p>Kernel, sandbox</p></div>
+              <div class="fact"><h4>Notify <span class="tag success">Reused</span></h4><p>Who is told</p></div>
+            </div>
+            <h3>Machines <span class="tag accent">New</span></h3>
+            <table>
+              <tr><th>Machine</th><th>Health</th><th>Room</th><th>Can run Computers</th><th>Computers</th></tr>
+              <tr><td>box-1 · Linux · x86-64</td><td><span class="tag success">Fine</span></td><td>CPU 30% · memory 9 of 24 GB · disk 180 GB free</td><td>Yes · 2 running</td><td><span class="tag success">On</span> <button class="mock-button secondary">Turn off</button></td></tr>
+              <tr><td>box-2 · Linux · x86-64</td><td><span class="tag success">Fine</span></td><td>CPU 55% · memory 20 of 64 GB · disk 1.2 TB free</td><td>Yes · 1 running</td><td><span class="tag success">On</span> <button class="mock-button secondary">Turn off</button></td></tr>
+              <tr><td>cloud-3 · Linux VPS · x86-64</td><td><span class="tag success">Fine</span></td><td>CPU 20% · memory 3 of 8 GB · disk 60 GB free</td><td>No: no hardware virtualisation. See board D</td><td>—</td></tr>
+            </table>
+            <p class="muted">Projects' home machines are not listed per project here or in hq; a fleet admin sees only how many projects each machine is home to, on the machine's own page.</p>
+            <button class="mock-button">Add a machine to this Site</button>
+            <div class="stack" style="margin-top:var(--space-2)"><strong>Add a machine to Home</strong> <span class="tag accent">New</span><br>Run this on the new machine. It joins Home and appears here when it answers. <code>agenthix join …</code> <button class="mock-button secondary">Copy</button><br><span class="muted">The command checks, and says what's missing: Linux with kernel 6.12 or later, and the same processor type as the Site's machines (x86-64 or ARM64). <span class="tag warning">Changed</span> A Mac's Site refuses: a Mac is a solo setup and never shares a Site with other machines (the owner, 22 Dec).</span></div>
+          </div>
+        </div>
+        <div class="callout info">The first design's "Run Computers on a machine with hq or a site?" risk confirm is <span class="tag warning">Changed</span>: Computers are now on by default, with this per-machine switch to turn them off.</div>
+      </div>
+    </section>
+</body></html>
