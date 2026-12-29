@@ -9,6 +9,7 @@ const part = vi.hoisted(() => ({ readers: new Map<string, Set<string>>() }))
 
 vi.mock('wasp/server', async importOriginal => ({ ...(await importOriginal<typeof import('wasp/server')>()), prisma: {} }))
 vi.mock('../../../agents/dispatchService', () => ({}))
+vi.mock('../../../computers/settings', () => ({ withheldComputerTools: vi.fn(async () => []) }))
 vi.mock('../../../sessions/siteRuntimeStore', () => ({}))
 vi.mock('../../work/boundaries', async importOriginal => ({
   ...(await importOriginal<typeof import('../../work/boundaries')>()),

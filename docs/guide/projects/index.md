@@ -24,3 +24,4 @@ These pages use a project on **HQ**, your organisation's home in Agenthix, and t
 12. [Conversations with other people](shared-conversations.md): members and admins, homes, what each person sees, and which model answers.
 13. [Comments](comments.md): point at part of a file or artefact and send it to an agent. Comments on a task are in [Tasks](tasks.md#comments).
 14. [Live previews](live-previews.md) (not available yet): see the app an agent is building run beside the conversation, with its services, packages and secrets.
+15. [Computers](computers.md): isolated machines a project's agents build, run and test an app on, and where you open the app they run.

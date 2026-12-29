@@ -107,7 +107,8 @@ is about GitHub.
 
 ## Live previews
 
-**Live previews are not available yet.** When they are, an agent can run the app it is building so you see it working beside the conversation. A live preview belongs to a branch of a
+To see an app an agent is building run today, ask for it on a [Computer](computers.md#open-an-app-that-runs-on-it): it opens in a
+browser tab. **Live previews**, which will show it beside the conversation without a Computer, are not available yet. A live preview belongs to a branch of a
 code workspace, or to `main`, and opens from **Live preview** in the workspace view. See [Live previews](live-previews.md) for
 opening one, working with the agent while it runs, services, install scripts, secrets and who may do what.
 

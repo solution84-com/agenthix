@@ -51,6 +51,11 @@ instructions, and that if none of those does it, it says it can't rather than se
 Searching grants nothing. The caller gives the index only the tools the agent may use, so a tool at Never is never
 found.
 
+In a conversation the search also names, at most three, the tools that only the reply's background work has
+(`backgroundWorkTools.ts`), marked *Background work only* and never run from the reply. What a conversation's part may be
+told of is decided apart from what a reply there may call (`namedInPart` in `coordinator/partTools.ts`): naming a tool
+reads nothing, but one that reads what is one person's alone is not named where others read.
+
 ## use_tool
 
 `use_tool` takes a tool's `name` and `input`, and the input may come as JSON text. It is the call of the tool it

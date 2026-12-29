@@ -106,6 +106,33 @@ describe('the tool search is cut as the offer is', () => {
   })
 })
 
+describe("a tool only its background work has", () => {
+  const finds = async (part: typeof shared, asked: { name: string; input: object }) => {
+    const call = vi.fn(async (_c: unknown, _a: unknown, o: { notNamed?: (name: string) => boolean }): Promise<ToolCallOutcome> => (
+      { status: 'done', operationId: 'op', result: { named: ['preview_computer_app', 'start_computer', 'artefact_new', 'recall', 'read_anything'].filter(n => !o.notNamed?.(n)) } }
+    ))
+    return { call, outcome: await toolsForPart({ toolsFor: async () => [], call }, part).call(capability, { id: 'c1', ...asked }, options) }
+  }
+
+  it('is named by the search in every part, but one that reads what is one person\'s alone, or that nobody placed', async () => {
+    const search = { name: 'find_tools', input: { query: 'open a preview' } }
+    expect((await finds(shared, search)).outcome).toMatchObject({ result: { named: ['preview_computer_app', 'start_computer', 'artefact_new'] } })
+    expect((await finds(samAlone, search)).outcome).toMatchObject({ result: { named: ['preview_computer_app', 'start_computer', 'artefact_new', 'recall'] } })
+  })
+
+  it('is still never run from the reply, which is told to start the work', async () => {
+    for (const asked of [{ name: 'preview_computer_app', input: { port: '3000' } }, { name: 'use_tool', input: { name: 'preview_computer_app', input: { port: '3000' } } }]) {
+      const { call, outcome } = await finds(samAlone, asked)
+      expect(outcome).toMatchObject({ status: 'refused', reason: expect.stringContaining('start the work') })
+      expect(call).not.toHaveBeenCalled()
+    }
+  })
+
+  it('is refused as before when no turn finds it', async () => {
+    expect((await finds(samAlone, { name: 'computer_in_use', input: {} })).outcome).toEqual({ status: 'refused', reason: `computer_in_use ${NOT_PLACED}` })
+  })
+})
+
 describe('a main-conversation turn hands off, never reads', () => {
   it('withholds what a call read from a place some reader cannot access, and says why', async () => {
     const read: ToolCallOutcome = { status: 'done', operationId: 'op-1', result: SECRET, sourcePlaces: [PAYMENTS] }

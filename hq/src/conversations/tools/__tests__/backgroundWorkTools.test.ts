@@ -15,6 +15,8 @@ import type { ToolOperationRows } from '../operationRows'
 import { ALL_CONTROL_PLANE_TOOLS } from '../../../server/controlplane/toolSchemas'
 import { isTurnTool } from '../../../server/controlplane/turnCaller'
 import { conversationTools } from '../../work/registry'
+import { toolsForPart } from '../../coordinator/partTools'
+import { partFilterFrom } from '../../members/parts'
 import { turnCapability } from '../../../server/controlplane/__tests__/turnFixtures'
 
 // The two tools that start work, offered where the test says; the conversation's other tools read the database.
@@ -46,14 +48,14 @@ const rows: ToolOperationRows = {
 let call: ReturnType<typeof vi.fn<(name: string, capability: TurnCapability, args: unknown) => Promise<unknown>>>
 let ask: ReturnType<typeof vi.fn<(input: AskInput) => Promise<ToolCallOutcome>>>
 let adapter: ReturnType<typeof createToolAdapter>
-const options = (notOffered?: (name: string) => boolean) => ({
-  waitLimitMs: 50, signal: new AbortController().signal, mailbox: { operationSettled: () => {} }, ...(notOffered ? { notOffered } : {}),
+const options = (notNamed?: (name: string) => boolean) => ({
+  waitLimitMs: 50, signal: new AbortController().signal, mailbox: { operationSettled: () => {} }, ...(notNamed ? { notNamed } : {}),
 })
 const permissions = (tools: { name: string; state: 'always' | 'ask' | 'never' }[]) => ({
   bypassed: false, allowedTools: tools, allowedBashPatterns: [], neverTools: tools.filter(t => t.state === 'never').map(t => t.name),
 })
-const find = async (capability: TurnCapability, query: string, notOffered?: (name: string) => boolean) => {
-  const outcome = await adapter.call(capability, { id: 'f1', name: 'find_tools', input: { query } }, options(notOffered))
+const find = async (capability: TurnCapability, query: string, notNamed?: (name: string) => boolean) => {
+  const outcome = await adapter.call(capability, { id: 'f1', name: 'find_tools', input: { query } }, options(notNamed))
   return (outcome as { result: FindToolsAnswer }).result
 }
 const names = (answer: FindToolsAnswer) => answer.tools.map(t => t.name)
@@ -131,7 +133,13 @@ describe("find_tools finds the background work's tools", () => {
     expect(of(turnCapability({ home: 'TASK', projectId: 'p1', taskId: 't1' }))).toContain('ask_agent')
   })
 
-  it('finds none the part is not offered', async () => {
+  it("finds a Computer's preview from a conversation with one person, as it does from a task's thread", async () => {
+    const mine = partFilterFrom(null, new Map([['u1', new Set<string>()]]), async () => new Map())
+    const outcome = await toolsForPart(adapter, mine).call(turnCapability(), { id: 'f1', name: 'find_tools', input: { query: 'open a preview of the app running on a computer' } }, options())
+    expect(names((outcome as { result: FindToolsAnswer }).result)).toContain('preview_computer_app')
+  })
+
+  it('finds none the part may not be told of', async () => {
     expect(names(await find(turnCapability(), ARTEFACT, name => name === 'artefact_new'))).not.toContain('artefact_new')
   })
 

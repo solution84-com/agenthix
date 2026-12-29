@@ -92,6 +92,8 @@ Agenthix, not for its developers. The rule for when an entry is written is in
 - **Importing an agent from a file that isn't a readable ZIP archive says so**, instead of a server error. An archive in the ZIP64 format is refused; make it again as a plain ZIP.
 - **A request leaves Needs you as soon as it is answered or replaced**, for everyone it went to. Some stayed until the list was next opened, and Home could count one the list no longer showed.
 - **A tool request from a message in a task's session is listed under Needs you** until it is answered. It used to disappear at once unless the task itself was waiting too.
+- **In a conversation, an agent finds what its background work can do**: make an artefact, run a workflow, set up a routine or
+  use a Computer. It used to say that it couldn't, unless the conversation was a task's.
 - **A failure says who failed.** “HQ did not answer” is said only when it didn't; a refusal, something that is gone and HQ's own error each say so.
 - **Losing the connection to HQ while you save keeps the page and what you typed**, and says so where you pressed. Signing out works with HQ away too.
 - **A failure in a conversation is in plain words and goes once it is over**, so no **Try again** is left that does nothing.

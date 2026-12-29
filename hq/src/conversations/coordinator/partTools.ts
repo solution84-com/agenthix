@@ -19,7 +19,8 @@ import type { LeadToolDefinition, ToolAdapter, ToolCallOutcome } from '../contra
 import { othersReadPart, type PartFilter } from '../members/parts'
 import { unwrapUseTool } from '../tools/foldedTools'
 import { ANSWER_APPROVAL } from '../tools/toolNames'
-import { readsOf } from '../tools/toolReads'
+import { backgroundOnlyRefusal, foundFromTurn, STARTERS } from '../tools/backgroundWorkTools'
+import { readsOf, runReadsOf } from '../tools/toolReads'
 import { reachOfCall } from '../tools/partReach'
 import { OUTSIDE_PART, withinPlaces } from '../placesRead'
 import { ControlPlaneError } from '../../server/controlplane/types'
@@ -42,6 +43,17 @@ export function notInPart(tool: string, part: PartFilter): string | null {
   return null
 }
 
+/**
+ * Whether a turn in this part may be told of a tool that only its background work has. Naming one reads nothing, and the
+ * work that has it is held to its own place. One nobody placed, or that reads what is one person's alone where others
+ * read, stays unnamed.
+ */
+export function namedInPart(tool: string, part: PartFilter): boolean {
+  if (part.all) return true
+  const reads = runReadsOf(tool)
+  return reads !== null && !(othersReadPart(part) && (reads === 'asker' || NOT_WHERE_OTHERS_READ.has(tool)))
+}
+
 /** The tools a turn in this part is shown. */
 export function offeredInPart<T extends Pick<LeadToolDefinition, 'name'>>(tools: readonly T[], part: PartFilter): T[] {
   return tools.filter(t => notInPart(t.name, part) === null)
@@ -59,6 +71,7 @@ export async function outcomeForPart(outcome: ToolCallOutcome, part: PartFilter)
 export function toolsForPart(tools: ToolAdapter, part: PartFilter): ToolAdapter {
   if (part.all) return tools
   const notOffered = (name: string) => notInPart(name, part) !== null
+  const notNamed = (name: string) => !namedInPart(name, part)
   return {
     ...tools,
     toolsFor: async capability => offeredInPart(await tools.toolsFor(capability), part),
@@ -67,12 +80,12 @@ export function toolsForPart(tools: ToolAdapter, part: PartFilter): ToolAdapter 
     async call(capability, asked, options) {
       const name = unwrapUseTool(asked).name
       const refusal = notInPart(name, part)
-      if (refusal) return { status: 'refused', reason: refusal }
+      if (refusal) return { status: 'refused', reason: readsOf(name) === null && foundFromTurn(name) && namedInPart(name, part) ? backgroundOnlyRefusal(name, STARTERS) : refusal }
       const reach = await reachOfCall(name, part)
       // The tool search answers from the turn's offer: it is told what this part is not offered.
       let outcome: ToolCallOutcome
       try {
-        outcome = await withinPlaces(reach, () => tools.call(capability, asked, { ...options, notOffered }))
+        outcome = await withinPlaces(reach, () => tools.call(capability, asked, { ...options, notOffered, notNamed }))
       } catch (err) {
         // A conversation tool that does not turn the control plane's refusal into its own words is refused here.
         if (err instanceof ControlPlaneError && err.message.endsWith(OUTSIDE_PART)) return { status: 'refused', reason: err.message }
