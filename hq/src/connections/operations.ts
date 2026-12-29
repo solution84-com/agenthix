@@ -4,6 +4,7 @@
  * own connections only — no one, an admin included, sees or changes another's.
  */
 import { releaseConnection } from '../projects/holder/assign'
+import { withdrawAskedThrough } from '../questions/settle'
 import { HttpError, prisma } from 'wasp/server'
 import type { GetMyConnections, CreateConnection, ChangeConnectionPermissions, RenewConnection, RevokeConnection } from 'wasp/server/operations'
 import {
@@ -172,6 +173,7 @@ export const revokeConnection: RevokeConnection<{ id: string }, ConnectionView> 
     ? row
     : await prisma.personConnection.update({ where: { id: row.id }, data: { revokedAt: new Date() } })
   await releaseConnection(row.id)
+  await withdrawAskedThrough({ connectionId: row.id })
   const [view] = await toViews(userId, [updated])
   return view
 }

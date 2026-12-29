@@ -8,7 +8,6 @@ import { whereHqRunsLine } from './whereHqRuns'
 import { BRANDING } from '@agenthix/core'
 import { useFeature } from '../../../features/useFeature'
 
-const built = (at: string) => new Date(at).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
 
 function diagnosticsLine(d: { errorsLast24h: number; sitesWithLogs: number }): string {
   const errors = d.errorsLast24h === 0 ? 'No errors in the last 24 hours' : `${plural(d.errorsLast24h, 'error')} in the last 24 hours`
@@ -52,7 +51,7 @@ function InfrastructureOverview() {
         <OrgEntryRow
           to="/admin/infrastructure/hq"
           title="Version"
-          line={version ? `Agenthix ${version.version} · built ${built(version.built)}` : 'Loading…'}
+          line={version ? `Agenthix ${version.version}` : 'Loading…'}
         />
         <OrgEntryRow
           to="/admin/infrastructure/hq"

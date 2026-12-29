@@ -71,6 +71,7 @@ import { registerTaskOperationListener } from '../conversations/work/tasks'
 import { registerRunResultListener } from './controlplane/runResults'
 import { registerWorkerRunListener } from '../conversations/work/workers'
 import { registerAnswerRunListener } from '../conversations/agentConversations/answers'
+import { wakeWaiting } from '../conversations/agentConversations/wake'
 import { reconcileSiteWork } from '../conversations/work/reconcile'
 import { onSiteReconciled } from '../agents/reconcileService'
 import { refreshRunsOfSite } from '../workflows/runsEvents'
@@ -385,6 +386,8 @@ export const setupServer: ServerSetupFn = async ({ app }) => {
   // reading ONLINE is a leftover from the previous process, and leaving it
   // would have dispatch route work to a site that is not there.
   await markAllOfflineAtBoot()
+  // A task whose answer came just before hq stopped carries on; its run is held until its site connects.
+  void wakeWaiting().catch(err => logger.error(`Could not look for tasks whose answer has come: ${err instanceof Error ? err.message : String(err)}`))
 
   whenWaspHttpServerReady('Execution Site channel', server => {
     startSiteChannel(server)

@@ -15,6 +15,7 @@ import { OnBehalfOfLostAccessError } from '../projects/taskOnBehalfOf'
 import { NOTHING_STARTS_WHEN_CLOSED } from '../projects/closedProject'
 import { RunPersonLostAccessError, TaskOwnerUnreadError, TaskRewordedError } from '../agents/taskExecutionReasons'
 import { SessionClosedError } from '../sessions/closedSession'
+import { SiteUnreachableError } from '../sites/siteUnreachable'
 import { runFailureAdvice, type Advice } from './errorAdvice'
 import { recordError } from './recordedErrors'
 
@@ -77,6 +78,8 @@ export async function reachingSite<T>(call: () => Promise<T>): Promise<T> {
 
 function refusalOf(err: unknown): { advice: Advice; detail: string | null } | null {
   if (err instanceof TaskRewordedError || err instanceof TaskOwnerUnreadError) return null
+  // It waits, whichever step before the run is handed over was the one to find its site away.
+  if (err instanceof SiteUnreachableError && !err.revoked) return null
   if (err instanceof OnBehalfOfLostAccessError) return { advice: REFUSALS['refused-lost-access'], detail: null }
   if (err instanceof RunPersonLostAccessError) return { advice: REFUSALS['refused-starter-lost-access'], detail: null }
   if (err instanceof SessionClosedError) return { advice: REFUSALS['refused-closed-conversation'], detail: null }

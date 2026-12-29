@@ -64,6 +64,13 @@ export const DISPATCH_DECLINED_REASON = 'the dispatch found nothing to run — l
 export const LOST_ACCESS_REASON =
   'the person this task is done on behalf of can no longer work in its project — a project admin must choose someone else'
 
+/** A stored reason as it is read out: anyone who works in the project may choose the owner, which the stored words don't say. */
+export function reasonAsRead(reason: string | null): string | null {
+  return reason === LOST_ACCESS_REASON
+    ? 'the person this task is done on behalf of can no longer work in its project. Someone who works in it must choose another owner'
+    : reason
+}
+
 /**
  * The stored RUN_BLOCKED reason of a start held because someone who can't see the project's work changed what the task
  * says, and no member has read it since (projects/taskWords.ts). Who did is named when it is read.

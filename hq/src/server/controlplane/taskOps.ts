@@ -16,6 +16,7 @@ import { callerUserId, ControlPlaneError, type CallerContext } from './types'
 import { actingAgentId } from './authorize'
 import { loadTaskScoped } from './taskScoped'
 import { projectsVisibleToRun } from './runProjectScope'
+import { reasonAsRead } from '../../agents/taskExecutionReasons'
 import { readToolTask, toolBlockers, toolMilestone } from './taskToolShapes'
 import { milestonesShown } from '../../projects/planning/shownPointers'
 import { taskCommentsForAgent } from '../../agents/taskCommentsForRun'
@@ -98,7 +99,7 @@ export async function getTaskDetailsOp(ctx: CallerContext, args: { taskId: strin
     // Where it is in the plan: its type and column, so its task state (adr-0174); what an agent is doing with it is
     // its execution state, set by the system.
     type: place.type, typeId: task.typeId, column: place.column, columnId: task.columnId, state: task.state,
-    executionState: place.executionState, runStateReason: seesWork ? task.runStateReason : null,
+    executionState: place.executionState, runStateReason: seesWork ? reasonAsRead(task.runStateReason) : null,
     // The columns update_task may move it to, in its type's order.
     typeColumns: columns.map(c => ({ columnId: c.id, name: c.name, state: c.state, ...(c.defaultForState ? { defaultForState: true } : {}) })),
     labels: task.labels, createdAt: task.createdAt, updatedAt: task.updatedAt,

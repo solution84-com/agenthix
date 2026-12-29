@@ -15,9 +15,11 @@
  *   across places is ever given, whatever its stored state (askState.ts).
  */
 import { startedForAPerson } from '../../agents/agentLineOrder'
+import type { Prisma, TaskState } from '@prisma/client'
 import { prisma } from 'wasp/server'
 import { agentAskFailureOf } from '@agenthix/core'
 import type { RunStatusEvent } from '@agenthix/core'
+import { notifyBoardsOfTasks } from '../../projects/boardNotify'
 import { withExecutionState } from '../../projects/executionState'
 import { ANSWER_WAITS, WAITING_FOR_ANSWER_REASON, WAITING_FOR_PERSON_REASON } from '../../agents/taskExecutionReasons'
 import { answersToGive, awaitsPeople, claimAnswers, markGiven } from '../../questions/askedInRun'
@@ -42,6 +44,26 @@ export async function answersAwaitedBy(taskId: string, e: Pick<RunStatusEvent, '
 }
 
 /**
+ * Whether the task was moved to Done, or back to Backlog, after the run that asked began. One that was run while it was
+ * there, and stayed, is still at work.
+ */
+async function putAside(taskId: string, task: { state: TaskState; doneAt: Date | null; runId: string | null }): Promise<boolean> {
+  if (task.state !== 'DONE' && task.state !== 'BACKLOG') return false
+  const run = task.runId ? await prisma.runResult.findUnique({ where: { runId: task.runId }, select: { createdAt: true } }) : null
+  if (!run) return false
+  if (task.state === 'DONE') return task.doneAt !== null && task.doneAt >= run.createdAt
+  const moves = await prisma.taskActivity.findMany({ where: { taskId, kind: 'MOVED', createdAt: { gte: run.createdAt } }, select: { detail: true } })
+  const left = moves.flatMap(m => (m.detail as { fromColumnId?: string | null }).fromColumnId ?? [])
+  return (await prisma.typeColumn.count({ where: { id: { in: left }, state: { not: 'BACKLOG' } } })) > 0
+}
+
+/** Every task that waits for an answer, looked at again: a stop of hq between an answer and its wake leaves one waiting for nothing. */
+export async function wakeWaiting(where: Prisma.TaskWhereInput = {}): Promise<void> {
+  const waiting = await prisma.task.findMany({ where: { ...where, runState: 'RUN_BLOCKED', runStateReason: { in: [...ANSWER_WAITS] } }, select: { id: true } })
+  for (const t of waiting) await wakeIfAnswered(t.id, false)
+}
+
+/**
  * Starts the task again once none of its asks, nor a person's question that holds it up, is open. `waitForStart`: false
  * for a person's press, which is done once the task is in line. Best effort: a failure leaves the task waiting, and is
  * logged.
@@ -62,11 +84,12 @@ export async function wakeIfAnswered(taskId: string, waitForStart = true): Promi
       return
     }
     if (!first && people === 'none') return
-    const task = await prisma.task.findUnique({ where: { id: taskId }, select: { assignedAgent: true, archived: true, runStartedBy: true, runOnBehalfOfUserId: true } })
+    const task = await prisma.task.findUnique({ where: { id: taskId }, select: { assignedAgent: true, archived: true, runStartedBy: true, runOnBehalfOfUserId: true, state: true, doneAt: true, runId: true } })
     if (!task) return
-    if (!task.assignedAgent || task.archived) {
-      // Its agent was taken off, or it was archived, while it waited: nothing carries on, and the next run is given what was said.
+    if (!task.assignedAgent || task.archived || (await putAside(taskId, task))) {
+      // Its agent was taken off, or it was archived or put aside, while it waited: nothing carries on, and the next run is given what was said.
       await prisma.task.updateMany({ where: { id: taskId, runState: 'RUN_BLOCKED', runStateReason: { in: [...ANSWER_WAITS] } }, data: withExecutionState({ runState: 'RUN_NONE', runStateReason: null }) })
+      await notifyBoardsOfTasks([taskId])
       return
     }
     // For the person of the run that asked: an ask says who, and a waiting task still holds it from that run's claim.

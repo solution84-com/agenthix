@@ -24,6 +24,7 @@ import { nextPlaceNumber } from './placeNumber'
 import { placeData, rankAtEnd, resolveNewTaskPlace } from './taskPlace'
 import { notifyBoardsOfTasks, notifyMilestones } from './boardNotify'
 import { deletedTaskNotices } from '../notifications/taskNotices'
+import { clearQuestionNotices } from '../questions/notice'
 import { TASK_KIND_INCLUDE } from './taskWire'
 import { recordMilestoneMove } from './planning/milestoneActivity'
 import { checkedOperational, holdToJoin, type CheckedMilestoneId } from './planning/milestones'
@@ -206,13 +207,19 @@ export async function deleteTask(taskId: string) {
     const fallbackSiteId = await resolveSiteIdForTask(taskId).catch(() => null)
     await deleteTaskSessionsOnSites({ taskId }, fallbackSiteId)
   }
+  // What its runs asked and nobody has answered is withdrawn with it: no run is left to be given the answer.
+  const asked = { taskId, askedByAgentId: { not: null }, state: 'OPEN' as const }
+  const now = new Date()
   // Its runs' results are kept as long as the task, and go with it.
-  const [, , result] = await atOnce(() => prisma.$transaction([
+  const [questions, , , , result] = await atOnce(() => prisma.$transaction([
+    prisma.question.findMany({ where: asked, select: { id: true } }),
+    prisma.question.updateMany({ where: asked, data: { state: 'WITHDRAWN', withdrawnReason: 'Its task was deleted', settledAt: now, readBackAt: now } }),
     prisma.agentSession.deleteMany({ where: { taskId } }),
     prisma.runResult.deleteMany({ where: { taskId } }),
     prisma.task.delete({ where: { id: taskId } }),
   ]), 'Task not found')
   await taskDeleted(taskId)
+  await clearQuestionNotices(questions.map(q => q.id))
   if (task) await deletedTaskNotices(taskId, `${task.project.key}-${task.number}`)
   triggerSnapshotPush()
   void leaveRoomsNoLongerAllowed()

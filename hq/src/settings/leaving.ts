@@ -29,6 +29,7 @@ import { openToFilter } from '../projects/openTo'
 import { parseDestinationsByProject, type OpenTasksDestination, type ProjectDestination } from '../projects/openTasksDestination'
 import { starterLeft } from '../projects/owner/changeOwner'
 import { releaseConnectionsOf } from '../projects/holder/assign'
+import { withdrawAskedThrough } from '../questions/settle'
 import { checkOpenTasksDestination, handOverOpenTasks, openTaskCountsOf } from '../projects/openTaskHandover'
 import { sendBackUnseen } from '../questions/unseen'
 import { OWN_CONVERSATION_HOMES } from './erasePerson'
@@ -175,6 +176,7 @@ export const removePerson = async (args: RemovePersonArgs, context: Ctx): Promis
     moved += (await handOverOpenTasks({ projectId, fromUserId: userId, destination, actorId: context.user!.id })).moved
   }
   await releaseConnectionsOf(null, userId)
+  await withdrawAskedThrough({ askedByUserId: userId })
   // Everything not handed on waits — in projects they had already left, and in their own — and no run is theirs.
   await starterLeft({ runOnBehalfOfUserId: userId })
   const waiting = await blockTasksForLostAccess({ onBehalfOfUserId: userId }, { stopActiveRuns: false })

@@ -68,9 +68,8 @@ function HqDetails() {
       </Block>
 
       {version && (
-        <Block title="Version" description="Build info for the running server.">
+        <Block title="Version" description="The version this server runs.">
           <Fact label="Version" value={version.version} />
-          <Fact label="Built" value={new Date(version.built).toLocaleString()} />
         </Block>
       )}
 

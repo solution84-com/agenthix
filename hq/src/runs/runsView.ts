@@ -5,6 +5,7 @@
  */
 
 import { isRunPausedReason, plainFailureReason, type MyRunGroup, type RunStarter } from '@agenthix/core'
+import { reasonAsRead } from '../agents/taskExecutionReasons'
 
 export type { MyRunGroup, RunStarter } from '@agenthix/core'
 
@@ -75,7 +76,7 @@ function failedText(error: string | null | undefined): string {
  * nothing here: its time, or its queue note, says it.
  */
 export function stateText(group: MyRunGroup, run: LatestRun, task: { runState: string; runStateReason: string | null } | null): string | null {
-  const reason = task?.runStateReason?.trim() || null
+  const reason = reasonAsRead(task?.runStateReason?.trim() || null)
   if (task?.runState === 'RUN_FAILED' && (group === 'waiting' || group === 'finished')) return reason ? `${FAILED_PREFIX}${reason}` : 'failed'
   if (group === 'waiting') return wantsApproval(run) ? 'wants approval' : reason ?? 'needs you'
   if (group !== 'finished') return null
