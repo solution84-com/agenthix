@@ -14,7 +14,7 @@ import { installed, type Context, type StoredHq } from '../service/context'
 import { Refusal } from '../owner/results'
 import { cmd } from '../cli/words'
 import { exclusive, takeBackup } from '../backups/take'
-import { startDatabases, startTarget, stopTarget, writeProjects } from '../upgrades/rollback'
+import { startDatabases, startTarget, stopTarget, writeProjects } from '../compose/running'
 import { frontDoorSettings } from '../frontDoor/frontDoor'
 import { readPin, writePin } from '../link/pin'
 import type { Told } from '../cli/hqAddressWords'
@@ -61,7 +61,7 @@ export async function moveHqAddress(ctx: Context, raw: string, progress: (p: Pro
   await checkPorts(ctx, [{ port, part: 'hq', bind: listenerFor(address).bind, another: "Give HQ an address on another port." }])
   const paths = await ctx.machinePaths()
   if (!paths) throw new Refusal('failed', 'The host service cannot find its state folder on this machine. Nothing was changed.')
-  return exclusive('move of HQ to a new address', () => run(ctx, hq.settings, address, { was, now: port }, paths, progress))
+  return exclusive(ctx, 'move of HQ to a new address', () => run(ctx, hq.settings, address, { was, now: port }, paths, progress))
 }
 
 async function run(

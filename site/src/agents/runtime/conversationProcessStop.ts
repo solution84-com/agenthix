@@ -24,7 +24,7 @@
  * It runs as the image's user, like the finder, and never throws.
  */
 import { CONVERSATION_PROCESS_TAG } from '@agenthix/core'
-import { dockerWithin } from './containerLifecycle'
+import { containers } from './containers'
 import { AGENT_IMAGE_USER } from './harnessHomes'
 import { COMMAND_HOME } from './agentImage'
 import { conversationProcessTag, END_PROCESSES_MAX_PASSES, END_PROCESSES_TIMEOUT_MS } from './conversationProcesses'
@@ -79,14 +79,13 @@ export const STOP_PROCESSES_SCRIPT = [
   'done',
 ].join('\n')
 
-export function stopConversationProcessesArgs(
-  containerName: string,
+export function stopConversationProcessesCommand(
   conversationId: string,
   match: string,
   maxPasses = END_PROCESSES_MAX_PASSES,
 ): string[] {
   conversationProcessTag(conversationId)
-  return ['exec', '-u', AGENT_IMAGE_USER, containerName, 'sh', '-c', STOP_PROCESSES_SCRIPT, 'agenthix-stop-processes', conversationId, match, String(maxPasses)]
+  return ['sh', '-c', STOP_PROCESSES_SCRIPT, 'agenthix-stop-processes', conversationId, match, String(maxPasses)]
 }
 
 export type StoppedProcess = { pid: number; command: string }
@@ -128,13 +127,13 @@ export async function stopConversationProcesses(
   if (match.length > STOP_PROCESSES_MATCH_MAX || /[\n\r\0]/.test(match)) {
     return { kind: 'failed', error: 'the text to match must be one line of at most 200 characters' }
   }
-  let args: string[]
+  let command: string[]
   try {
-    args = stopConversationProcessesArgs(containerName, conversationId, match, options.maxPasses)
+    command = stopConversationProcessesCommand(conversationId, match, options.maxPasses)
   } catch (err) {
     return { kind: 'failed', error: err instanceof Error ? err.message : String(err) }
   }
-  return dockerWithin(args, options.timeoutMs ?? END_PROCESSES_TIMEOUT_MS).then(
+  return containers().run(containerName, command, { user: AGENT_IMAGE_USER, timeoutMs: options.timeoutMs ?? END_PROCESSES_TIMEOUT_MS }).then(
     ({ stdout }) => parseStopProcessesOutput(stdout),
     (err: unknown) => ({ kind: 'failed' as const, error: err instanceof Error ? err.message : String(err) }),
   )

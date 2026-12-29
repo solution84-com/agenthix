@@ -69,9 +69,9 @@ describe('renewing a restored site @SC-928', () => {
   it('moves the site to the confirmed machine under its new credential, once, and tells both roles', async () => {
     const admin = await createUserWithRole('ADMIN')
     const join = await confirmedToRestore(newHost, executionSiteId)
-    expect(await renew(BACKUP, 'hmc_new_0123456789abcdef', { credentialHash: hashCredential(NEW) })).toEqual({ status: 200, body: { executionSiteId, siteName: 'machine-b' } })
+    expect(await renew(BACKUP, 'hmc_new_0123456789abcdef', { credentialHash: hashCredential(NEW) })).toEqual({ status: 200, body: { executionSiteId, siteName: 'machine-a' } })
 
-    expect(await prisma.executionSite.findUniqueOrThrow({ where: { id: executionSiteId } })).toMatchObject({ siteId, credentialHash: hashCredential(NEW), relayHostId: newHost, label: 'machine-b' })
+    expect(await prisma.executionSite.findUniqueOrThrow({ where: { id: executionSiteId } })).toMatchObject({ siteId, credentialHash: hashCredential(NEW), relayHostId: newHost, label: 'machine-a' })
     expect(await prisma.relayJoin.findUniqueOrThrow({ where: { id: join.id } })).toMatchObject({ state: 'USED' })
     expect(await authenticateSite(siteId, BACKUP)).toBeNull()
     expect(await authenticateSite(siteId, NEW)).toMatchObject({ id: executionSiteId })
@@ -80,7 +80,7 @@ describe('renewing a restored site @SC-928', () => {
     expect(await replacedSiteAt(siteId, NEW)).toBeNull()
     expect(await replacedSiteAt(siteId, 'hmc_wrong_0123456789abcdef')).toBeNull()
     expect(live.closed).toEqual([siteId])
-    expect(await prisma.fleetActivity.findFirst({ where: { action: 'site.restored' } })).toMatchObject({ subject: 'machine-a now runs on machine-b, and is named machine-b', announced: true })
+    expect(await prisma.fleetActivity.findFirst({ where: { action: 'site.restored' } })).toMatchObject({ subject: 'machine-a now runs on machine-b', announced: true })
     expect(await prisma.notification.findFirst({ where: { userId: admin.id } })).toMatchObject({ title: 'machine-a was restored on machine-b from a backup' })
 
     // The machine that comes back with the backup's credential, and a second use of the code, are refused.

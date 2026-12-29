@@ -43,7 +43,7 @@ machine: it travels through HQ, which passes it on.
   There is one HQ for the organisation, on one machine. It keeps the organisation's data and runs no agents itself.
 - **A site**, short for *Execution Site*, is where agents run, and where the files of the projects on it are kept.
   Every install has one site, beside HQ on HQ's machine. You can add more on other machines. A machine carries at most
-  one site, and the site is named after its machine, such as `office-server`.
+  one site, and each site has a name you choose, such as `office-server`.
 - **The host service** is a small program that runs on every machine, one per machine. It installs, runs, upgrades
   and backs up HQ and the site on its machine, and it is the only thing that can change them: HQ cannot, on purpose.
   It also answers the `agenthix` commands typed on that machine.

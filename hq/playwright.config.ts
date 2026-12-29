@@ -34,6 +34,9 @@ const guideUse = {
   reducedMotion: 'reduce' as const,
 }
 
+/** An install on a virtual machine is reached through a tunnel, its loopback addresses included (scripts/cluster/walk.mjs). */
+const installProxy = process.env.INSTALL_TEST_PROXY ? { proxy: { server: process.env.INSTALL_TEST_PROXY, bypass: '<-loopback>' } } : {}
+
 export default defineConfig({
   testDir: './e2e',
   fullyParallel: true,
@@ -72,7 +75,7 @@ export default defineConfig({
     },
     // HQ as installed, at the machine's network address over plain http: scripts/install-test/run.sh starts it
     // and runs this project against it. Without that install it skips.
-    { name: 'install', testMatch: /install[\\/][^\\/]+\.spec\.ts$/, use: { ...devices['Desktop Chrome'] }, retries: 0, timeout: 10 * 60_000, expect: { timeout: 30_000 } },
+    { name: 'install', testMatch: /install[\\/][^\\/]+\.spec\.ts$/, use: { ...devices['Desktop Chrome'], ...installProxy }, retries: 0, timeout: 10 * 60_000, expect: { timeout: 30_000 } },
     // The user guide's recipes: one screenshot each, against the sample organisation (seed-guide-data.mjs).
     // `fresh-` recipes need hq with no organisation yet, so they are their own project and run first.
     // A cold dev server in CI is slow to answer its first requests, so recipes wait longer than the e2e specs.

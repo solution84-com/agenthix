@@ -19,6 +19,7 @@
 #   INSTALL_TEST_HQ_PORT       HQ's port; INSTALL_TEST_CONSOLE_PORT the Fleet Console's (on 127.0.0.1);
 #                              INSTALL_TEST_MODEL_PORT the stand-in model's. Each is a free port chosen when unset.
 #   INSTALL_TEST_NO_BUILD=1  build nothing: a missing image is an error (the release build installs the candidate's images)
+#   INSTALL_TEST_AGENTS       cluster or docker: where the site's agents must run on this machine, checked once installed
 #   INSTALL_TEST_KEEP=1      leave everything running afterwards, and say how to remove it
 #   INSTALL_TEST_LOGS        where the logs go (a new folder under the system's temporary folder)
 #   IMAGE_BUILD_MIN_FREE_GB  the free disk a build needs, 20 GB unless set; below it nothing is built (scripts/images/free-disk.mjs)
@@ -109,6 +110,10 @@ ours() { # <containers|volumes|networks|tags>: the names that carry the namespac
     tags) docker image ls --format '{{.Repository}}:{{.Tag}}' | grep -E ":$NS-test$" ;;
   esac || true
 }
+# On Linux an install sets the machine up as the Site's K3s cluster; one that was there before is not ours.
+K3S_REMOVE=/usr/local/bin/k3s-uninstall.sh
+K3S_WAS_HERE=0
+[ -e "$K3S_REMOVE" ] && K3S_WAS_HERE=1
 teardown() {
   local status=$?
   # Told to stop again (a runner's TERM after the terminal's Ctrl-C), it still finishes, or containers stay.
@@ -117,7 +122,7 @@ teardown() {
   for c in $(ours containers); do docker logs "$c" >"$LOGS/container-$c.log" 2>&1 || true; done
   if [ "${INSTALL_TEST_KEEP:-0}" = 1 ]; then
     echo "Kept. To remove it: the containers, volumes and networks whose names start with $NS-, the image tags :$NS-test, the firewall table" \
-      "${NS}_agents, and $STATE."
+      "${NS}_agents, and $STATE. On Linux, the Site's cluster too: $K3S_REMOVE and the firewall table ${NS}_cluster."
     exit "$status"
   fi
   say "Removing what the test made ($NS)"
@@ -125,7 +130,10 @@ teardown() {
   for v in $(ours volumes); do docker volume rm -f "$v" >/dev/null 2>&1 || true; done
   for n in $(ours networks); do docker network rm "$n" >/dev/null 2>&1 || true; done
   # The agent protections' firewall table is the namespace's own; the state folder's files are the container's.
-  docker run --rm --network host --cap-add NET_ADMIN --entrypoint nft "$HOST_IMAGE" delete table inet "${NS}_agents" >/dev/null 2>&1 || true
+  if [ "$K3S_WAS_HERE" = 0 ] && [ -e "$K3S_REMOVE" ]; then sudo -n "$K3S_REMOVE" >"$LOGS/k3s-uninstall.log" 2>&1 || echo "K3s was not removed: run sudo $K3S_REMOVE" >&2; fi
+  for table in agents cluster; do
+    docker run --rm --network host --cap-add NET_ADMIN --entrypoint nft "$HOST_IMAGE" delete table inet "${NS}_$table" >/dev/null 2>&1 || true
+  done
   docker run --rm -v "$STATE:/state" --entrypoint sh "$HOST_IMAGE" -c 'rm -rf /state/* /state/.[!.]*' >/dev/null 2>&1 || true
   rm -rf "$STATE"
   for t in $(ours tags); do docker image rm "$t" >/dev/null 2>&1 || true; done
@@ -163,6 +171,11 @@ LINK="$(grep -Eo 'https?://[^ ]+/invite/[^ ]+' "$LOGS/install.txt" | head -1 || 
 [ -n "$LINK" ] || fail 'the install printed no link for the first account.'
 HQ_SERVER="$NS-hq-server"
 docker inspect "$HQ_SERVER" >/dev/null 2>&1 || fail "the install made no container $HQ_SERVER."
+
+AGENTS=docker
+[ "$K3S_WAS_HERE" = 0 ] && [ -e "$K3S_REMOVE" ] && AGENTS=cluster
+echo "The site runs its agents in: $AGENTS"
+[ "${INSTALL_TEST_AGENTS:-$AGENTS}" = "$AGENTS" ] || fail "the site was to run its agents in: $INSTALL_TEST_AGENTS."
 
 say 'Walking through HQ in a browser'
 (cd "$ROOT/hq" && INSTALL_TEST_HQ="$ADDRESS" INSTALL_TEST_LINK="$LINK" INSTALL_TEST_MODEL="$MODEL_URL" \

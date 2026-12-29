@@ -14,7 +14,7 @@
  * (spec §7.2). A run is shown its must-have tools and finds the rest with
  * find_tools and use_tool (toolSearchTools.ts, ADR-0193).
  */
-import { FIND_TOOLS, PLATFORM_TOOLS_INSTRUCTIONS, WITHDRAWN_FROM_AGENTS } from '@agenthix/core'
+import { COMPUTER_TOOL_NAMES, COMPUTER_WORK_TOOL_NAMES, FIND_TOOLS, PLATFORM_TOOLS_INSTRUCTIONS, WITHDRAWN_FROM_AGENTS } from '@agenthix/core'
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { callHqData, HqDataError } from '../hq/dataClient'
 import { FORWARDED_TOOLS, type ForwardedTool } from './forwardedToolSchemas'
@@ -22,6 +22,7 @@ import { registerSiteTools, STOP_PROCESSES_TOOL, WEB_SEARCH_TOOL } from './siteT
 import { CODE_TOOL_NAME_SET, SITE_CODE_TOOL_NAMES } from './forwardedCodeSchemas'
 import { APP_TOOL_NAME_SET, appToolsOn } from './forwardedAppSchemas'
 import { registerPreviewInstallTools } from './previewInstallTools'
+import { forgetComputerOf, registerComputerTools } from '../../computers/tools'
 import { runIsAsking } from '../../agents/runtime/askingRun'
 import { SYSTEM_MCP_TOOLS } from '../../shared/mcpTools'
 import { agentSchema, foldedAreaLines, isMustHave, registerToolSearchTools } from './toolSearchTools'
@@ -77,7 +78,7 @@ const NO_RUN = 'No run of this conversation is running, so nothing was recorded.
 // by the caller; capabilityJwt, the raw token). Carrying `claims` through
 // unread would be dead weight with no enforcement value.
 /** The tools the site serves itself: never folded, and never called through use_tool. */
-const SITE_SERVED: ReadonlySet<string> = new Set([STOP_PROCESSES_TOOL, WEB_SEARCH_TOOL, ...SITE_CODE_TOOL_NAMES])
+const SITE_SERVED: ReadonlySet<string> = new Set([STOP_PROCESSES_TOOL, WEB_SEARCH_TOOL, ...SITE_CODE_TOOL_NAMES, ...COMPUTER_WORK_TOOL_NAMES])
 
 /**
  * The forwarded tools a run is offered, split into those it is shown in full and those it finds by search
@@ -146,6 +147,11 @@ export function createMcpServer(opts: CreateMcpServerOptions): McpServer {
     })
   }
 
+  // Shown to every run that may join a Computer, whether it has one yet: a harness lists a conversation's tools once.
+  if (!disabledTools.has(COMPUTER_TOOL_NAMES.start)) {
+    registerComputerTools(server, { caller: turn && { runId: turn.runId, sessionId: turn.sessionId }, capabilityJwt: opts.capabilityJwt })
+  }
+
   // ── Forwarded tools — thin callHqData(name, args, capabilityJwt) forwards ──
 
   const forward = async (tool: ForwardedTool, args: unknown) => {
@@ -157,6 +163,7 @@ export function createMcpServer(opts: CreateMcpServerOptions): McpServer {
       const result = turn && runIsAsking(turn)
         ? await callHqData(name, sent, opts.capabilityJwt, { waitingForApproval: true })
         : await callHqData(name, sent, opts.capabilityJwt)
+      if (turn && name === COMPUTER_TOOL_NAMES.start) forgetComputerOf(turn.runId)
       if (turn && name === SYSTEM_MCP_TOOLS.RUN.SET_RESULT) turn.resultStated = true
       if (turn && name === SYSTEM_MCP_TOOLS.RUN.ASK_AGENT) turn.askedAgent = true
       if (turn && name === SYSTEM_MCP_TOOLS.RUN.ASK_QUESTION && says(result, 'holdsUpWork')) turn.askedPerson = true

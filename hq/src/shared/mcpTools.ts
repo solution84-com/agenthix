@@ -10,6 +10,7 @@
  * Access tiers (cross-cutting):
  *   ALWAYS_INJECTED  — PLATFORM tools + task execution lifecycle; never user-configurable
  *   DEFAULT_ON       — included when allowedTools is null
+ *   ASK_FIRST        — a person is asked each time when allowedTools is null
  *   ADMINISTRATIVE   — off by default; must be explicitly granted
  *
  * A group in no tier is defined, not offered: PLACE, until a conversation's places are served; CODE, which only a run
@@ -20,7 +21,7 @@
  * Runtime adapters are responsible for translating to their own naming scheme.
  */
 import {
-  ATTACHMENT_COPY_TOOL, COMMIT_TOOL_NAME, LIST_APPS_TOOL, MERGE_TOOL_NAME, PROPOSE_SKILL_TOOL, RELOAD_VIEW_TOOL, SET_AUTO_RELOAD_TOOL, START_APP_TOOL,
+  ATTACHMENT_COPY_TOOL, COMPUTER_TOOL_NAMES, COMMIT_TOOL_NAME, LIST_APPS_TOOL, MERGE_TOOL_NAME, PROPOSE_SKILL_TOOL, RELOAD_VIEW_TOOL, SET_AUTO_RELOAD_TOOL, START_APP_TOOL,
   STOP_APP_TOOL, UPDATE_TOOL_NAME, WORKFLOW_TOOL_NAMES,
 } from '@agenthix/core'
 import { ALL_RUNTIME_TOOL_NAMES } from './runtimeTools'
@@ -153,6 +154,25 @@ export const SYSTEM_MCP_TOOLS = {
     RECALL:   'recall',
   },
 
+  /** A project's Computers (adr-0243), declared in core. Withheld from a run whose organisation has them off, or that is in no project. */
+  COMPUTER: {
+    LIST_COMPUTERS:   COMPUTER_TOOL_NAMES.list,
+    START_COMPUTER:   COMPUTER_TOOL_NAMES.start,
+    RELEASE_COMPUTER: COMPUTER_TOOL_NAMES.release,
+    PREVIEW_COMPUTER_APP: COMPUTER_TOOL_NAMES.preview,
+  },
+
+  /** Working on the Computer a run has joined (core's workTools.ts), served by the site itself. */
+  COMPUTER_WORK: {
+    COMPUTER_RUN: 'computer_run',
+    COMPUTER_COMMAND: 'computer_command',
+    COMPUTER_READ: 'computer_read',
+    COMPUTER_WRITE: 'computer_write',
+    COMPUTER_EDIT: 'computer_edit',
+    COMPUTER_SEARCH: 'computer_search',
+    COMPUTER_FILES: 'computer_files',
+  },
+
   /**
    * The workflow tools (workflows spec part 1, *The agent's tools*; adr-0148), declared in core. Always injected:
    * they reach only the run's own place, and run only what a person approved, so there is nothing to turn off.
@@ -263,6 +283,8 @@ export const ALWAYS_INJECTED_MCP_TOOLS: string[] = [
   ...Object.values(SYSTEM_MCP_TOOLS.PLACE_ARTEFACT),
   ...Object.values(SYSTEM_MCP_TOOLS.SKILL),
   ...Object.values(SYSTEM_MCP_TOOLS.ATTACHMENT),
+  // Work only on a Computer the run has joined, which start_computer's permission decides (the site serves them itself)
+  ...Object.values(SYSTEM_MCP_TOOLS.COMPUTER_WORK),
 ]
 
 /** Included by default when allowedTools is null. */
@@ -290,7 +312,12 @@ export const DEFAULT_ON_MCP_TOOLS: string[] = [
   SYSTEM_MCP_TOOLS.TASK.UPDATE_ROUTINE,
   SYSTEM_MCP_TOOLS.AGENT.LIST_AGENTS,
   SYSTEM_MCP_TOOLS.RUN.LIST_ACTIVE_RUNS,
+  SYSTEM_MCP_TOOLS.COMPUTER.LIST_COMPUTERS,
+  SYSTEM_MCP_TOOLS.COMPUTER.PREVIEW_COMPUTER_APP,
 ]
+
+/** A person is asked each time, unless an administrator changes it; so it is when allowedTools is null. */
+export const ASK_FIRST_MCP_TOOLS: string[] = [SYSTEM_MCP_TOOLS.COMPUTER.START_COMPUTER, SYSTEM_MCP_TOOLS.COMPUTER.RELEASE_COMPUTER]
 
 /** Off by default — must be explicitly granted. */
 export const ADMINISTRATIVE_MCP_TOOLS: string[] = [
@@ -319,6 +346,7 @@ export const ADMINISTRATIVE_MCP_TOOLS: string[] = [
 export const ALL_SYSTEM_MCP_TOOL_NAMES = new Set<string>([
   ...ALWAYS_INJECTED_MCP_TOOLS,
   ...DEFAULT_ON_MCP_TOOLS,
+  ...ASK_FIRST_MCP_TOOLS,
   ...ADMINISTRATIVE_MCP_TOOLS,
 ])
 
@@ -345,6 +373,8 @@ export type SystemMcpTool =
   | typeof SYSTEM_MCP_TOOLS.AGENT[keyof typeof SYSTEM_MCP_TOOLS.AGENT]
   | typeof SYSTEM_MCP_TOOLS.LIBRARY[keyof typeof SYSTEM_MCP_TOOLS.LIBRARY]
   | typeof SYSTEM_MCP_TOOLS.GIT[keyof typeof SYSTEM_MCP_TOOLS.GIT]
+  | typeof SYSTEM_MCP_TOOLS.COMPUTER[keyof typeof SYSTEM_MCP_TOOLS.COMPUTER]
+  | typeof SYSTEM_MCP_TOOLS.COMPUTER_WORK[keyof typeof SYSTEM_MCP_TOOLS.COMPUTER_WORK]
   | typeof SYSTEM_MCP_TOOLS.MEMORY[keyof typeof SYSTEM_MCP_TOOLS.MEMORY]
   | typeof SYSTEM_MCP_TOOLS.KNOWLEDGE[keyof typeof SYSTEM_MCP_TOOLS.KNOWLEDGE]
   | typeof SYSTEM_MCP_TOOLS.PLACE_ARTEFACT[keyof typeof SYSTEM_MCP_TOOLS.PLACE_ARTEFACT]

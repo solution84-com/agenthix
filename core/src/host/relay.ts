@@ -23,7 +23,7 @@ import type { SiteLivePreviewsView } from './livePreviews.js'
 import type { LivePreviewLimit } from '../livePreview/livePreview.js'
 
 /** The host protocol: both links' version, and that of Cloud's host link. */
-export const HOST_PROTOCOL_VERSION = '1.0'
+export const HOST_PROTOCOL_VERSION = '1.1'
 
 export const HQ_HOST_LINK_PATH = '/host-link'
 export const HQ_CONSOLE_LINK_PATH = '/console-link'
@@ -186,13 +186,16 @@ export type ConsoleLinkMethods = {
   'host.disconnect': { params: { hostId: string }; result: { disconnected: boolean } }
   /**
    * A site's credential, as the host service made it, registered so the site takes part (spec §6 step 5, §9). Only its
-   * hash crosses: the credential stays on the machine. hq names the site after the machine it carries it on.
+   * hash crosses: the credential stays on the machine. `name` is the site's own, as the fleet admin gave it; without it, its
+   * machine's.
    */
   'site.register': {
-    params: { hostId: string; credentialHash: string }
+    params: { hostId: string; credentialHash: string; name?: string }
     result: { executionSiteId: string }
   }
   'site.remove': { params: { executionSiteId: string }; result: { removed: boolean } }
+  /** The site's own name, changed; `executionSiteId` null is hq's own site. Refused when another site has that name. */
+  'site.rename': { params: { executionSiteId: string | null; name: string }; result: { name: string } }
   /** `byUserId` must hold the role. `granted` is false when `userId` already held it. Announced. */
   'fleetAdmin.grant': { params: { userId: string; byUserId: string }; result: { granted: boolean } }
   /** As `fleetAdmin.grant`. Refused (`not_allowed`) when it would leave no fleet admin. Announced. */
@@ -234,6 +237,18 @@ export type ConsoleLinkMethods = {
   'hq.about': { params: Record<string, never>; result: HqAbout }
   /** Each connected site's runs, from the health it last reported; a site that has reported none is left out. */
   'site.loads': { params: Record<string, never>; result: { sites: SiteLoad[] } }
+  /**
+   * The names of projects a machine keeps, for the words on *Remove from the site…*, only when `byUserId` holds the fleet
+   * admin role (`not_allowed` otherwise). One hq has not is left out.
+   */
+  'project.names': { params: { byUserId: string; projectIds: string[] }; result: { projects: { id: string; name: string }[] } }
+  /** What the Computers on a machine are, for the same words, to a fleet admin alone. One hq has not is left out. */
+  'computers.about': { params: { byUserId: string; computerIds: string[] }; result: { computers: ComputerThere[] } }
+  /**
+   * Their machine leaves its site: hq releases them, each once its work is saved, and says how that stands. Asked again
+   * until they have ended. `since`: when the machine was asked to leave; a save that failed before is tried again.
+   */
+  'computers.release': { params: { byUserId: string; computerIds: string[]; since: string }; result: { computers: ComputerThere[] } }
   /**
    * hq's own relay, for the card on HQ's page (hqFacts.ts): its files address, whether it is answering, the sites it
    * serves and its traffic. `relay` is null when hq has none. An hq older than this answers `unknown_method`.
@@ -305,15 +320,18 @@ export type ConsoleLinkMethods = {
 export const CLOUD_OFFER_NAMES = ['site', 'backups', 'address'] as const
 export type CloudOfferName = (typeof CLOUD_OFFER_NAMES)[number]
 
+/** `person`: whom it was asked for. `problem`: why its work could not be saved, and null while it was not tried or can still be. */
+export type ComputerThere = { id: string; project: string; person: string | null; problem: string | null }
+
 export type HostSilenceFacts = { hostId: string; notifyIfSilent: boolean; stoppedAt: string | null }
 
 export type ConsoleLinkMethod = keyof ConsoleLinkMethods
 
 export const CONSOLE_LINK_METHODS = [
   'signIn.check', 'join.open', 'join.close', 'join.accept', 'join.refuse', 'host.list', 'host.disconnect',
-  'site.register', 'site.remove', 'fleetAdmin.grant', 'activity.record', 'fleetAdmin.revoke', 'fleetAdmin.list',
+  'site.register', 'site.remove', 'site.rename', 'fleetAdmin.grant', 'activity.record', 'fleetAdmin.revoke', 'fleetAdmin.list',
   'handover.open', 'handover.accept', 'handover.close', 'transfer.open', 'transfer.close', 'site.move',
-  'hq.about', 'site.loads', 'relay.facts', 'activity.list', 'notices.list', 'notices.dismiss', 'account.find',
+  'hq.about', 'site.loads', 'project.names', 'computers.about', 'computers.release', 'relay.facts', 'activity.list', 'notices.list', 'notices.dismiss', 'account.find',
   'host.silenceFacts', 'sites.livePreviews', 'sites.livePreviews.set', 'sites.livePreviews.stop',
   'cloud.state',
   'cloud.askCount', 'cloud.offers', 'cloud.dismissOffer', 'features.on',

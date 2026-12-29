@@ -45,6 +45,8 @@ export type UnansweredSiteLine = {
   detail: string
 }
 
+type PlaceWaiting = ((now: Date) => string) | null
+
 export type UnansweredSitesCopy = {
   headline: string
   sites: UnansweredSiteLine[]
@@ -56,10 +58,12 @@ export type UnansweredSitesCopy = {
  * verb, so a caller cannot produce a sentence that disagrees with itself the
  * way "This list exclude one Execution Site" did.
  *
+ * `waits`: a place that knows why its own site takes nothing now (`PlaceWaits`) says that, not that it is asleep.
+ *
  * Returns null when every site answered, so a view has nothing to render and
  * cannot accidentally render an empty frame.
  */
-export function unansweredSitesCopy(unanswered: SiteSilence[], subject: string): UnansweredSitesCopy | null {
+export function unansweredSitesCopy(unanswered: SiteSilence[], subject: string, waits: PlaceWaiting = null): UnansweredSitesCopy | null {
   if (unanswered.length === 0) return null
 
   const one = unanswered.length === 1
@@ -70,8 +74,8 @@ export function unansweredSitesCopy(unanswered: SiteSilence[], subject: string):
     headline: `${count} could not be asked. ${holds} is missing from ${subject}.`,
     sites: unanswered.map((s) => ({
       siteId: s.siteId,
-      heading: `${s.label} — ${REASON_SUMMARY[s.reason]}`,
-      detail: s.detail,
+      heading: waits ? s.label : `${s.label} — ${REASON_SUMMARY[s.reason]}`,
+      detail: waits ? waits(new Date()) : s.detail,
     })),
   }
 }
@@ -97,11 +101,11 @@ export function silencesOfRows(rows: readonly { siteSilence?: SiteSilence | null
  * sentence is the detail. Null for any other failure, which is not a site
  * that could not be asked and must not be told as one.
  */
-export function unreachableSiteCopy(error: unknown, subject: string): UnansweredSitesCopy | null {
+export function unreachableSiteCopy(error: unknown, subject: string, waits: PlaceWaiting = null): UnansweredSitesCopy | null {
   if (!isSiteUnreachable(error)) return null
   return {
     headline: `The Execution Site could not be asked. What it holds is missing from ${subject}.`,
-    sites: [{ siteId: 'unreachable', heading: 'Asleep or unreachable', detail: (error as Error).message }],
+    sites: [{ siteId: 'unreachable', heading: waits ? 'Its runs and files wait' : 'Asleep or unreachable', detail: waits ? waits(new Date()) : (error as Error).message }],
   }
 }
 

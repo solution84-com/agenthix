@@ -3,7 +3,7 @@ import type * as Real from '../../agents/dispatchService'
 import { resetBeforeEachTest, type MissingFrom, type Spy } from './lifecycle'
 
 export const TASK_INPUT_MESSAGE = 'Execute your assigned task.'
-export const TASK_CONTINUE_MESSAGE = 'Your work on this task was paused part way for scheduled maintenance, which is now done. Carry on from where you stopped.'
+export const TASK_CONTINUE_MESSAGE = 'Your work on this task was paused part way, and can go on now. Carry on from where you stopped.'
 
 /** The site every task and session resolves to unless a test places it elsewhere. */
 export const DEFAULT_SITE_ID = 'site-1'

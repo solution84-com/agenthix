@@ -43,7 +43,8 @@ export const WORKFLOW_TOOL_DECLARATIONS: WorkflowToolDeclaration[] = [
     area: 'workflows',
     description:
       'List this place\'s workflows: each one\'s name, description, whether it is on, its approved version\'s ' +
-      'parameters, the secrets (named, never shown) and variables it uses, and any version waiting for a person. Use ' +
+      'parameters, the environment it uses when that is not Default, the secrets (named, never shown) and variables it ' +
+      'uses from there, and any version waiting for a person. Use ' +
       'a workflow for anything that needs a secret, such as pushing to GitHub or deploying.',
     args: {},
     runIdFromCaller: true,
@@ -53,7 +54,8 @@ export const WORKFLOW_TOOL_DECLARATIONS: WorkflowToolDeclaration[] = [
     area: 'workflows',
     description:
       'Propose a new version of a workflow from a definition file (workflow.yaml) in your workspace and the files it ' +
-      'names. A person reviews and approves it before it can run. Answers the version\'s number and what the plain ' +
+      'names. Its environment field says whose secrets and variables it uses, such as Staging; left out, it is Default. ' +
+      'A person reviews and approves it before it can run. Answers the version\'s number and what the plain ' +
       'checks flagged.',
     args: {
       path: { type: 'string', description: 'The definition file\'s path from the workspace\'s root, such as .workflows/deploy-staging/workflow.yaml', maxLength: 1024 },
@@ -106,6 +108,8 @@ export type WorkflowListEntry = {
   approvedVersion: number | null
   /** The approved version's parameters. */
   parameters: WorkflowParameter[]
+  /** Whose secrets and variables the approved version uses; absent for Default. */
+  environment?: string
   secrets: string[]
   variables: string[]
   /** The newest version waiting for a person, if any. */

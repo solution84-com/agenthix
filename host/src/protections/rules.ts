@@ -31,21 +31,9 @@
  * Ordinary agents keep reaching private addresses (ADR-0066). Nothing here has a setting, and no rule is ever left out
  * (spec §8).
  */
-import type { ProtectionRule } from '@agenthix/core'
+import { METADATA_ADDRESSES, NOT_PUBLIC, type ProtectionRule } from '@agenthix/core'
 
-/**
- * What an ordinary agent is refused in addition to the machine's ports: the whole link-local range, where every
- * cloud provider puts its metadata and credential services (AWS, Google Cloud, Azure, Tencent Cloud, container task
- * credentials and others), and the two addresses outside it that providers use. A range, so no provider's address
- * has to be known by name.
- */
-export const METADATA_ADDRESSES: readonly string[] = [
-  '169.254.0.0/16',
-  // Azure: the WireServer, which hands a machine its configuration and certificates.
-  '168.63.129.16',
-  // Alibaba Cloud: its metadata service.
-  '100.100.100.200',
-]
+export { METADATA_ADDRESSES, NOT_PUBLIC }
 
 export type RuleSet = {
   /** The nftables table, derived from the install's namespace. */
@@ -68,16 +56,6 @@ export function rulesFor(set: RuleSet): readonly ProtectionRule[] {
   if (!set.livePreview) return RULES
   return [...RULES, 'private-addresses', ...(set.livePreview.publicAddresses.length ? ['public-address' as const] : [])]
 }
-
-/**
- * Every IPv4 range that is not the public internet: this network, the private ranges, the shared range tailnets and
- * carrier NAT use, loopback, link-local, the protocol assignments, the benchmarking range, and multicast with the
- * reserved range above it. Written so no two touch, so nft keeps them as written.
- */
-export const NOT_PUBLIC: readonly string[] = [
-  '0.0.0.0/8', '10.0.0.0/8', '100.64.0.0/10', '127.0.0.0/8', '169.254.0.0/16', '172.16.0.0/12',
-  '192.0.0.0/24', '192.168.0.0/16', '198.18.0.0/15', '224.0.0.0/3',
-]
 
 /** The set that counts one rule's drops by address. */
 export const dropSetFor = (rule: ProtectionRule): string => `drops_${rule.replace(/-/g, '_')}`

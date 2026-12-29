@@ -4,7 +4,7 @@
  */
 import { parseRunStartedBy, type ExecutionState, type NeedsPersonReason, type RunRow } from '@agenthix/core'
 import { calculateCost, MODEL_PRICING } from '../shared/utils/aiMetrics'
-import { FAILED_PREFIX, outcomeText } from './runsView'
+import { FAILED_PREFIX, outcomeText, stoppedText } from './runsView'
 import {
   HISTORY_KINDS, HISTORY_PAGE_SIZE, HISTORY_SORTS, HISTORY_STARTERS, HISTORY_STATES, HISTORY_WHEN, HISTORY_WHOSE,
   type HistoryCounts, type HistoryGroup, type HistoryKind, type HistoryNote, type HistorySort, type HistoryStarter,
@@ -127,8 +127,6 @@ export type RunTaskFacts = { latestRunId: string | null; need: NeedsPersonReason
 
 export type Placed = { group: HistoryGroup; ring: ExecutionState | null; note: HistoryNote | null; ask: boolean; failedNeed: boolean }
 
-const STOPPED = /^(stopped|interrupted) by /i
-
 /**
  * Where a run sits: going now; waiting to start on its site; needing the person (an okay or an answer it still waits
  * for, or the failure of a task's latest run that waits for someone, by core's one rule); or finished. A reply asks in
@@ -150,8 +148,8 @@ export function placeRun(run: Pick<RunRow, 'id' | 'status' | 'manifestStatus' | 
     return { group: needs ? 'needs' : 'finished', ring: 'FAILED', note: { tone: 'danger', lead: 'Failed', text: reason }, ask: false, failedNeed: needs }
   }
   if (run.status === 'CANCELLED') {
-    const error = run.error?.trim()
-    const text = error && STOPPED.test(error) ? error.charAt(0).toUpperCase() + error.slice(1) : 'Stopped'
+    const said = stoppedText(run.error) ?? 'stopped'
+    const text = said.charAt(0).toUpperCase() + said.slice(1)
     return { group: 'finished', ring: null, note: { tone: 'muted', lead: null, text }, ask: false, failedNeed: false }
   }
   return { group: 'finished', ring: null, note: null, ask: false, failedNeed: false }

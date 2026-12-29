@@ -131,6 +131,13 @@ export function siteProblemAdvice(label: string, p: SiteProblem): Advice | null 
         title: `${label} is nearly out of memory`,
         advice: 'Runs there may be stopped when it runs out. Give each run less memory, run fewer at once, or give the machine more.',
       }
+    case 'machineAway':
+      return {
+        kind: 'machine-away',
+        // Read by more than fleet admins, so without its name.
+        title: `A machine of ${label} isn't answering`,
+        advice: 'The runs of the projects it keeps wait until it is back, and then start by themselves. Start that machine.',
+      }
     case 'hqSiteDown':
       return { kind: 'hq-site-down', title: `${label} is not running`, advice: "Whoever runs HQ's machine restarts it; it reconnects by itself." }
     case 'notConnectedWithWork':

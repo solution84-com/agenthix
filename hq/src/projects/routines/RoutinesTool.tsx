@@ -1,10 +1,11 @@
-import { useState } from 'react'
+import { useContext, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
 import { Plus } from 'lucide-react'
 import { useQuery, getProjectRoutines } from 'wasp/client/operations'
 import { Button, EmptyState, UnansweredSitesNotice } from '@agenthix/ui/primitives'
 import { useMayWork, VIEWER_CANNOT_WORK } from '../../shared/hooks/useMayWork'
 import { unansweredSitesCopy } from '../../shared/siteSilence'
+import { PlaceWaits } from '../../places/placeWaits'
 import type { RoutineSummary } from '../../shared/routineTypes'
 import { usePlaceTopBarAdd } from '../../places/placeCrumb'
 import type { PlaceRef } from '../placeAddresses'
@@ -44,6 +45,7 @@ export function RoutinesTool({ projectId, projectKey, placeName, place, space = 
 }
 
 function RoutinesList({ projectId, projectKey, place, space }: { projectId: string; projectKey: string; place: PlaceRef; space: boolean }) {
+  const waits = useContext(PlaceWaits)
   const navigate = useNavigate()
   const me = useMe()
   const mayWork = useMayWork(projectId)
@@ -82,7 +84,7 @@ function RoutinesList({ projectId, projectKey, place, space }: { projectId: stri
         ) : (
           <>
             <RoutinesGlance routines={routines} today={facts?.today ?? null} now={now} filter={filter} onFilter={setFilter} hrefOf={hrefOf} />
-            <UnansweredSitesNotice copy={unansweredSitesCopy(facts?.unanswered ?? [], "the routines' costs")} />
+            <UnansweredSitesNotice copy={unansweredSitesCopy(facts?.unanswered ?? [], "the routines' costs", waits)} />
             <div className="border-t border-border-subtle" />
             {shown.length === 0 ? (
               <EmptyState variant="inline" title="No routine here is like that now." action={<Button variant="secondary" onClick={() => setFilter(null)}>Show every routine</Button>} />

@@ -29,9 +29,9 @@ describe('the notification for what a fleet admin did @SC-922', () => {
   })
 
   it('words a site restored onto a new machine, and what it replaced and lost (adr-0119)', () => {
-    expect(activityNotice('A machine admin', 'site.restored', 'office-server now runs on new-server, and is named new-server')).toEqual({
+    expect(activityNotice('A machine admin', 'site.restored', 'office-server now runs on new-server')).toEqual({
       title: 'office-server was restored on new-server from a backup',
-      body: 'It is named new-server now. It takes the place of the machine it ran on, which HQ refuses if it comes back. Anything office-server did after its backup was taken is lost.',
+      body: 'It takes the place of the machine it ran on, which HQ refuses if it comes back. Anything office-server did after its backup was taken is lost.',
     })
     expect(activityNotice('A machine admin', 'site.restored', 'office-server now runs on a new machine of the same name').body)
       .toBe('It takes the place of the machine it ran on, which HQ refuses if it comes back. Anything office-server did after its backup was taken is lost.')

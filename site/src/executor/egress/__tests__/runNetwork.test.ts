@@ -4,18 +4,15 @@ process.env.HOST_NAMESPACE = 'wf-unit'
 process.env.AGENT_NETWORK_RANGE = '10.211.0.0/24'
 
 const calls = vi.hoisted(() => ({ docker: [] as string[][], proxyStarts: [] as unknown[], failProxy: false, networks: [] as string[], proxies: [] as string[] }))
-vi.mock('../../../agents/runtime/containerLifecycle', async importOriginal => {
-  const real = await importOriginal<typeof import('../../../agents/runtime/containerLifecycle')>()
-  const docker = async (args: string[]) => {
+vi.mock('node:child_process', async importOriginal =>
+  (await import('../../__tests__/fakeDocker')).answeringDocker(await importOriginal<typeof import('node:child_process')>(), args => {
     calls.docker.push(args)
-    if (args[0] === 'network' && args[1] === 'ls' && args.includes('-q')) return { stdout: 'n1\n', stderr: '' }
-    if (args[0] === 'network' && args[1] === 'inspect') return { stdout: '10.211.0.0/29 ', stderr: '' }
-    if (args[0] === 'network' && args[1] === 'ls') return { stdout: calls.networks.join('\n'), stderr: '' }
-    if (args[0] === 'ps') return { stdout: calls.proxies.join('\n'), stderr: '' }
-    return { stdout: '', stderr: '' }
-  }
-  return { ...real, docker, dockerWithin: docker }
-})
+    if (args[0] === 'network' && args[1] === 'ls' && args.includes('-q')) return 'n1\n'
+    if (args[0] === 'network' && args[1] === 'inspect') return '10.211.0.0/29 '
+    if (args[0] === 'network' && args[1] === 'ls') return calls.networks.join('\n')
+    if (args[0] === 'ps') return calls.proxies.join('\n')
+    return ''
+  }))
 vi.mock('../proxyContainer', async importOriginal => ({
   ...(await importOriginal<typeof import('../proxyContainer')>()),
   startProxyContainer: async (spec: unknown) => {
@@ -26,7 +23,8 @@ vi.mock('../proxyContainer', async importOriginal => ({
 }))
 
 import { RunNetworkRefused } from '../../seams'
-import { proxyCreateArgs } from '../proxyContainer'
+import { onceArgs, onceNetworkArgs } from '../../../agents/runtime/containers/dockerOnceArgs'
+import { proxyAsk } from '../proxyContainer'
 import { setKernelIpv6ForTests } from '../../../agents/runtime/ipv6Off'
 import { startRunNetwork, sweepEgress } from '../runNetwork'
 
@@ -45,7 +43,7 @@ beforeEach(() => {
 describe('a run\'s network @SC-1347', () => {
   it('has no network at all without hosts, and starts nothing', async () => {
     const n = await startRunNetwork('r1', [])
-    expect(n.dockerArgs).toEqual(['--network', 'none'])
+    expect(onceNetworkArgs(n.reach, 'step')).toEqual(['--network', 'none'])
     expect(calls.docker).toEqual([])
   })
 
@@ -70,7 +68,7 @@ describe('a run\'s network @SC-1347', () => {
       name: 'wf-unit-workflow-r1-proxy', internalNetwork: 'wf-unit-workflow-r1-net', egressNetwork: 'wf-unit-workflow-r1-egress',
       config: { address: '10.211.0.10', dnsPort: 53, hosts: HOSTS },
     })])
-    expect(n.dockerArgs).toEqual(['--network', 'wf-unit-workflow-r1-net', '--dns', '10.211.0.10', '--dns-search', '.'])
+    expect(onceNetworkArgs(n.reach, 'step')).toEqual(['--network', 'wf-unit-workflow-r1-net', '--dns', '10.211.0.10', '--dns-search', '.'])
     await n.release()
     await n.release()
     expect(removed()).toEqual(['wf-unit-workflow-r1-net', 'wf-unit-workflow-r1-egress'])
@@ -102,10 +100,10 @@ describe('a run\'s network @SC-1347', () => {
 describe('the proxy\'s container @SC-1347', () => {
   it('is hardened as a step is, with IPv6 off, no log and its program on standard input', () => {
     setKernelIpv6ForTests(true)
-    const args = proxyCreateArgs({
+    const { args } = onceArgs(proxyAsk({
       runId: 'r1', name: 'p', internalNetwork: 'in', egressNetwork: 'out',
       config: { address: '10.211.0.10', dnsPort: 53, hosts: HOSTS },
-    }, 'sha256:abc')
+    }, 'sha256:abc'))
     for (const flag of [['--user', '1001:1001'], ['--cap-drop', 'ALL'], ['--security-opt', 'no-new-privileges'],
       ['--log-driver', 'none'], ['--network', 'in'], ['--ip', '10.211.0.10']]) {
       expect(args[args.indexOf(flag[0]!) + 1]).toBe(flag[1])

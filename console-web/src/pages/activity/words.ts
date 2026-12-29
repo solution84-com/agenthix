@@ -33,6 +33,19 @@ const ACTIONS: Record<string, string> = {
   'remoteAccess.ended': 'ended remote access, which came to its end',
   'remoteAccess.authenticatorClaimed': 'set up an authenticator code for remote access',
   'machine.notifySet': 'changed whether the fleet admins are told when a machine stops answering',
+  'machine.addStarted': 'made a one-time code to add a machine to a site',
+  'machine.added': 'confirmed a machine for a site',
+  'machine.joined': 'added a machine to a site',
+  'machine.leaving': 'began to remove a machine from its site',
+  'machine.leavingAnyway': 'chose to remove a machine and lose what its Computers had not saved',
+  'site.renamed': 'renamed a site',
+  'machine.kept': 'kept a machine in its site after all',
+  'machine.couldNotLeave': 'could not remove a machine from its site',
+  'machine.projectsRestored': 'restored the projects of a machine that stopped answering',
+  'machine.projectGivenUp': 'gave up the files of a project on a machine that stopped answering',
+  'machine.computersOn': 'switched Computers on for a machine',
+  'machine.computersOff': 'switched Computers off for a machine',
+  'machine.removed': 'removed a machine from its site',
 }
 
 /** What a fleet admin asked of a machine, by the command's operation. */
@@ -56,6 +69,7 @@ const COMMANDS: Record<string, string> = {
   'schedule.cancel': 'cancelled scheduled maintenance',
   suspend: 'suspended a site',
   resume: 'resumed a site',
+  unlock: 'had an upgrade or a restore that did not end tried again',
   erase: 'erased a site',
   move: 'moved a site',
 }

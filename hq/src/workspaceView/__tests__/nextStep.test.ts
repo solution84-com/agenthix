@@ -26,6 +26,11 @@ describe('the next-step button', () => {
     expect(at({ line: { behind: 3 }, updating: true })).toEqual({ kind: 'updating' })
   })
 
+  it("merges a Computer's branch of no known work even behind main: no agent could bring it up to date", () => {
+    expect(at({ line: { behind: 3, whose: { kind: 'computer' } }, clashed: true })).toEqual({ kind: 'merge' })
+    expect(at({ line: { behind: 3, whose: { kind: 'conversation' } } })).toEqual({ kind: 'update', clashed: false })
+  })
+
   it('says whose merge request waits, on the merge step only', () => {
     expect(at({ line: { behind: 0, mergeAsked: { agentName: 'Kernel' } } })).toEqual({ kind: 'merge', asked: 'Kernel' })
     expect(at({ line: { behind: 0, mergeAsked: null } })).toEqual({ kind: 'merge' })

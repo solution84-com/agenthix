@@ -4,9 +4,10 @@
  * the console's whole idea of who is who; hq's list of hosts says only who is online.
  */
 import { fingerprintOf, isHostIdentity } from '@agenthix/core/host-crypto'
-import { isFingerprint, type HostIdentity } from '@agenthix/core'
+import { isClusterNode, isFingerprint, isMembershipId, parseMachineAddresses, type HostIdentity, type SiteMembership } from '@agenthix/core'
 import { DisconnectedMachines } from './disconnected'
 import type { StateFolder } from './folder'
+import { isPerson, isPressed, parseLeaving, parseLeftBehind, parseStaying, type Leaving, type LeftBehind, type Person, type Staying, type UnsavedComputer } from './removal'
 
 const FILE = 'hosts.json'
 
@@ -16,10 +17,7 @@ export type PinnedHost = {
   hostId: string
   identity: HostIdentity
   machineName: string
-  /**
-   * The machine's name while it carries a site, which is always called by its machine's name; empty while it carries
-   * none (a move's new machine, until the move finishes).
-   */
+  /** The name of the site it carries, as a fleet admin gave it; empty while it carries none. */
   siteName: string
   /** The site's id in hq once `site.register` succeeded; null until then. */
   executionSiteId: string | null
@@ -33,7 +31,27 @@ export type PinnedHost = {
    * it joins, changed on its page. Never asked of hq's machine, which is always told about.
    */
   notifyIfSilent?: boolean
+  /** A further machine of a site: which one is its first, and its own name in the cluster. It carries no site itself. */
+  memberOf?: SiteMembership
+  /** It is to leave its site, or to stay after all; at most one of the two, until the site has said how it ended. */
+  leaving?: Leaving
+  staying?: Staying
+  /** What its last site put on it is still there. */
+  leftBehind?: LeftBehind
+  /** The number of the last press about it, kept once that has ended. */
+  pressed?: number
+  /** Why it did not leave when it was last asked to. */
+  couldNotLeave?: string
+  /** The Computers it did not leave for, since their work could not be saved. */
+  unsaved?: UnsavedComputer[]
+  /** On a site's first machine: the addresses of all the site's machines, once another has joined. */
+  machines?: string[]
+  /** The fleet admin whose word last changed `machines`: who a machine that was away is told of it for. */
+  machinesBy?: Person
+  /** On a further machine: the addresses it was last told, so that one that missed a change is told again. */
+  told?: string[]
 }
+
 
 /** Whether the fleet admins are told when this machine stops answering: always for hq's machine, which is HQ itself. */
 export const notifiesIfSilent = (h: Pick<PinnedHost, 'hqMachine' | 'notifyIfSilent'>): boolean => h.hqMachine === true || h.notifyIfSilent !== false
@@ -73,12 +91,19 @@ export class PinnedHosts {
     if (host.identity.role !== 'host' || (await fingerprintOf(host.identity)) !== host.fingerprint) {
       throw new Error('Only a host service is pinned, under its own fingerprint.')
     }
-    this.hosts = [...this.hosts.filter(h => h.fingerprint !== host.fingerprint && h.hostId !== host.hostId), host]
+    // HQ restored onto this machine leaves the one it was on: one machine at a time carries it. The further machines of
+    // its site are asked about at the new one from here on, or none could be taken out of it.
+    const was = new Set(host.hqMachine ? this.hosts.filter(h => h.hqMachine && h.fingerprint !== host.fingerprint).map(h => h.fingerprint) : [])
+    const others = this.hosts.filter(h => h.fingerprint !== host.fingerprint && h.hostId !== host.hostId).map(({ hqMachine, ...h }) => ({
+      ...h, ...(hqMachine && !was.has(h.fingerprint) ? { hqMachine } : {}),
+      ...(h.memberOf && was.has(h.memberOf.first) ? { memberOf: { ...h.memberOf, first: host.fingerprint } } : {}),
+    }))
+    this.hosts = [...others, host]
     this.save()
     this.disconnected.forget(host.fingerprint)
   }
 
-  update(fingerprint: string, change: Partial<Pick<PinnedHost, 'executionSiteId' | 'siteName' | 'notifyIfSilent'>>): void {
+  update(fingerprint: string, change: Partial<Pick<PinnedHost, 'executionSiteId' | 'siteName' | 'notifyIfSilent' | 'memberOf' | 'leaving' | 'staying' | 'pressed' | 'told' | 'couldNotLeave' | 'unsaved' | 'leftBehind' | 'machines' | 'machinesBy'>>): void {
     this.hosts = this.hosts.map(h => (h.fingerprint === fingerprint ? { ...h, ...change } : h))
     this.save()
   }
@@ -122,5 +147,18 @@ function isPinnedHost(v: unknown): v is PinnedHost {
     (h.executionSiteId === null || typeof h.executionSiteId === 'string') &&
     typeof h.connectedAt === 'string' && (h.connectedBy === null || typeof h.connectedBy === 'string') &&
     (h.hqMachine === undefined || typeof h.hqMachine === 'boolean') &&
-    (h.notifyIfSilent === undefined || typeof h.notifyIfSilent === 'boolean')
+    (h.notifyIfSilent === undefined || typeof h.notifyIfSilent === 'boolean') &&
+    (h.memberOf === undefined || isMembership(h.memberOf)) && (h.machines === undefined || parseMachineAddresses(h.machines) !== null) &&
+    (h.machinesBy === undefined || isPerson(h.machinesBy)) && isRemoval(h)
+}
+
+/** Whether what a stored machine says of its leaving or staying is whole. */
+export const isRemoval = (h: { leaving?: unknown; staying?: unknown; pressed?: unknown; told?: unknown; leftBehind?: unknown }): boolean =>
+  (h.leftBehind === undefined || parseLeftBehind(h.leftBehind) !== null) &&
+  (h.leaving === undefined || parseLeaving(h.leaving) !== null) && (h.staying === undefined || parseStaying(h.staying) !== null) &&
+  (h.pressed === undefined || isPressed(h.pressed)) && (h.told === undefined || parseMachineAddresses(h.told) !== null)
+
+export function isMembership(v: unknown): v is SiteMembership {
+  const m = v as Partial<Record<keyof SiteMembership, unknown>> | null
+  return isFingerprint(m?.first) && isMembershipId(m?.id) && (m?.node === null || isClusterNode(m?.node))
 }

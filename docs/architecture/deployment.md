@@ -139,7 +139,7 @@ machine instead, even a fleet admin's own computer: `agenthix hq console-code` o
 On a new machine, start the host service as [installing.md](installing.md) says — but do not run `install`, which is for hq's machine. A fleet admin
 chooses **Add a site** in the Fleet Console and gets a one-time code; the machine admin runs
 `agenthix console connect <hq address> <code>`, compares the fingerprint it prints with the fleet admin, who confirms;
-the host service then starts the site, named after the machine, and it takes part at once
+the host service then starts the site, under the name the fleet admin gave it, and it takes part at once
 ([host-management.md](host-management.md#adding-a-site-and-leaving)). `agenthix console disconnect` takes it out
 again, at once.
 
@@ -158,6 +158,19 @@ all fit the machine's memory at once. Size them from a measurement of your own h
 ```
 containers at once  =  (machine memory − OS − hq and the databases − the site)  ÷  peak memory per run
 ```
+
+**In a cluster, memory limits it too.** Each agent container sets aside 512 MB of its machine's memory, and one that finds
+none waits, however many the ceiling allows. Kubernetes counts only what runs in it, so each machine keeps memory back for
+the rest: 2 GB on the first, for hq, the databases, K3s and the system, 768 MB on each further one, and never more than
+half (`MEMORY_KEPT`, `host/src/cluster/k3s.ts`). Each further machine sets aside another 160 MB on the first, where the site
+works on its files. Measured on a first machine: everything but the agents took 1.5 GB when idle, and
+2.2 GB with six agents of about 450 MB each at work and 100 tasks waiting, what Kubernetes counts of it included.
+
+An agent may take more than it set aside, up to its ceiling, so a small machine can still run out. Linux then ends a
+program to free memory, and a run whose program it was fails. The site, its database, the server of a machine's files and
+the check of images' signatures are ended only after every agent. Each has the priority class `system-node-critical`
+(`NEEDED_HERE`, `host/src/cluster/k3s.ts`), without which Kubernetes would let the site go first. When one of them starts
+on a machine with no room left, it may also end a run to get it.
 
 Watch an agent container while a representative task runs (`docker stats --no-stream`) and take the highest memory
 use. The defaults have not been measured on a deployment machine.

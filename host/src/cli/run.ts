@@ -77,6 +77,7 @@ export async function runCommand(command: Command, send: Send, io: Io, version: 
       case 'backupNow':
       case 'backupExport':
       case 'backupLocation':
+      case 'backupRecoveryKey':
       case 'restore':
         return await backupCommand(command, request => call(send, io, request), { ...io, confirm: q => confirm(io, q, false) })
       case 'scheduled':
@@ -93,6 +94,7 @@ export async function runCommand(command: Command, send: Send, io: Io, version: 
       case 'resume':
       case 'erase':
       case 'restoreErased':
+      case 'unlock':
         return await lifecycleCommand(command, request => call(send, io, request), { ...io, confirm: q => confirmOrLeave(io, q, false) }, now())
       case 'consoleConnect':
       case 'consoleDisconnect':

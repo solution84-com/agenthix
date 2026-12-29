@@ -41,6 +41,7 @@ vi.mock('../../../server/utils/logger', () => ({
 }))
 
 import { AgentEngine, maxConcurrentRuns } from '../AgentEngine'
+import { renewCapabilityViaHq } from '../../../server/hq/capabilityRenewClient'
 import { runQueueKey } from '../runQueueKey'
 import type { RunOptions } from '../types'
 
@@ -87,6 +88,7 @@ describe('runs in parallel, a conversation in order', () => {
   let gates: Map<string, { promise: Promise<void>; release: () => void }>
   /** The session row each run's launch was handed — see the threading cases below. */
   const launchedWith = new Map<string, unknown>()
+  const capabilityAtLaunch = new Map<string, string>()
 
   function gate(runId: string) {
     let release!: () => void
@@ -127,8 +129,9 @@ describe('runs in parallel, a conversation in order', () => {
     )
     launchedWith.clear()
     h.assembleRunLaunch.mockImplementation(
-      async (runId: string, _o: unknown, _c: unknown, _s: unknown, _a: unknown, sessionRow: unknown) => {
+      async (runId: string, _o: unknown, capability: { jwt: string }, _c: unknown, _s: unknown, _a: unknown, sessionRow: unknown) => {
         entered.push(runId)
+        capabilityAtLaunch.set(runId, capability.jwt)
         launchedWith.set(runId, sessionRow)
         await gates.get(runId)!.promise
         return { kind: 'skip' }
@@ -168,6 +171,35 @@ describe('runs in parallel, a conversation in order', () => {
     gates.get('run-chat')!.release()
     gates.get('run-task')!.release()
     await Promise.all([chat, task])
+  })
+
+  it('starts a run that waited for longer than its capability lasts, with one that still holds', async () => {
+    vi.useFakeTimers()
+    try {
+      const minutes = (n: number) => n * 60_000
+      const lasting = (id: string) => `x.${Buffer.from(JSON.stringify({ id, exp: (Date.now() + minutes(15)) / 1000 })).toString('base64url')}.x`
+      vi.mocked(renewCapabilityViaHq).mockImplementation(async () => ({ capability: lasting('renewed'), expiresAt: Date.now() + minutes(15) }))
+      seed('run-1', 'sess-a', { ownerType: 'project', ownerId: 'proj-1' })
+      seed('run-2', 'sess-a', { ownerType: 'project', ownerId: 'proj-1' })
+      const engine = new AgentEngine()
+      const runs = ['run-1', 'run-2'].map(id => engine.run(id, options({ queued: true, capabilityJwt: lasting(id) })))
+
+      await vi.advanceTimersByTimeAsync(minutes(40))
+      expect(entered).toEqual(['run-1'])
+      gates.get('run-1')!.release()
+      await vi.advanceTimersByTimeAsync(100)
+      expect(entered).toEqual(['run-1', 'run-2'])
+      const { id, exp } = JSON.parse(Buffer.from(capabilityAtLaunch.get('run-2')!.split('.')[1]!, 'base64url').toString())
+      expect([id, exp * 1000 > Date.now()]).toEqual(['renewed', true])
+
+      gates.get('run-2')!.release()
+      await Promise.all(runs)
+      vi.mocked(renewCapabilityViaHq).mockClear()
+      await vi.advanceTimersByTimeAsync(minutes(40))
+      expect(renewCapabilityViaHq).not.toHaveBeenCalled()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('keeps two turns of one conversation in order', async () => {

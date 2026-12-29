@@ -137,9 +137,8 @@ describe('restoring HQ’s machine on a new one @SC-833', () => {
     expect((await askOn(fresh, { op: 'restore.check', from: '/mnt/nas/agenthix', name, key })).result)
       .toMatchObject({ machine: 'hq-box', siteName: 'hq-box', hqAddress: 'https://hq.acme.example' })
     const done = await askOn(fresh, { op: 'restore.run', from: '/mnt/nas/agenthix', name, key })
-    // HQ's site is named after the machine it runs on now.
-    expect(done).toMatchObject({ ok: true, result: { hqAddress: 'https://hq.acme.example', siteName: 'hq-box-2', hqAnswers: true } })
-    expect(fresh.ctx.state.readJson('site', 'settings.json')).toMatchObject({ name: 'hq-box-2' })
+    expect(done).toMatchObject({ ok: true, result: { hqAddress: 'https://hq.acme.example', siteName: 'hq-box', hqAnswers: true } })
+    expect(fresh.ctx.state.readJson('site', 'settings.json')).toMatchObject({ name: 'hq-box' })
     expect(fs.readFileSync(fresh.ctx.state.path('hq', 'compose.json'), 'utf8')).toContain('"HQ_MACHINE_NAME": "hq-box-2"')
     expect(installSecrets(fresh.ctx.state)).toEqual(installSecrets(m.ctx.state))
     expect(fresh.backups.databases.get('agenthix_hq')?.toString()).toBe('HQ as it was')

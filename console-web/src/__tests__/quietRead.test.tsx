@@ -79,6 +79,15 @@ describe('a read the screen makes on its own, said quietly @SC-896 @SC-1946', ()
     expect(screen.queryByText(/Not up to date/)).toBeNull()
   })
 
+  it('does not retry a machine that did not answer, which the server waited for', async () => {
+    let calls = 0
+    fakeServer({ 'GET /fleet': () => { calls++; return { status: 504, body: { error: 'no_answer', message: 'box-1 did not answer in time.' } } } })
+    render(<DashboardPage />)
+    await advance(10_000)
+    expect(calls).toBe(1)
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy()
+  })
+
   it('does not retry a final answer', async () => {
     let calls = 0
     fakeServer({ 'GET /fleet': () => { calls++; return { status: 403, body: { error: 'not_allowed', message: 'Only a fleet admin sees this.' } } } })

@@ -165,8 +165,12 @@ sends the same assignment again before the pass ends.
   the relay opens streams, the site serves them. Each stream has **flow control**: the opener grants a window (2 MB)
   and further credit as its reader takes bytes, and the site waits for credit, so a browser reading slowly holds back
   only its own stream, never the line.
-- **A site serves 32 ticket reads at once** (`SITE_CONCURRENT_FILE_READS`), queues up to 256 more, and answers `busy`
-  beyond (`readSlots.ts`): its disk is shared with its agents.
+- **On a site of several machines** the first one holds the line, for all of them. A file kept on another machine is
+  opened, checked and read by the process that works on that machine's files, and its bytes go down the same line
+  (`site/src/server/homes/forward.ts`). So no relay is added to a site, and no machine that holds files gets a public
+  door. A machine that stops answering holds up its own files alone.
+- **A site serves 32 ticket reads at once** (`SITE_CONCURRENT_FILE_READS`), and as many again for each further machine.
+  It queues up to 256 more, and answers `busy` beyond (`readSlots.ts`): its disk is shared with its agents.
 - **Confinement.** `openSiteFile` resolves the real path inside the space's storage and refuses anything outside it,
   confirms the open descriptor is the entry it checked, and refuses any file with more than one hard link (`linked` to
   hq, which words it; to the relay, a ticket for such a file is not found). A ticket

@@ -8,7 +8,7 @@
  * goes through settleOperation, which ends an operation once.
  */
 import { prisma } from 'wasp/server'
-import type { RunRow } from '@agenthix/core'
+import { isRunPausedReason, type RunRow } from '@agenthix/core'
 import { OUTSTANDING_OPERATION_STATES, type OperationStateValue } from '../../../shared/conversations/protocol'
 import * as siteRuntimeStore from '../../../sessions/siteRuntimeStore'
 import { Logger } from '../../../server/utils/logger'
@@ -80,7 +80,7 @@ export async function applyWorkerFrame(frame: WorkerFrame, siteId: string): Prom
   } else if (frame.status === 'FAILED') {
     await settleOperation(op.id, { state: 'FAILED', error: frame.error?.trim() || 'The work stopped with an error.' })
   } else {
-    await settleOperation(op.id, { state: 'CANCELLED', noReport: op.noReport })
+    await settleOperation(op.id, { state: 'CANCELLED', noReport: op.noReport, ...(isRunPausedReason(frame.error) ? { error: frame.error } : {}) })
   }
   return outcome
 }

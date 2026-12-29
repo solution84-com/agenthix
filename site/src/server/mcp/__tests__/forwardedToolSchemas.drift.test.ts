@@ -38,6 +38,7 @@ import { join } from 'node:path'
 import ts from 'typescript'
 import { FORWARDED_TOOLS } from '../forwardedToolSchemas'
 import { WORKFLOW_TOOL_NAME_SET } from '../forwardedWorkflowSchemas'
+import { COMPUTER_TOOL_NAME_SET } from '../forwardedComputerSchemas'
 import { FORWARDED_SKILL_TOOLS, FORWARDED_ATTACHMENT_TOOLS } from '../forwardedSkillSchemas'
 import { CODE_TOOL_NAME_SET } from '../forwardedCodeSchemas'
 import { APP_TOOL_NAME_SET } from '../forwardedAppSchemas'
@@ -166,7 +167,7 @@ describe('site forwardedToolSchemas.ts ↔ hq toolSchemas.ts field-set drift @SC
   // The workflow tools, propose_skill and the task tools are built on both sides from core's one declaration, so they
   // can't drift; forwardedWorkflowSchemas.test.ts, forwardedSkillSchemas.test.ts and forwardedTaskSchemas.test.ts.
   const declaredInCore = new Set([
-    ...WORKFLOW_TOOL_NAME_SET, ...CODE_TOOL_NAME_SET, ...APP_TOOL_NAME_SET, ...TASK_TOOL_NAME_SET, ...FORWARDED_SKILL_TOOLS.map(t => t.name),
+    ...WORKFLOW_TOOL_NAME_SET, ...COMPUTER_TOOL_NAME_SET, ...CODE_TOOL_NAME_SET, ...APP_TOOL_NAME_SET, ...TASK_TOOL_NAME_SET, ...FORWARDED_SKILL_TOOLS.map(t => t.name),
     ...FORWARDED_ATTACHMENT_TOOLS.map(t => t.name),
     ...ARTEFACT_TOOL_NAMES_FORWARDED,
     ...COMMENT_TOOL_NAMES_FORWARDED,

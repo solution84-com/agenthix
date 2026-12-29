@@ -27,7 +27,7 @@ to nothing but that server's API under `/api/`. Nothing here imports from `hq/`,
   open one for it over a same-origin `BroadcastChannel` (`src/api/tokenShare.ts`), and signing out tells the others.
 - **Screens and the shell:** a screen is a path (`src/router.tsx`: `usePath`, `navigate`, `Link`), drawn inside the
   shell (`src/shell/`) by `Page` in `src/App.tsx`. The paths: `/` (Dashboard); `/hq` and `/hq/address`;
-  `/sites/<fingerprint>` (`/fleet/<fingerprint>` redirects to it); `/maintenance` (`/changes` and `/scheduled` redirect
+  `/sites/<fingerprint>` (`/fleet/<fingerprint>` redirects to it), a site by its first machine, or a machine that joined one, and `/sites/<fingerprint>/add-machine`; `/maintenance` (`/changes` and `/scheduled` redirect
   to it); a move followed at `/hq/move` and `/sites/<fingerprint>/move` (with `?move=<id>`, the move a notice names:
   its progress, or its outcome once over, or the page itself once it is no longer held), while the older `/hq/<kind>` and
   `/sites/<fingerprint>/<kind>` (`upgrade`, `capacity`, `suspend`, and `move` with no move under way) open *Plan
@@ -35,7 +35,7 @@ to nothing but that server's API under `/api/`. Nothing here imports from `hq/`,
   `/backups/<fingerprint>/export`; `/activity`; `/fleet-admins`; `/fleet/add` and `/fleet/add/restore` (Add a site,
   and restoring a lost one); `/help` and `/help?topic=<id>` (`&section=<heading id>`); `/account`; and
   `/remote-access`. The menu (`menu.ts`,
-  `Sidebar.tsx`) is in three parts: Dashboard (`/`) and HQ fixed at the top; every site, named after its machine with
+  `Sidebar.tsx`) is in three parts: Dashboard (`/`) and HQ fixed at the top; every site, by its name with
   a dot for its state, in a middle part that scrolls; the jobs pinned at the bottom (Maintenance, Backups, Activity,
   Fleet admins, Remote access, Help), then the person. There are no breadcrumbs. The bell
   opens the notices in a panel beside the menu, over the page, kept in the address (`?panel=notices`, written in
@@ -61,6 +61,10 @@ to nothing but that server's API under `/api/`. Nothing here imports from `hq/`,
   *Restore a backup* (`forms/RestoreChange.tsx`) has a second door: *Restore…* beside each night on a machine's
   backups page (`pages/backups/NightsCard.tsx`) opens the panel on it with that night chosen (`&night=<backup id>`,
   `useShellPanel().openRestore`). It sends through the server's `POST /api/hosts/:fp/restore`, never the command route.
+- **While a site or HQ is locked** for an upgrade or a restore (`figures.lock`), `pages/site/locked.ts` holds the words
+  and the reason for every control its machine would refuse meanwhile (`lockRefusal`), and `LockedSection` draws it on
+  the site's and HQ's page. It counts as needing attention only once it can't end by itself (`stuck`); then it offers
+  *Try now* and *Use another backup…*. A control that sends a command to a machine takes this refusal.
 - **Help:** the pages of `docs/guide/running-agenthix/` are read at build time (`src/pages/help/topics.ts`) and drawn
   at `/help`; nothing is fetched. Where a section's idea needs explaining, put a `HowThisWorks` link beside its title
   (`help` on `PageHeading`, `ListTitleRow` and `FactCard`), not on every card. `helpLinks.test.ts` checks that each

@@ -49,6 +49,21 @@ Features in development after a wipe: set `DEV_FEATURES` in `hq/.env.server` to 
 to its sites, so the site needs no line of its own. A development host service reads its own: `-e NODE_ENV=development
 -e DEV_FEATURES=cloud` on its `docker run`. Tests ignore it ([feature flags](../../../docs/architecture/feature-flags.md#dev_features-a-developers-flags)).
 
+## Computers on a Mac
+
+**An internal alpha.** The maintainers use it themselves; it isn't intended for public use, it isn't supported, and no
+installation contains it. What it is: [computers.md](../../../docs/architecture/computers.md#on-a-mac-an-internal-alpha).
+
+`scripts/dev/computers.sh` starts hq, its relay, its site and the Mac's helper program (`mac/`), which runs a project's
+Computers as virtual machines of the Mac. It has a database server, files and an account of its own, so your usual
+development HQ is left alone, but it takes the same ports: stop that one first. It needs Apple's command-line tools, Docker,
+and the images of this checkout (`scripts/images/start-test-all.sh agent executor computer`). Ctrl+C stops all of it. A
+Computer takes 4 GB of memory beside what Docker has, so 24 GB is the least that is comfortable. The top of the script says
+what it keeps where.
+
+Turn Computers on under **Manage** > **Settings** > **Computers**, and give the project a workspace with Git: a Computer's
+work is saved as a branch of it.
+
 ## hq and its own site come as a pair
 
 Workspace and repository-attachment rows live in the site's database, and hq reads them over the control

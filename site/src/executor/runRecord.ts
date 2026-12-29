@@ -4,6 +4,7 @@
  * stored is the one sent to hq, which holds masked output only.
  */
 import { prisma } from '#db'
+import { ourOwners } from '../server/homes/homes'
 import type { ExecutorRunState, Prisma } from '@prisma/client'
 import { WORKFLOW_STEP_EVENT_OUTPUT_MAX } from '@agenthix/core'
 import type { WorkflowRunInstruction, WorkflowRunReport, WorkflowRunResult, WorkflowRunState } from '@agenthix/core'
@@ -69,9 +70,9 @@ export async function loadRunReport(runId: string): Promise<WorkflowRunReport | 
 
 /** Runs a crash left unfinished. */
 export async function listUnfinishedRuns(): Promise<{ id: string; startedAt: Date; state: ExecutorRunState }[]> {
-  return prisma.executorRun.findMany({ where: { state: { in: UNFINISHED_STATES } }, select: { id: true, startedAt: true, state: true } })
+  return prisma.executorRun.findMany({ where: { state: { in: UNFINISHED_STATES }, ...ourOwners() }, select: { id: true, startedAt: true, state: true } })
 }
 
 export async function listSnapshotsNotRemoved(): Promise<string[]> {
-  return (await prisma.executorSnapshot.findMany({ where: { removedAt: null }, select: { runId: true } })).map(r => r.runId)
+  return (await prisma.executorSnapshot.findMany({ where: { removedAt: null, run: ourOwners() }, select: { runId: true } })).map(r => r.runId)
 }

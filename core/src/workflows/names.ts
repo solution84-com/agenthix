@@ -95,6 +95,21 @@ export function validateVariableName(name: string): ValidationResult {
   return { ok: true }
 }
 
+/** The environment a place has from the start, which a workflow that names none uses. */
+export const DEFAULT_ENVIRONMENT = 'Default'
+export const ENVIRONMENT_NAME_MAX = 40
+const ENVIRONMENT_NAME_RE = /^[A-Za-z][A-Za-z0-9]*([ _-][A-Za-z0-9]+)*$/
+
+/** A set of a place's secrets and variables, such as Production. */
+export function validateEnvironmentName(name: string): ValidationResult {
+  if (name.length === 0) return { ok: false, reason: 'An environment needs a name.' }
+  if (name.length > ENVIRONMENT_NAME_MAX) return { ok: false, reason: `An environment's name is at most ${ENVIRONMENT_NAME_MAX} characters.` }
+  if (!ENVIRONMENT_NAME_RE.test(name)) {
+    return { ok: false, reason: `"${name}" is not an environment's name: start with a letter, then letters and digits, with single spaces, - or _ between words, such as Production.` }
+  }
+  return { ok: true }
+}
+
 export function validateParameterName(name: string): ValidationResult {
   if (name.length === 0) return { ok: false, reason: 'A parameter needs a name.' }
   if (name.length > PARAMETER_NAME_MAX) return { ok: false, reason: `A parameter's name is at most ${PARAMETER_NAME_MAX} characters.` }

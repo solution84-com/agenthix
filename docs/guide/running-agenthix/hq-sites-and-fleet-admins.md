@@ -24,11 +24,13 @@ A **site**, short for Execution Site, is where agents run, and where the files o
 sites: the one installed beside it, and any you add on other machines. A site connects out to HQ, so its machine needs
 no open port.
 
-**A site is named after its machine.** A machine runs one site, and the site takes the machine's name, such as
-`office-server`. The name is the machine's own network name (its host name, up to the first dot), taken when the host
+**A site has its own name.** You give it when you add the site, and the Fleet Console suggests the machine's name, such
+as `office-server`. To change it later, open the site's page in the Fleet Console and select **Rename…**. The site keeps
+its name when it moves to another machine or is restored on one. No two sites can have the same name.
+
+**A machine keeps its own name too**: its network name (its host name, up to the first dot), taken when the host
 service first starts on it. Two machines in the fleet cannot share a name: a machine that joins with a name already
-taken is turned away, and the Fleet Console says which machine has it. If a site moves to another
-machine, or is restored on one, it takes that machine's name from then on, and its projects show the new name.
+taken is turned away, and the Fleet Console says which machine has it.
 
 ```mermaid
 flowchart LR
@@ -37,7 +39,7 @@ flowchart LR
   hq --> c["laptop-dana"]
 ```
 
-![A site's page in the Fleet Console, named after its machine, with its runs, version and backups, then the machine it runs on](https://github.com/solution84-com/agenthix/releases/download/v0.2.0-rc.1/console-site.png)
+![A site's page in the Fleet Console, with its runs, version and backups, then the machine it runs on](https://github.com/solution84-com/agenthix/releases/download/v0.2.0-rc.1/console-site.png)
 
 ## When a machine stops answering
 

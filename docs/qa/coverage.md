@@ -393,6 +393,21 @@ Not yet counted in the summary below, and no test carries an `@SC` tag for them 
 | **OPR-93** Keep operational work out of the plan and in sight | Important | What has to be done whatever the plan says counts toward no milestone, shows on the roadmap however much there is, and is never lost once done. | SC-2603, SC-2604, SC-2605, SC-2606, SC-2607, SC-2608, SC-2609 | 7 of 7 | Covered by a scenario and a test |
 | **OPR-92** Upgrade without losing tasks or starting work | Critical | The upgrade keeps every row, narrows a Viewer to tasks, makes every type able to run, and starts nothing; an older app is told to update. | SC-2403, SC-2424, SC-2425, SC-2463, SC-2464, SC-2465, SC-2466 | 6 of 7 | Scenario only (no automated test) |
 
+### Journeys added at the close of *a site on several machines, and Computers*
+
+Written on 2026-12-24, not yet counted in the summary below; the full audit before the next release counts them.
+
+| Journey | Weight | What "works" means | Scenarios | Tests cite | Status |
+|---|---|---|---|---|---|
+| **FLT-17** Give a site more machines, and take one out | Critical | A code and a fingerprint; one site to everyone; projects move, and Computers save their work, before a machine leaves; a site keeps its own name. | SC-2610, SC-2611, SC-2612, SC-2615, SC-2616, SC-2617, SC-2618, SC-2622, SC-2623, SC-2624, SC-2638, SC-2673, SC-2674 | 13 of 13 | Covered by a scenario and a test |
+| **FLT-18** Get a lost machine's projects back | Critical | Hourly backups on another machine, their state in words, and a restore from the site's page. | SC-2613, SC-2614, SC-2629, SC-2630 | 4 of 4 | Covered by a scenario and a test |
+| **MCH-18** Have a site's cluster set up, kept safe and upgraded | Critical | The install does it all; agents reach nothing they should not; only signed images run; one version on every machine. | SC-2619, SC-2620, SC-2621, SC-2625, SC-2626, SC-2627, SC-2628, SC-2636 | 8 of 8 | Covered by a scenario and a test |
+| **MCH-19** Bring an installation back from another machine's copy | Critical | A key given once; a restore that stops partway runs again. | SC-2631, SC-2632 | 2 of 2 | Covered by a scenario and a test |
+| **OPR-94** Have agents work wherever there is room | Critical | Overflow on the same files, a wait that says why, a lost machine that costs no work, and other projects untouched. | SC-2633, SC-2634, SC-2635, SC-2637, SC-2646 | 5 of 5 | Covered by a scenario and a test |
+| **OPR-95** Give a project a Computer, and keep its work | Critical | Started or in line, seen, kept or released; nothing lost without an admin's word; apps opened by those who work there. | SC-2639, SC-2644, SC-2647, SC-2648, SC-2649, SC-2651 | 6 of 6 | Covered by a scenario and a test |
+| **OPR-96** Have an agent work on a Computer within its limits | Critical | One permission to join, what is never allowed still refused, and work back only by a push. | SC-2640, SC-2641, SC-2642, SC-2643, SC-2650 | 5 of 5 | Covered by a scenario and a test |
+| **OPR-97** Keep secrets apart by environment, and say which Computers may have | Critical | A workflow's environment is approved with it; no value crosses over; a Computer has one only where an admin said so with their password. | SC-2645, SC-2652, SC-2653 | 3 of 3 | Covered by a scenario and a test |
+
 ### Journeys added at the close of *Home and Questions*
 
 Written on 2026-12-26, not yet counted in the summary below; the full audit before the next release counts them.

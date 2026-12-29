@@ -9,6 +9,7 @@
  * like the rest: restoring the backup on a new machine brings back the same site, which renews the credential before
  * it starts. Whoever holds the backup and its key holds no more than the backup already gives.
  */
+import fs from 'node:fs'
 import { siteDataPath, type MachinePaths } from '../compose/projects'
 import type { Context, StoredHq, StoredSite } from '../service/context'
 import { installSecrets, type InstallSecrets } from '../state/secrets'
@@ -16,7 +17,9 @@ import type { InstallNames } from '../state/namespace'
 import { DamagedBackup, type SealedRecord } from './seal'
 import { consoleHere, type StoredConsole } from '../install/console'
 import { readSiteCredential } from '../install/siteCompose'
+import { OLDER_COPIES } from '@agenthix/core'
 import type { BackupIO, Bytes, FolderSource } from './io'
+import { homesToRecord, readHomes, type HomesRecorded } from './sameHomes'
 
 export type Manifest = {
   hq: StoredHq | null
@@ -26,6 +29,8 @@ export type Manifest = {
   console?: StoredConsole | null
   /** The credential of a site a Fleet Console added; null for HQ's default site, connected by the pairing secret. */
   siteCredential?: string | null
+  /** Which of the site's machines kept which project; absent from a backup made before it was recorded. */
+  homes?: HomesRecorded
 }
 
 export const PART = {
@@ -37,20 +42,29 @@ export const PART = {
   consoleState: 'console/state',
 } as const
 
+/** The user the site runs as, wherever it runs. */
+const SITE_USER = 1001
+
+/** The site's data folder, made for what a backup puts in it: not every kind of backup says whose the folder itself was. */
+export function makeSiteData(ctx: Context): void {
+  const at = ctx.state.folder('site', 'data')
+  if (process.getuid?.() === 0) fs.chownSync(at, SITE_USER, SITE_USER)
+}
+
 /** Where each part comes from on this machine, and goes back to. */
 export function sources(names: InstallNames, paths: MachinePaths) {
   return {
     [PART.hqDatabase]: { container: names.container('hq-db'), database: names.hqDatabase },
     [PART.siteDatabase]: { container: names.container('site-db'), database: names.siteDatabase },
     [PART.hqStorage]: { volume: names.hqStorageVolume } satisfies FolderSource,
-    [PART.siteData]: { machinePath: siteDataPath(paths) } satisfies FolderSource,
+    [PART.siteData]: { machinePath: siteDataPath(paths), keep: OLDER_COPIES } satisfies FolderSource,
     [PART.consoleState]: { volume: names.consoleStateVolume } satisfies FolderSource,
   }
 }
 
-export function manifestOf(ctx: Context, hq: StoredHq | null, site: StoredSite): Manifest {
+export async function manifestOf(ctx: Context, hq: StoredHq | null, site: StoredSite): Promise<Manifest> {
   const siteCredential = site.hqUrl ? readSiteCredential(ctx.state) : null
-  return { hq, site, secrets: installSecrets(ctx.state), console: consoleHere(ctx)?.settings ?? null, siteCredential }
+  return { hq, site, secrets: installSecrets(ctx.state), console: consoleHere(ctx)?.settings ?? null, siteCredential, homes: await homesToRecord(ctx) }
 }
 
 /** The records of a backup of what `manifest` says the site carries, each part streamed as it is read. */
@@ -120,5 +134,5 @@ export async function readManifest(records: AsyncIterator<SealedRecord>): Promis
     throw new DamagedBackup('what it holds is not readable')
   }
   const siteCredential = typeof m.siteCredential === 'string' && /^[\x21-\x7e]{32,512}$/.test(m.siteCredential) ? m.siteCredential : null
-  return { hq: m.hq ?? null, site: m.site, secrets: m.secrets, console: m.console ?? null, siteCredential }
+  return { hq: m.hq ?? null, site: m.site, secrets: m.secrets, console: m.console ?? null, siteCredential, homes: readHomes(m.homes) }
 }

@@ -7,14 +7,15 @@
 import { HttpError } from 'wasp/server'
 import { openBranchById, workOfBranch } from './branchRows'
 import { reachWorkspace, requireUser } from './workspaceAccess'
-import { askAgentAboutClash } from './clashAsk'
+import { askAgentAboutClash, onAComputer } from './clashAsk'
 import { mainName } from './merge'
 
 type Ctx = { user?: { id: string } | null }
 
-export function updateAskText(branch: string, main: string): string {
-  return `Please bring ${branch} up to date with ${main}: call update_from_main, resolve any clashes it names, check the work ` +
-    'still works, and call commit if it asks you to finish the merge. Then tell me here that it is ready to merge. Do not ' +
+export function updateAskText(branch: string, main: string, fromComputer = false): string {
+  return `Please bring ${branch} up to date with ${main}: ` + (fromComputer ? onAComputer(branch, main)
+    : 'call update_from_main, resolve any clashes it names, check the work still works, and call commit if it asks you to finish the merge. ') +
+    'Then tell me here that it is ready to merge. Do not ' +
     'merge it yourself, and do not start the app or open a live preview for this: I only need the branch ready to merge.'
 }
 
@@ -26,7 +27,7 @@ export async function bringBranchUpToDate(args: { branchId: string }, context: C
   const work = workOfBranch(branch)
   if (!work) throw new HttpError(409, `${branch.name} belongs to no conversation or task, so no agent can bring it up to date. Nothing was changed.`)
   const main = await mainName(ws.logicalSiteId, ws.ref)
-  if (!(await askAgentAboutClash(work, userId, updateAskText(branch.name, main)))) {
+  if (!(await askAgentAboutClash(work, userId, updateAskText(branch.name, main, branch.fromComputer)))) {
     throw new HttpError(409, `${branch.name}'s agent could not be asked to bring it up to date. Ask it in the branch's chat. Nothing was changed.`)
   }
   return { asked: true }

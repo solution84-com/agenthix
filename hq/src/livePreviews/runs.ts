@@ -24,7 +24,7 @@ export async function livePreviewOfSession(sessionId: string): Promise<SessionLi
 
 /** The site a task's runs go to when its branch's live preview runs on another site; null when they go as usual. */
 export async function previewSiteOfTask(taskId: string): Promise<string | null> {
-  const branch = await prisma.workspaceBranch.findFirst({ where: { taskId, state: 'OPEN' }, select: { id: true, workspaceId: true } })
+  const branch = await prisma.workspaceBranch.findFirst({ where: { taskId, state: 'OPEN', fromComputer: false }, select: { id: true, workspaceId: true } })
   if (!branch) return null
   const row = await livePreviewOn(prisma, { workspaceId: branch.workspaceId, branchId: branch.id })
   return previewSiteOf(row)

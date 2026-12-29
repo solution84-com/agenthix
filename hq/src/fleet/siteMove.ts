@@ -2,8 +2,7 @@
  * A site's move to a new machine, as hq takes part in it (host-management spec §13 *A site moves*): the Fleet Console
  * opens the transfer between the two machines (relay/transfers.ts), and, once the site answers from the new
  * machine, has hq record which machine carries it. The site keeps its id and its credential: nothing about it is made
- * again, so its connection is the same site's. It takes the new machine's name, from hq's own record of that machine,
- * as every site is named after its machine (spec §6); the projects placed on it show the new name.
+ * again, so its connection is the same site's. So is its name.
  */
 import { prisma } from 'wasp/server'
 import type { RelayHub } from './relay/relayHub'
@@ -34,7 +33,7 @@ export async function moveSite(p: { executionSiteId: string; toHostId: string })
     if (site.relayHostId === to.id) return { moved: false }
     const carried = await tx.executionSite.findFirst({ where: { relayHostId: to.id, status: { not: 'REVOKED' } }, select: { label: true } })
     if (carried) throw new ConsoleRefusal('not_allowed', `That machine already carries the site "${carried.label}".`)
-    await tx.executionSite.update({ where: { id: site.id }, data: { relayHostId: to.id, label: to.machineName } })
+    await tx.executionSite.update({ where: { id: site.id }, data: { relayHostId: to.id } })
     return { moved: true }
   })
 }

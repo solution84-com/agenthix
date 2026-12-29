@@ -23,7 +23,6 @@ export function DisconnectedCard({ machine, now, onRemoved }: { machine: Disconn
       .catch((err: unknown) => setError(err instanceof Error ? err.message : String(err)))
       .finally(() => setBusy(false))
   }
-  // A site is named after its machine, so the machine's name is the one thing to call it by.
   const name = machine.machineName
   const replacedBy = machine.replacedBy
   return (
@@ -38,7 +37,7 @@ export function DisconnectedCard({ machine, now, onRemoved }: { machine: Disconn
       </div>
       <p className="text-small text-text-secondary">
         {replacedBy
-          ? `Replaced ${whenIs(machine.at, now)}: its site was restored onto ${replacedBy.machineName}, and is named ${replacedBy.machineName} now. HQ refuses this machine. It stays listed until you remove it from the list; nothing on the machine changes.`
+          ? `Replaced ${whenIs(machine.at, now)}: its site, ${machine.siteName}, was restored onto ${replacedBy.machineName}. HQ refuses this machine. It stays listed until you remove it from the list; nothing on the machine changes.`
           : <>Disconnected by {machine.by.name} {whenIs(machine.at, now)}.{machine.siteName && ' Its site no longer takes part in HQ.'} To manage it again, add it with a new code.</>}
       </p>
       {error && <Notice kind="alert">{error}</Notice>}

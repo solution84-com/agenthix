@@ -7,6 +7,9 @@ description: A site reaches each agent container over a private network of its o
 
 **Status:** Accepted
 
+> *(Annotated 2026-12-22.)* **Amended by [adr-0241](adr-0241-isolation-on-kubernetes-uses-its-standard-pieces.md), once a Site runs on Kubernetes — the mechanism only.** The private
+> network per boundary becomes a network policy per boundary, default deny. The rule stands.
+
 ## Context
 
 Agent containers call two endpoints on their site: `/mcp`, through which every tool an agent uses is

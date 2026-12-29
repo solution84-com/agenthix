@@ -143,6 +143,8 @@ export function refusal(ns: string, args: readonly string[]): string | null {
   switch (command) {
     case 'rm': return each(ns, 'remove', operands(tail))
     case 'stop': return each(ns, 'stop', operands(tail, VALUED.stop))
+    case 'kill': return each(ns, 'kill', operands(tail))
+    case 'start': return each(ns, 'start', operands(tail))
     case 'rmi': return each(ns, 'remove the image', operands(tail))
     case 'build': return each(ns, 'tag the image', [...valueOf(tail, '-t'), ...valueOf(tail, '--tag')])
     case 'run': return runRefusal(ns, tail)
@@ -182,7 +184,8 @@ export function guardedDocker(ns: string, defaults: ExecFileSyncOptions = {}): G
   const run = (options: ExecFileSyncOptions, args: string[]): string => {
     const why = refusal(ns, args)
     if (why) throw refused(args, why)
-    return execFileSync('docker', args, { encoding: 'utf8', stdio: 'pipe', maxBuffer: 64 * 1024 * 1024, ...defaults, ...options }) as string
+    // SIGKILL: Docker's client passes a SIGTERM on to a container that may not exist, and goes on waiting.
+    return execFileSync('docker', args, { encoding: 'utf8', stdio: 'pipe', killSignal: 'SIGKILL', maxBuffer: 64 * 1024 * 1024, ...defaults, ...options }) as string
   }
   const docker = ((...args: string[]) => run({}, args)) as GuardedDocker
   docker.with = (options, ...args) => run(options, args)

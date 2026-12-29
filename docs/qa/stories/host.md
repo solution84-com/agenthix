@@ -1,7 +1,7 @@
 ---
 name: User Stories — host
 description: Business-level requirements for the host service — what a machine admin, whoever can use Docker on a machine, needs from Agenthix on that machine. Written for business readers.
-updated: 2026-11-17
+updated: 2026-12-24
 ---
 
 # User Stories — `host/`
@@ -331,3 +331,27 @@ As a machine admin, I want Agenthix to refuse a machine whose kernel cannot keep
 - AC-498a: installing, joining a Fleet Console, and the site a Fleet Console starts are refused on a kernel below Linux 6.12 (Landlock 6), or one whose answer cannot be read, before anything is installed, started or written.
 - AC-498b: an upgrade of HQ or a site is refused on such a kernel before anything is stopped, backed up or started, and the version that runs stays as it was.
 - AC-498c: the refusal says what was stopped, the kernel and system found, what is needed and that nothing was changed, and gives the fix for the system: Docker Desktop, Ubuntu 24.04, Debian 12, or any other.
+
+## A site in a cluster of its own (added 2026-12-24)
+
+Written on 2026-12-24 at the close of the unit *a site on several machines, and Computers*, from the finished code.
+
+### US-563 — Have a site's cluster set up and kept for me
+
+As a machine admin, I want `agenthix install` to set up everything a site on Linux needs, so that I never have to know Kubernetes to run one, and nothing on the machine is less protected for it.
+
+**Acceptance criteria:**
+- AC-563a: an install on Linux sets up the cluster by itself, from downloads fixed by their checksums; a Mac goes on in Docker.
+- AC-563b: agents on any of the site's machines reach only the site and the internet, and only images signed for this release run.
+- AC-563c: an upgrade takes the cluster and every machine of the site to one version, and puts everything back when it fails.
+- AC-563d: a machine that leaves the site has nothing of the cluster left on it.
+- AC-563e: an upgrade or a restore locks what it changes, backs it up and checks that backup before it changes anything; when it goes wrong, everything is as it was in that backup, and what can't go back stays locked, says why, and leaves me a way out.
+
+### US-564 — Bring an installation back, whichever machine is lost
+
+As a machine admin, I want a key that opens the backup another machine keeps, and a restore I can run again, so that losing the first machine, or the power during a restore, never leaves me stuck.
+
+**Acceptance criteria:**
+- AC-564a: I make the key once, it is never kept on the machine that holds the backup, and a new one replaces the old.
+- AC-564b: with it I restore the whole installation on a new machine from the copy another machine kept.
+- AC-564c: a restore that stops partway is not an installation: the machine says so, and the restore runs again.

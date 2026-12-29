@@ -13,6 +13,7 @@
  *   continued as the site recorded the answer, or put back waiting when the site was never told.
  * - Queued: the worker's queue moves on, since the brief before it may have ended unheard.
  */
+import { computerAnswered } from '../../../computers/approval'
 import { prisma } from 'wasp/server'
 import type { RunRow } from '@agenthix/core'
 import * as siteRuntimeStore from '../../../sessions/siteRuntimeStore'
@@ -92,6 +93,7 @@ async function continueAfterAnswer(op: WorkerOp, siteId: string, askingRunId: st
       return
     // Told as an answer from a person is (workers/owner.ts), its note aside, which only that answer carried.
     case 'APPROVED':
+      if (op.workerSessionId) await computerAnswered(op.workerSessionId, asked.pendingManifest, true, asked.manifestDecidedById, asked.manifestDecidedAt ? new Date(Math.min(Date.parse(asked.manifestDecidedAt), Date.now())) : undefined)
       await dispatchAccepted(op.id, { text: continueAfterAnswerText(CONTINUE_AFTER_APPROVAL), hidden: true })
       return
     case 'REJECTED':

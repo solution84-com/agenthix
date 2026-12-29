@@ -10,6 +10,7 @@ import { installed, type Context } from '../service/context'
 import { Refusal } from '../owner/results'
 import { cmd } from '../cli/words'
 import { hostKeys } from '../identity/identity'
+import { forgetJoining, joiningNow, type Joining } from '../cluster/joining'
 import { joinConsole, type JoinFailure } from './join'
 import { forgetPin, readPin, writePin } from './pin'
 import { consoleRefusedForCloud } from './cloudController'
@@ -20,7 +21,7 @@ import { consoleHere } from '../install/console'
 import { awaitingSite, readReceive, sendOf, type ReceiveRecord } from '../move/record'
 import { deliverLeaving, leaveOutcome, noteLeaving, type Post } from './leaving'
 import { awaitJoinedRestore, takePrepared } from '../backups/joinedRestore'
-import { refuseWhereSomethingRuns } from '../backups/restore'
+import { refuseWhereSomethingRuns } from '../backups/restoreEmpty'
 import type { RestoredSite } from '../backups/siteRestore'
 import { joiningAgentImage, kernelStep } from '../install/landlock'
 
@@ -32,6 +33,8 @@ export type ConnectResult = {
   siteName: string | null
   /** Set when a move brings something here: what, and from which machine (spec §13). */
   incoming?: { kind: 'hq' | 'site'; siteName: string; from: string; ended?: string }
+  /** Set when it joins a site there is, as one more of its machines, and gets no site of its own. */
+  furtherMachine?: Joining
   /** Set when it joined to restore a lost site from a backup (adr-0119): the site, back here. */
   restored?: RestoredSite
 }
@@ -116,6 +119,7 @@ export async function connectConsole(
   const restoring = takePrepared(ctx, code)
   if (restoring) refuseWhereSomethingRuns(ctx)
   joining = true
+  forgetJoining()
   try {
     progress({ event: 'step', step: `Reaching HQ at ${address}` })
     if (!(await (ctx.reach ?? reachable)(address))) {
@@ -157,19 +161,36 @@ export async function connectConsole(
 /**
  * Step 5: the Fleet Console asks for the site as soon as it pinned this machine, either a new one or, for a move, the
  * one that comes from another machine (or HQ and its site). Which one shows in the move record it arms first, so the
- * step is named after that.
+ * step is named after that. A machine that joins a site there is gets none, and is asked to join within seconds.
  */
-async function waitForSite(ctx: Context, since: string, progress: (p: Progress) => void): Promise<Pick<ConnectResult, 'siteName' | 'incoming'>> {
+async function waitForSite(ctx: Context, since: string, progress: (p: Progress) => void): Promise<Pick<ConnectResult, 'siteName' | 'incoming' | 'furtherMachine'>> {
   const until = ctx.now().getTime() + ctx.waits.siteMs
   let move = incomingSince(ctx, since)
-  if (!move && !siteCredentialMadeAt(ctx.state)) {
+  if (!move && !siteCredentialMadeAt(ctx.state) && !joiningNow()) {
     await ctx.sleep(ctx.waits.pollMs)
     move = incomingSince(ctx, since)
   }
   const incoming = move && { kind: move.target === 'hq' ? 'hq' as const : 'site' as const, siteName: move.siteName, from: move.peerName }
-  const step = incoming?.kind === 'hq' ? `Receiving HQ and its site ${incoming.siteName} from ${incoming.from}` : incoming ? `Receiving the site ${incoming.siteName} from ${incoming.from}` : `Starting the site ${ctx.machine.name}`
+  const joinStep = "Joining the site's other machines"
+  let joins = joiningNow() !== null
+  const step = joins ? joinStep : incoming?.kind === 'hq' ? `Receiving HQ and its site ${incoming.siteName} from ${incoming.from}` : incoming ? `Receiving the site ${incoming.siteName} from ${incoming.from}` : `Starting the site ${ctx.machine.name}`
   progress({ event: 'step', step })
   for (;;) {
+    const further = joiningNow()
+    if (further) {
+      if (!joins) {
+        progress({ event: 'stepDone', outcome: 'none of its own' })
+        progress({ event: 'step', step: joinStep })
+        joins = true
+      }
+      const late = ctx.now().getTime() >= until
+      if (further.state !== 'underWay' || late) {
+        progress({ event: 'stepDone', outcome: further.state === 'joined' ? 'done' : further.state === 'ended' ? 'did not happen' : 'not yet' })
+        return { siteName: null, furtherMachine: further }
+      }
+      await ctx.sleep(ctx.waits.pollMs)
+      continue
+    }
     // The move ended before anything of it arrived — refused on the other machine, or cancelled: it did not happen.
     const now = move && readReceive(ctx.state)
     if (incoming && now?.transferId === move?.transferId && now?.phase === 'failed') {

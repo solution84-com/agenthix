@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { METADATA_ADDRESSES, nftScript, parseRange, rulesInPlace, tableFor, type RuleSet } from '../rules'
-import { isDockerDesktop, machineRules, sharesMachineNetwork, type MachineFacts } from '../machine'
+import { isDockerDesktop, isDockersOwnMachine, machineRules, sharesMachineNetwork, type MachineFacts } from '../machine'
 import { listing } from './nftListing'
 
 /** The installation's agent slice, as `compose/agentSlice.ts` records it. */
@@ -144,8 +144,21 @@ describe('this machine @SC-824', () => {
     expect(await machineRules('agenthix', () => SLICE, facts({ kernel: () => '6.10.14-linuxkit', lookup }))()).toEqual({ ...desktop, livePreview: PART })
   })
 
-  it('on Docker Desktop, does not hold without that address', async () => {
-    const r = await machineRules('agenthix', () => SLICE, facts({ kernel: () => '6.10.14-linuxkit' }))()
-    expect(r).toEqual({ problem: expect.stringContaining('Docker Desktop') })
+  it.each([
+    ['Docker Desktop', '7.0.12-linuxkit', 'docker-desktop', true], ['OrbStack', '6.17.8-orbstack', 'orbstack', true],
+    ['Ubuntu 24.04.4 LTS', '6.8.0-100-generic', 'colima', true], ['Ubuntu 24.04.4 LTS', '6.8.0-100-generic', 'colima-work', true],
+    ['Alpine Linux v3.23', '6.12.60-0-virt', 'lima-rancher-desktop', true],
+    ['Ubuntu 26.04.1 LTS', '7.0.0-38-generic', 'lima-box', false], ['Debian GNU/Linux 13 (trixie)', '6.12.48+deb13-amd64', 'colimar', false],
+  ])('knows a machine made for Docker on a computer: %s, %s, %s', (operatingSystem, kernel, name, its) => {
+    expect(isDockersOwnMachine({ operatingSystem, kernel, name })).toBe(its)
+  })
+
+  it('where Docker has a virtual machine of its own, does not hold without that address', async () => {
+    const problem = { problem: expect.stringContaining('address of the computer Docker runs on') }
+    expect(await machineRules('agenthix', () => SLICE, facts({ kernel: () => '6.10.14-linuxkit' }))()).toEqual(problem)
+    const colima = { operatingSystem: 'Ubuntu 24.04.4 LTS', kernel: '6.8.0-100-generic', name: 'colima' }
+    expect(await machineRules('agenthix', () => SLICE, facts({ system: async () => colima }))()).toEqual(problem)
+    const lookup = async (name: string) => (name === 'host.lima.internal' ? ['192.168.65.254'] : [])
+    expect(await machineRules('agenthix', () => SLICE, facts({ system: async () => colima, lookup }))()).toEqual({ ...desktop, livePreview: PART })
   })
 })

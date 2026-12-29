@@ -15,7 +15,7 @@ const ceilings = { memoryBytesPerContainer: 4 * GIB, cpusPerContainer: 2, proces
 const T0 = Date.parse('2026-10-14T09:00:00Z')
 
 /** What the host service's figures socket answers: every figure, of which the site keeps two. */
-function answer(over: { holding?: boolean; checkedAt?: string; ceilings?: unknown; rules?: string[]; publicAddressKnown?: boolean } = {}) {
+function answer(over: { holding?: boolean; checkedAt?: string; ceilings?: unknown; rules?: string[]; publicAddressKnown?: boolean; publicAddresses?: unknown } = {}) {
   return {
     event: 'result', ok: true, op: 'figures.read',
     result: {
@@ -26,6 +26,7 @@ function answer(over: { holding?: boolean; checkedAt?: string; ceilings?: unknow
       protections: {
         holding: over.holding ?? true, rules: over.rules ?? [], checkedAt: over.checkedAt ?? '2026-10-14T09:00:00Z', problem: null,
         ...(over.publicAddressKnown === undefined ? {} : { publicAddressKnown: over.publicAddressKnown }),
+        ...(over.publicAddresses === undefined ? {} : { publicAddresses: over.publicAddresses }),
       },
       installs: [], scheduledChanges: 0,
     },
@@ -35,8 +36,15 @@ function answer(over: { holding?: boolean; checkedAt?: string; ceilings?: unknow
 describe('what the site takes from the figures', () => {
   it('keeps the ceilings and whether the protections hold, and nothing else', () => {
     const r = parseReading(answer(), T0)
-    expect(r).toEqual({ ceilings, protections: { holding: true, checkedAt: T0, rules: [], drops: null, publicAddressKnown: false }, use: expect.objectContaining({}), readAt: T0 })
+    expect(r).toEqual({ ceilings, protections: { holding: true, checkedAt: T0, rules: [], drops: null, publicAddressKnown: false, publicAddresses: [] }, use: expect.objectContaining({}), readAt: T0 })
     expect(JSON.stringify(r)).not.toMatch(/29\.0\.0|cpuLoad|usedBytes|hq-box/)
+  })
+
+  it('says which addresses the machine is seen from, and none that is not one', async () => {
+    const f = new HostFigures('/run/host-figures/figures.sock', async () => answer({ publicAddresses: ['203.0.113.7', '0.0.0.0/0', 'home.example', 7] }), () => T0)
+    expect(f.publicAddresses()).toEqual([])
+    await f.refresh()
+    expect(f.publicAddresses()).toEqual(['203.0.113.7'])
   })
 
   it('takes nothing from an answer that is not figures', () => {
@@ -88,6 +96,53 @@ describe('whether an agent may start', () => {
     now[0] = T0 + 31_000
     expect(await f.protectionsProblem()).toBe(PROTECTIONS_MISSING)
     expect(f.machineCeilings()).toEqual(ceilings)
+  })
+
+  it('waits a while for a host service that does not answer, and starts once it says they hold', async () => {
+    vi.useFakeTimers({ now: T0 })
+    try {
+      let up = false
+      const read = vi.fn(async () => {
+        await new Promise(r => setTimeout(r, 100))
+        if (!up) throw new Error('no answer')
+        return answer()
+      })
+      const f = new HostFigures('/s', read)
+      const runs = Promise.all([f.protectionsProblemForRun(), f.protectionsProblemForRun()])
+      await vi.advanceTimersByTimeAsync(20_000)
+      // Both wait on one reading each time.
+      expect(read).toHaveBeenCalledTimes(4)
+      up = true
+      await vi.advanceTimersByTimeAsync(6_000)
+      expect(await runs).toEqual([null, null])
+    } finally { vi.useRealTimers() }
+  })
+
+  it('waits for the first check of a host service that has just started, and for one that is late', async () => {
+    vi.useFakeTimers({ now: T0 })
+    try {
+      let found = { holding: false, checkedAt: new Date(0).toISOString() }
+      const f = new HostFigures('/s', async () => answer(found))
+      const run = f.protectionsProblemForRun()
+      await vi.advanceTimersByTimeAsync(12_000)
+      found = { holding: true, checkedAt: '2026-10-14T08:55:00Z' }
+      await vi.advanceTimersByTimeAsync(12_000)
+      found = { holding: true, checkedAt: '2026-10-14T09:00:20Z' }
+      await vi.advanceTimersByTimeAsync(5_000)
+      expect(await run).toBeNull()
+    } finally { vi.useRealTimers() }
+  })
+
+  it('does not wait where they do not hold, for a run no longer wanted, or for ever', async () => {
+    const down = async () => { throw new Error('no answer') }
+    expect(await new HostFigures('/s', async () => answer({ holding: false }), () => T0).protectionsProblemForRun()).toBe(PROTECTIONS_MISSING)
+    expect(await new HostFigures('/s', down, () => T0).protectionsProblemForRun(async () => false)).toBe(PROTECTIONS_MISSING)
+    vi.useFakeTimers({ now: T0 })
+    try {
+      const run = new HostFigures('/s', down).protectionsProblemForRun()
+      await vi.advanceTimersByTimeAsync(60_000)
+      expect(await run).toBe(PROTECTIONS_MISSING)
+    } finally { vi.useRealTimers() }
   })
 
   it('tells the engine when the ceilings change', async () => {

@@ -30,8 +30,14 @@ export type WorkroomLineWhy =
   | { kind: 'after'; title: string }
   | { kind: 'startsAt'; at: string }
   | { kind: 'siteBusy'; siteName: string | null }
+  | { kind: 'siteDisk'; siteName: string | null }
   | { kind: 'siteAway'; siteName: string | null }
+  /** The site answers, and the machine that keeps the project's files does not. */
+  | { kind: 'filesAway' }
+  /** For a change to its site, or a move of its files: the stored reason, which says what starts it. */
+  | { kind: 'paused'; reason: string }
   | { kind: 'branch' }
+  | { kind: 'ending' }
 
 export type WorkroomLineItem = { taskId: string; taskKey: string; title: string; href: string; why: WorkroomLineWhy }
 

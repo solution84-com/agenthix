@@ -30,6 +30,8 @@ export function namesFor(ns: InstallNamespace) {
      */
     hostContainer: `${ns}-host`,
     launcherContainer: `${ns}-host-launcher`,
+    /** The page in HQ's place while HQ is closed for an upgrade or a restore. */
+    waitingContainer: `${ns}-waiting`,
     previousHostContainer: `${ns}-host-previous`,
     /**
      * The groups of what is started with `docker run` rather than compose, carried as their

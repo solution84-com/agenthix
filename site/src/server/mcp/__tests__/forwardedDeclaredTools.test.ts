@@ -7,6 +7,7 @@ import { describe, it, expect } from 'vitest'
 import { CONVERSATION_ONLY_TASK_TOOLS, RUN_FORWARDED_DECLARED_TOOL_NAMES, SERVED_TASK_TOOL_DECLARATIONS } from '@agenthix/core'
 import { FORWARDED_TOOLS } from '../forwardedToolSchemas'
 import { WORKFLOW_TOOL_NAME_SET } from '../forwardedWorkflowSchemas'
+import { COMPUTER_TOOL_NAME_SET } from '../forwardedComputerSchemas'
 import { FORWARDED_SKILL_TOOLS, FORWARDED_ATTACHMENT_TOOLS } from '../forwardedSkillSchemas'
 import { CODE_TOOL_NAME_SET } from '../forwardedCodeSchemas'
 import { APP_TOOL_NAME_SET } from '../forwardedAppSchemas'
@@ -16,7 +17,7 @@ import { COMMENT_TOOL_NAMES_FORWARDED } from '../forwardedCommentSchemas'
 
 describe('the tools the site forwards from core declarations are core\'s list', () => {
   const fromDeclarations = [
-    ...WORKFLOW_TOOL_NAME_SET, ...CODE_TOOL_NAME_SET, ...APP_TOOL_NAME_SET, ...TASK_TOOL_NAME_SET,
+    ...WORKFLOW_TOOL_NAME_SET, ...COMPUTER_TOOL_NAME_SET, ...CODE_TOOL_NAME_SET, ...APP_TOOL_NAME_SET, ...TASK_TOOL_NAME_SET,
     ...FORWARDED_SKILL_TOOLS.map(t => t.name), ...FORWARDED_ATTACHMENT_TOOLS.map(t => t.name),
     ...ARTEFACT_TOOL_NAMES_FORWARDED, ...COMMENT_TOOL_NAMES_FORWARDED,
   ]

@@ -5,10 +5,13 @@ sidebar:
   order: 11
 ---
 
-> **Live previews are not available yet.** Nothing on this page can be done today: the **Live preview** entry in the
-> workspace view is not shown, Kernel does not offer one, and the agent has no tools to run an app. Code work on
-> branches, merging and restoring a version work as described in [Code workspaces and branches](code-workspaces.md).
-> This page describes what live previews will do.
+> **To see an app run today, use a Computer.** An agent builds and runs the app there and gives you **Open preview**, which
+> opens it in a browser tab: see [Open an app that runs on it](computers.md#open-an-app-that-runs-on-it).
+>
+> This page is about something else that is not available yet: a **live preview**, which runs a branch's app beside the
+> conversation, without a Computer. The **Live preview** entry in the workspace view is not shown, and Kernel does not
+> offer one. Code work on branches, merging and restoring a version work as described in
+> [Code workspaces and branches](code-workspaces.md).
 
 A **live preview** runs the app a branch is building, in a container of its own on an **Execution Site** (the machine
 that runs agents), and shows it in the middle of the [workspace view](code-workspaces.md#the-workspace-view). The agent

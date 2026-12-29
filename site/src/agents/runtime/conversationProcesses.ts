@@ -23,7 +23,7 @@
  * bounded by the container's limits and its idle removal (adr-0083's risk).
  */
 import { CONVERSATION_PROCESS_TAG, isTaggableConversationId } from '@agenthix/core'
-import { dockerWithin } from './containerLifecycle'
+import { containers } from './containers'
 import { AGENT_IMAGE_USER } from './harnessHomes'
 
 export { CONVERSATION_PROCESS_TAG }
@@ -57,9 +57,9 @@ export function conversationProcessTag(conversationId: string): Record<string, s
   return { [CONVERSATION_PROCESS_TAG]: conversationId }
 }
 
-export function endConversationProcessesArgs(containerName: string, conversationId: string, maxPasses = END_PROCESSES_MAX_PASSES): string[] {
+export function endConversationProcessesCommand(conversationId: string, maxPasses = END_PROCESSES_MAX_PASSES): string[] {
   conversationProcessTag(conversationId)
-  return ['exec', '-u', AGENT_IMAGE_USER, containerName, 'sh', '-c', END_PROCESSES_SCRIPT, 'agenthix-end-processes', conversationId, String(maxPasses)]
+  return ['sh', '-c', END_PROCESSES_SCRIPT, 'agenthix-end-processes', conversationId, String(maxPasses)]
 }
 
 export type EndConversationProcessesResult =
@@ -90,13 +90,13 @@ export async function endConversationProcesses(
   conversationId: string,
   options: { timeoutMs?: number; maxPasses?: number } = {},
 ): Promise<EndConversationProcessesResult> {
-  let args: string[]
+  let command: string[]
   try {
-    args = endConversationProcessesArgs(containerName, conversationId, options.maxPasses)
+    command = endConversationProcessesCommand(conversationId, options.maxPasses)
   } catch (err) {
     return { kind: 'failed', error: err instanceof Error ? err.message : String(err) }
   }
-  return dockerWithin(args, options.timeoutMs ?? END_PROCESSES_TIMEOUT_MS).then(
+  return containers().run(containerName, command, { user: AGENT_IMAGE_USER, timeoutMs: options.timeoutMs ?? END_PROCESSES_TIMEOUT_MS }).then(
     ({ stdout }) => parseEndProcessesOutput(stdout),
     (err: unknown) => ({ kind: 'failed' as const, error: err instanceof Error ? err.message : String(err) }),
   )

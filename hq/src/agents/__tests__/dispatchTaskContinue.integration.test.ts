@@ -1,5 +1,5 @@
 /**
- * A task run carrying on after its last run paused for a scheduled change (host-management spec §14): it goes into
+ * A task run carrying on after its last run paused: it goes into
  * the same conversation with a short note that it was paused, not the task from the beginning, and only once.
  */
 process.env.SECRETS_MASTER_KEY = Buffer.alloc(32, 7).toString('base64')
@@ -22,6 +22,7 @@ vi.mock('../../storage/workspaceStore', async (importOriginal) => {
 
 import { dispatchTaskRun, TASK_CONTINUE_MESSAGE, TASK_INPUT_MESSAGE } from '../dispatchService'
 import { markTaskConversationPaused } from '../../sites/scheduled/runHold'
+import { SiteUnreachableError } from '../../sites/siteUnreachable'
 import * as siteStore from '../../test/fakes/siteRuntimeStore'
 
 /** The one run dispatched since the last call. */
@@ -53,6 +54,9 @@ describe('a task run carrying on after a pause', () => {
     expect(latest().inputText).toBe(TASK_INPUT_MESSAGE)
 
     await markTaskConversationPaused(task.id)
+    // A site that didn't take the run leaves the mark, for the one that starts later.
+    siteStore.dispatchRun.mockRejectedValueOnce(new SiteUnreachableError('Home', 'home'))
+    await expect(dispatchTaskRun(task.id, agent, 'pulse')).rejects.toThrow(SiteUnreachableError)
     await dispatchTaskRun(task.id, agent, 'pulse')
     const carried = latest()
     expect(carried).toMatchObject({ inputText: TASK_CONTINUE_MESSAGE, session: { id: session.id } })

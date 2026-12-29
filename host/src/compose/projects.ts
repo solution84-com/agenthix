@@ -7,16 +7,18 @@
  * Written as JSON, which is YAML, so no value needs YAML quoting. Compose still interpolates `$` in every string,
  * so each is escaped as `$$` (`composeJson`).
  */
-import { CLOUD_URL_SETTING, CONTAINER_DATABASE_PORT, DEMO_MODE_ENV, SERVICE_PORTS, previewPatternForDomain, previewPatternForLoopback } from '@agenthix/core'
+import { CLOUD_URL_SETTING, CLUSTER_ENV, CLUSTER_SITE_ADDRESS, CONTAINER_DATABASE_PORT, DEMO_MODE_ENV, SERVICE_PORTS, previewPatternForDomain, previewPatternForLoopback } from '@agenthix/core'
 import type { InstallNames } from '../state/namespace'
 import type { ImagePins } from '../images/images'
-import { imageRef, isPublishedVersion, POSTGRES_IMAGE, type PublishedPart } from '../images/published'
+import { imageRef, isPublishedVersion, parseReference, POSTGRES_IMAGE, versionedRef, type PublishedPart } from '../images/published'
 import type { InstallSecrets } from '../state/secrets'
 import { cloudSettings, type CloudSettings } from '../config'
 import { ipam, type InstallSubnets } from './subnets'
 import { installationLabels, type Installation } from '../state/installation'
 import { isLocalAddress } from '../install/address'
 import { hasPart } from '../images/partsOfVersion'
+import { POD_BRIDGE } from '../cluster/k3s'
+import { databaseHost, type ClusterPart } from '../cluster/sitePods'
 import { relayStorageEnv, relayStorageVolumes, STORAGE_FOLDERS_SERVICE, storageFoldersService } from './relayStorage'
 
 /** Where the host service's state folder is on the machine, which bind mounts must name (the CLI runs inside). */
@@ -74,6 +76,12 @@ export { imageRef }
 /** The image a service runs: the one pinned when its signature was checked, else its name for the version. */
 const image = (settings: { version: string; images?: ImagePins }, part: PublishedPart) =>
   settings.images?.[part] ?? imageRef(part, settings.version)
+
+/** The same, saying its version beside its digest, as the cluster's signing check asks (ADR-0241). */
+const clusterImage = (settings: { version: string; images?: ImagePins }, part: PublishedPart) => {
+  const ref = image(settings, part)
+  return parseReference(ref).digest ? versionedRef(ref, settings.version) : ref
+}
 
 /**
  * The version a service runs as, which its image does not carry: the one it was installed or upgraded to. None for a
@@ -256,7 +264,7 @@ export function hqProject(
           ...(relayed ? { PREVIEW_PATTERN: previewPatternOf(hq) } : { PREVIEW_DOMAIN: '' }),
         },
         ports: [`${hq.bind}:${hqPortOf(installation)}:${HQ_WEB_PORT}`],
-        networks: ['internal', 'edge', 'link'],
+        networks: installation.cluster ? { internal: {}, edge: {}, link: { ipv4_address: hqWebAddress(names, subnets) } } : ['internal', 'edge', 'link'],
         ...LINK_NETWORK_CAPS,
         depends_on: ['hq-server'],
         restart: 'unless-stopped',
@@ -266,7 +274,12 @@ export function hqProject(
     networks: {
       internal: { name: names.hqNetwork, ...ipam(subnets, names.hqNetwork) },
       edge: { name: names.edgeNetwork, ...ipam(subnets, names.edgeNetwork) },
-      link: { name: names.hqLinkNetwork, ...ipam(subnets, names.hqLinkNetwork) },
+      link: {
+        name: names.hqLinkNetwork, ...ipam(subnets, names.hqLinkNetwork),
+        // Docker keeps everything else on the machine off a container's own address. This opens the one network the
+        // default site reaches hq-web on to the cluster's pods; an agent's network rules keep it off.
+        ...(installation.cluster ? { driver_opts: { 'com.docker.network.bridge.trusted_host_interfaces': POD_BRIDGE } } : {}),
+      },
     },
     volumes: { db_data: { name: names.hqDbVolume }, storage: { name: names.hqStorageVolume } },
   })
@@ -280,6 +293,9 @@ export function defaultSiteProject(
   return siteProject(names, site, secrets, paths, hq, subnets, installation)
 }
 
+/** hq-web's address on HQ's link network, fixed so that a site in a cluster, which can't ask Docker for names, finds it. */
+const hqWebAddress = (names: InstallNames, subnets: InstallSubnets) => subnets[names.hqLinkNetwork]!.replace(/\d+\/\d+$/, '250')
+
 /**
  * A site, with how it reaches HQ. A site a Fleet Console added presents the credential this machine made for it the
  * way the default site presents the pairing secret, and joins no network of HQ's.
@@ -292,32 +308,36 @@ export function siteProject(
   if (!installation.agentRange) throw new Error("No agent address range is recorded for this installation, so its site's compose file cannot be written.")
   const root = siteDataPath(paths)
   const internal = { name: names.siteNetwork, ...ipam(subnets, names.siteNetwork) }
+  const { cluster } = installation
+  const siteImage = (part: PublishedPart) => (cluster ? clusterImage(site, part) : image(site, part))
   return withDemoLogs(installation, {
     name: names.siteProject,
     services: {
       'site-db': database(names, 'site', names.siteDatabase, secrets.siteDbPassword, 'db_data', installation),
       site: {
-        image: image(site, 'site-server'),
+        image: siteImage('site-server'),
         pull_policy: 'never',
         container_name: names.siteContainer,
         init: true,
         environment: {
           PORT: String(SITE_PORT),
-          DATABASE_URL: `postgresql://postgres:${secrets.siteDbPassword}@site-db:${CONTAINER_DATABASE_PORT}/${names.siteDatabase}`,
+          DATABASE_URL: `postgresql://postgres:${secrets.siteDbPassword}@${cluster ? databaseHost(names.siteProject) : 'site-db'}:${CONTAINER_DATABASE_PORT}/${names.siteDatabase}`,
           SITE_ROOT: root,
           SITE_CONTAINER_NAME: names.siteContainer,
           AGENT_CONTAINER_ISOLATION: 'true',
           // The site names its agents, their labels and their group from it, as this service names everything.
           HOST_NAMESPACE: names.namespace,
           AGENT_NETWORK_RANGE: installation.agentRange,
-          AGENT_IMAGE: image(site, 'agent'),
-          ...(hasPart('executor', site.version) ? { EXECUTOR_IMAGE: image(site, 'executor') } : {}),
+          AGENT_IMAGE: siteImage('agent'),
+          ...(hasPart('executor', site.version) ? { EXECUTOR_IMAGE: siteImage('executor') } : {}),
+          ...(cluster && hasPart('computer', site.version) ? { COMPUTER_IMAGE: siteImage('computer') } : {}),
           HQ_URL: hq.hqUrl,
           HQ_PAIRING_SECRET: hq.credential,
           SECRETS_MASTER_KEY: secrets.siteMasterKey,
           HOST_FIGURES_SOCKET: `${SITE_FIGURES_MOUNT}/figures.sock`,
           ...versionEnv('APP_VERSION', site.version),
           ...demoEnv(installation),
+          ...(cluster ? { [CLUSTER_ENV.machine]: cluster.machine, [CLUSTER_ENV.machines]: cluster.address, [CLUSTER_ENV.siteAddress]: CLUSTER_SITE_ADDRESS } : {}),
         },
         volumes: [
           // The data folder at the same path inside and out: the Docker the site drives resolves agent mounts on the machine.
@@ -335,6 +355,8 @@ export function siteProject(
       },
     },
     networks: hq.onHqLinkNetwork ? { internal, link: { name: names.hqLinkNetwork, external: true } } : { internal },
+    // Read by this host service, not by compose: where these two run instead, and what they call hq by (cluster/sitePods.ts).
+    ...(cluster ? { 'x-cluster': { machine: cluster.machine, root, hosts: hq.onHqLinkNetwork ? [{ name: names.container('hq-web'), address: hqWebAddress(names, subnets) }] : [] } satisfies ClusterPart } : {}),
     // The host service's own volume: compose neither creates nor removes it.
     volumes: { db_data: { name: names.siteDbVolume }, figures: { name: names.hostFiguresVolume, external: true } },
   })

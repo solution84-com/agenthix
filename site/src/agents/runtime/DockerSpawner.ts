@@ -1,5 +1,5 @@
-import { spawn, type ChildProcess } from 'node:child_process'
-import { refuseContainerInDemo } from '../../demo/runtime/noContainers'
+import type { ChildProcess } from 'node:child_process'
+import { containers } from './containers'
 import type { SpawnOptions, SpawnedProcess } from '@anthropic-ai/claude-agent-sdk'
 
 /**
@@ -20,20 +20,11 @@ export function spawnDockerClaude(containerName: string, extraEnv: Record<string
   // The SDK passes cwd as SpawnOptions.cwd (OS-level process working directory),
   // not as a --cwd CLI flag. docker exec accepts -w/--workdir to set the working
   // directory inside the container.
-  refuseContainerInDemo()
-  const workdirArgs = options.cwd ? ['-w', options.cwd] : []
-  const envArgs = extraEnv ? Object.keys(extraEnv).flatMap(k => ['-e', k]) : []
+  //
   // options.command is the host-side binary path (e.g. /Users/xxx/.local/bin/claude)
   // which does not exist inside the container. The image has claude on its global
   // PATH via `npm install -g`, so we always use the bare `claude` command.
-  return spawn(
-    'docker',
-    ['exec', '-i', ...workdirArgs, ...envArgs, containerName, 'claude', ...options.args],
-    {
-      env: { PATH: process.env.PATH ?? '', ...extraEnv },
-      signal: options.signal,
-    }
-  )
+  return containers().open(containerName, ['claude', ...options.args], { folder: options.cwd, env: extraEnv, signal: options.signal })
 }
 
 /** `spawnDockerClaude` in the shape of the SDK's `spawnClaudeCodeProcess` option. */

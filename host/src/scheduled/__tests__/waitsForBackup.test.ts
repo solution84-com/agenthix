@@ -59,7 +59,7 @@ describe('a scheduled change due at the nightly backup’s time', () => {
     await scheduleErase()
     await m.ctx.sleep(60 * MIN)
     const backup = gate()
-    const held = hold('backup', backup)
+    const held = hold(m.ctx, 'backup', backup)
     await tickScheduled(m.ctx)
     backup.open()
     await held
@@ -78,7 +78,7 @@ describe('a scheduled change due at the nightly backup’s time', () => {
     expect(await ask({ op: 'schedule', at: NIGHTLY.toISOString(), change: { op: 'upgrade', target: 'hq', version: '0.2.1' } })).toMatchObject({ ok: true })
     await m.ctx.sleep(60 * MIN)
     const backup = gate()
-    const held = hold('backup', backup)
+    const held = hold(m.ctx, 'backup', backup)
     openAt(m.ctx, after(5), backup, held)
     await tickScheduled(m.ctx)
     await held
@@ -90,7 +90,7 @@ describe('a scheduled change due at the nightly backup’s time', () => {
 
   it('asked for now, an erase shows that it waits among its steps', async () => {
     const backup = gate()
-    const held = hold('backup', backup)
+    const held = hold(m.ctx, 'backup', backup)
     openAt(m.ctx, after(-50), backup, held)
     const steps: string[] = []
     const r = await ownerHandler(m.ctx)({ op: 'erase', target: 'hq', confirmAddress: ADDRESS }, p => { if (p.event === 'step') steps.push(p.step) }) as Record<string, any>

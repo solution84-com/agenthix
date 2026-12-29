@@ -6,8 +6,11 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import type { BackupIO, Bytes, FolderSource } from '../io'
+import { fakeRestic, type FakeRestic } from '../hourly/__tests__/fakeRestic'
 
 export type FakeBackupIO = BackupIO & {
+  repositories: FakeRestic
+
   databases: Map<string, Buffer>
   folders: Map<string, Buffer>
   started: string[]
@@ -36,8 +39,9 @@ export function fakeBackupIO(root: string): FakeBackupIO {
   const unwritable = new Set<string>()
   const failDump = new Set<string>()
   const onMachine = (p: string) => path.join(root, 'machine', p)
+  const restic = fakeRestic()
   return {
-    databases, folders, started, created, onMachine, unwritable, failDump,
+    databases, folders, repositories: restic, restic: restic.run, resticRead: restic.read, endRestic: async () => {}, started, created, onMachine, unwritable, failDump,
     async *dumpDatabase(container, database) {
       yield Buffer.from('PGDMP ')
       if (failDump.has(database)) throw new Error(`pg_dump: connection to ${container} lost`)
@@ -53,6 +57,7 @@ export function fakeBackupIO(root: string): FakeBackupIO {
     async startServices(project, _file, services) {
       started.push(`${project}:${services.join(',')}`)
     },
+    async flush() {},
     async *readFolder(source) {
       yield folders.get(keyOf(source)) ?? Buffer.from(`files of ${keyOf(source)}`)
     },

@@ -17,8 +17,9 @@
  */
 import type { CapabilityRunner } from '@agenthix/core'
 import { Logger } from '../../server/utils/logger'
-import { labelKey, resolveComposeProjectName, runnerLabelValue, siteIdFilterArgs } from './containerLabels'
-import { DOCKER_SWEEP_TIMEOUT_MS, dockerWithin } from './containerLifecycle'
+import { installLabels, labelKey, runnerLabelValue } from './containerLabels'
+import { DOCKER_SWEEP_TIMEOUT_MS } from './containerLifecycle'
+import { containers, type Found } from './containers'
 import type { ContainerState } from './containerTypes'
 
 const logger = new Logger('AgentContainerManager')
@@ -46,15 +47,12 @@ function matches(filter: ContainerRemovalFilter, owner: string, runner: string):
 }
 
 async function listMatching(filter: ContainerRemovalFilter): Promise<string[]> {
-  let stdout: string
+  let found: Found[]
   try {
-    ({ stdout } = await dockerWithin([
-      'ps', '-a',
-      '--filter', `label=${labelKey('owner')}`,
-      '--filter', `label=com.docker.compose.project=${resolveComposeProjectName()}`,
-      ...siteIdFilterArgs(),
-      '--format', `{{.Names}}\t{{.Label "${labelKey('owner')}"}}\t{{.Label "${labelKey('runner')}"}}`,
-    ], DOCKER_SWEEP_TIMEOUT_MS))
+    found = await containers().list({
+      labels: { [labelKey('owner')]: null, ...installLabels() },
+      show: [labelKey('owner'), labelKey('runner')], stopped: true, timeoutMs: DOCKER_SWEEP_TIMEOUT_MS,
+    })
   } catch (err) {
     // With isolation off this site starts no containers, so there are none to
     // remove. With it on, an unanswered daemon means containers may still be
@@ -62,12 +60,7 @@ async function listMatching(filter: ContainerRemovalFilter): Promise<string[]> {
     if (process.env.AGENT_CONTAINER_ISOLATION !== 'true') return []
     throw new Error(`Could not list containers to remove: ${err instanceof Error ? err.message : String(err)}`)
   }
-  const names: string[] = []
-  for (const line of stdout.trim().split('\n').filter(Boolean)) {
-    const [name, owner = '', runner = ''] = line.split('\t')
-    if (name && matches(filter, owner, runner)) names.push(name)
-  }
-  return names
+  return found.filter(c => matches(filter, c.labels[labelKey('owner')]!, c.labels[labelKey('runner')]!)).map(c => c.name)
 }
 
 export async function removeContainersFor(filter: ContainerRemovalFilter, deps: RemovalDeps): Promise<number> {
@@ -103,21 +96,20 @@ export async function removeContainersFor(filter: ContainerRemovalFilter, deps: 
   const failed: string[] = []
   for (const name of names) {
     if (!claimed.has(name)) {
+      // One that was given up ends when its machine says so, which can be long.
+      if (deps.states.get(name)?.ending) { failed.push(name); continue }
       await deps.states.get(name)?.stopping
       if (isBusy(deps.states.get(name))) { failed.push(name); continue }
       claim(name)
     }
     const { state, done } = claimed.get(name)!
     try {
-      const ok = await dockerWithin(['rm', '-f', name], DOCKER_SWEEP_TIMEOUT_MS).then(
-        () => true,
-        (err: unknown) => /no such container/i.test(err instanceof Error ? err.message : String(err)) ? null : false,
-      )
-      if (ok === false) {
+      const ended = await containers().remove(name, DOCKER_SWEEP_TIMEOUT_MS).catch(() => 'failed' as const)
+      if (ended === 'failed') {
         failed.push(name)
       } else {
         deps.forget(name)
-        if (ok) {
+        if (ended === 'removed') {
           logger.info(`[container] removed ${name}`)
           removed++
         }

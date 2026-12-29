@@ -3,7 +3,7 @@
  * that destroy or force, secrets, variables and hosts new since the approved version, and parameters that can start
  * with `-`.
  */
-import { readParameterPattern, type WorkflowCheckFlag, type WorkflowVersionContent } from '@agenthix/core'
+import { environmentOfWorkflow, readParameterPattern, type WorkflowCheckFlag, type WorkflowVersionContent } from '@agenthix/core'
 import { allCode, argsOf, commandIndex, commandName, commandsOf, type Segment } from './code'
 import { flagAt, hostKey, placeWords } from './flag'
 
@@ -88,13 +88,16 @@ export function destructiveCommands(content: WorkflowVersionContent): WorkflowCh
   return out
 }
 
-/** Rule 8: a secret, variable or host new since the approved version. Nothing is new when none is approved yet. */
+/** Rule 8: a secret, variable, host or environment new since the approved version. Nothing is new when none is approved yet. */
 export function newSinceApproved(content: WorkflowVersionContent, approved: WorkflowVersionContent | null): WorkflowCheckFlag[] {
   if (!approved) return []
   const out: WorkflowCheckFlag[] = []
   const secrets = (c: WorkflowVersionContent) => new Set(c.definition.steps.flatMap((s) => s.secrets))
   const before = secrets(approved)
   for (const s of [...secrets(content)].sort()) if (!before.has(s)) out.push(flagAt(8, `New secret since the approved version: ${s}.`, { path: 'steps' }))
+  const environment = environmentOfWorkflow(content.definition)
+  const was = environmentOfWorkflow(approved.definition)
+  if (environment !== was) out.push(flagAt(8, `It now uses the environment ${environment}, not ${was}: every secret and variable it names has another value there.`, { path: 'environment' }, true))
   const vars = new Set(approved.definition.variables)
   for (const v of content.definition.variables) if (!vars.has(v)) out.push(flagAt(8, `New variable since the approved version: ${v}.`, { path: 'variables' }))
   const hosts = new Set(approved.definition.hosts.map(hostKey))

@@ -91,6 +91,7 @@ export function toListEntry(w: LibraryWorkflow): WorkflowListEntry {
     enabled: w.enabled,
     approvedVersion: w.approved?.number ?? null,
     parameters: d?.parameters ?? [],
+    ...(d?.environment ? { environment: d.environment } : {}),
     secrets: d ? secretsOf(d) : [],
     variables: d?.variables ?? [],
     waitingVersion: w.waiting.length ? w.waiting[w.waiting.length - 1].number : null,

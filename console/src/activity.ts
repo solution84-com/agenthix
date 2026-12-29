@@ -16,6 +16,10 @@ export type ActivityAction =
   | 'hq.machineMarked'
   /** A machine's *Notify the fleet admins if this machine stops answering* changed. */
   | 'machine.notifySet'
+  /** A site's further machines (join/addMachine.ts, join/removeMachine.ts). */
+  | 'machine.addStarted' | 'machine.added' | 'machine.joined'
+  | 'site.renamed' | 'machine.leaving' | 'machine.leavingAnyway' | 'machine.kept' | 'machine.couldNotLeave' | 'machine.removed' | 'machine.projectsRestored' | 'machine.projectGivenUp'
+  | 'machine.computersOn' | 'machine.computersOff'
   /** Remote access on a machine Cloud runs (net/remoteAccess.ts), and an authenticator claimed at a sign-in through it. */
   | 'remoteAccess.on' | 'remoteAccess.off' | 'remoteAccess.ended' | 'remoteAccess.authenticatorClaimed'
   | `command.${string}`

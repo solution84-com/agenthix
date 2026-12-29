@@ -16,6 +16,10 @@ true. It says which, and what to do.
 - **HQ or a site is on the machine**, running or suspended. Erase it first: `agenthix hq erase` on HQ's machine, which
   takes its site with it, or `agenthix site erase` on another machine. An erase takes a final backup and keeps it for
   30 days. See [Add, move or remove a site](add-a-site.md#remove-a-site).
+- **The machine is part of a site of several machines.** Remove it from its site first, with **Remove from the site…** on
+  its page in the Fleet Console: its projects move to the site's other machines. If the site is gone for good, the uninstall
+  goes on once you type the machine's own name. It lists the projects whose files are on the machine, older copies
+  included. Those files go with it.
 - **The Fleet Console was installed here** with `agenthix console install`. Removing it deletes its keys, so if it is
   the one your fleet uses, move it first, with `agenthix hq console-code` on HQ's machine. One that HQ no longer lets in
   goes with `agenthix console remove`. A Fleet Console that came with HQ goes with the uninstall.
@@ -38,7 +42,8 @@ docker exec -it agenthix-host agenthix uninstall
 ```
 
 It lists exactly what it will remove on this machine, and asks. `--yes` answers for a script, but never the question
-about an erase still kept. Then it removes, in this order, and says how each step went:
+about an erase still kept, nor the one about a machine that is still in a site. On a machine that joined a site, the list also says how many Computers run there: they end,
+and what they have not saved is lost. Then it removes, in this order, and says how each step went:
 
 1. It leaves the Fleet Console, if this machine answers one on another machine, and tells HQ.
 2. The Fleet Console on this machine, with its keys.

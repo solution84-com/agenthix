@@ -7,6 +7,9 @@ description: A container is keyed on the one storage boundary it serves and on w
 
 **Status:** Accepted
 
+> *(Annotated 2026-12-22.)* **Amended by [adr-0242](adr-0242-each-project-has-a-home-machine-and-overflow-runs-mount-its-files.md) — overflow runs only.** A run placed away from its project's home
+> machine works on a copy of its own, in a container of its own.
+
 ## Context
 
 adr-0057 bound a container to one storage location, so every member of a project runs in the

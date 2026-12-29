@@ -15,7 +15,9 @@ vi.mock('wasp/server', async () => {
     get: (_t, method) => () => { seen.reads.push(`${model}.${String(method)}`); throw new Error(`read ${model} while the flag is off`) },
   })
   const prisma = new Proxy({}, {
-    get: (_t, model) => (model === 'org' ? { findFirst: async () => null } : refuse(String(model))),
+    get: (_t, model) => (model === 'org' ? { findFirst: async () => null }
+      // An app in a Computer is no live preview's, so asking for one is allowed. There is none here.
+      : model === 'computerApp' ? { count: async () => 0 } : refuse(String(model))),
   })
   return { ...actual, prisma }
 })

@@ -82,7 +82,9 @@ export type SessionPatchEvent = {
  *
  * `reason`: `branch` is a run on a branch's copy waiting for the
  * other runs in its container to end, so the container is made again with the
- * storage's code workspaces read-only. Absent means `slot`.
+ * storage's code workspaces read-only. `disk` is a run that starts once the
+ * disk of the machine it waits for is no longer full. Absent means `slot`, and
+ * an hq that doesn't know a reason shows `slot`'s words.
  */
 export const RUN_WAITING_EVENT = 'run.waiting'
 
@@ -94,7 +96,8 @@ export type RunWaitingEvent = {
   reason?: RunWaitReason
 }
 
-export type RunWaitReason = 'slot' | 'branch'
+/** `ending`: its last container is not known to have ended yet. */
+export type RunWaitReason = 'slot' | 'branch' | 'disk' | 'ending'
 
 /** Single source for the run.stream event-name vocabulary — hq's intake
  *  validation (siteEventHandler.ts's validateRunStreamFrame) feeds from this

@@ -28,12 +28,11 @@ vi.mock('#db', () => ({
     executorSnapshot: { create: async () => {}, updateMany: async () => {} },
   },
 }))
-vi.mock('../../agents/runtime/containerLifecycle', async importOriginal => ({
-  ...(await importOriginal<typeof import('../../agents/runtime/containerLifecycle')>()),
-  dockerWithin: async () => ({ stdout: '', stderr: '' }),
-}))
+vi.mock('node:child_process', async importOriginal =>
+  (await import('./fakeDocker')).answeringDocker(await importOriginal<typeof import('node:child_process')>()))
 vi.mock('../runEvents', () => ({ sendStepEvent: () => {}, sendResult: () => {} }))
 
+import { onceArgs } from '../../agents/runtime/containers/dockerOnceArgs'
 import { executorDeps, getRun, resetExecutorForTests, startRun } from '../run'
 import type { StepRunInput, StepOutcome } from '../stepRunner'
 import { CANARY, CANARY_B, instruction, tempDir, writeTree } from './fixtures'
@@ -48,7 +47,7 @@ const savedRoot = process.env.SITE_ROOT
 
 function step(act: (snapshot: string) => Promise<void>, code = 0) {
   return async (input: StepRunInput): Promise<StepOutcome> => {
-    const snapshot = input.command.args.find(a => a.includes('/snapshot:'))!.split(':')[0]!
+    const snapshot = onceArgs(input.ask).args.find(a => a.includes('/snapshot:'))!.split(':')[0]!
     await act(snapshot)
     return { end: 'exited', exitCode: code, output: '', outputTruncated: false, printed: [] }
   }

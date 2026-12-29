@@ -5,7 +5,6 @@
  * takes away the copy the old machine kept, once the move committed: the move's last step, not an erase. With
  * `target: 'hq'`, the same for hq with its default site (hqSend.ts, hqReceive.ts).
  */
-import fs from 'node:fs'
 import type { HostActor, MoveRequest } from '@agenthix/core'
 import { installed, type Context } from '../service/context'
 import { Refusal } from '../owner/results'
@@ -18,6 +17,8 @@ import { runMoveSend, sendCheck, type SendRequest } from './send'
 import { report } from './report'
 import { hqSendCheck, runHqMoveSend } from './hqSend'
 import { armHqReceive } from './hqReceive'
+import { endComputers, refuseWhileComputersRun } from '../lifecycle/runningComputers'
+import { deleteSiteFolder } from '../lifecycle/siteFolder'
 
 registerScheduledChange('move', {
   kind: 'move',
@@ -38,6 +39,7 @@ export async function moveOperation(ctx: Context, request: MoveRequest, by: Host
   if (request.role === 'receive') return request.target === 'hq' ? armHqReceive(ctx, request, pin) : armReceive(ctx, request, pin)
   if (request.target === 'hq') hqSendCheck(ctx, request)
   else sendCheck(ctx, request)
+  await refuseWhileComputersRun(ctx, request, 'moved')
   await scheduleChange(ctx, request, new Date(ctx.now().getTime() + 1000).toISOString(), by)
   setTimeout(() => void tickScheduled(ctx).catch(() => {}), 1100)
   return { transferId: request.transferId }
@@ -56,9 +58,10 @@ export async function removeMovedSite(ctx: Context): Promise<{ state: 'removed' 
   if (site) {
     await ctx.docker.composeDownWithVolumes(site.project, site.file)
     await ctx.docker.removeGroup(ctx.names.agentsProject)
+    await endComputers(ctx)
   }
   // The site's settings, its credential and its workspaces; its backups stay, sealed to this machine.
-  fs.rmSync(ctx.state.path('site'), { recursive: true, force: true })
+  deleteSiteFolder(ctx)
   writeSend(ctx.state, { ...record, phase: 'removed' })
   await report(ctx, record.transferId, 'removed')
   return { state: 'removed' }

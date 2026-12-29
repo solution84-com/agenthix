@@ -7,13 +7,10 @@ import type { RestoredSite } from '../backups/siteRestore'
 import { clock, dayMonth, nightLabel } from './backupWords'
 import { cmd, nextStep, wrap } from './words'
 
-/** A site is named after its machine, so one restored onto another machine takes that machine's name. */
-const renamed = (siteName: string, machine: string) => (siteName === machine ? '' : ` It is named ${machine} from then on.`)
-
 export function restoreSiteWhat(machine: string, siteName: string, night: string, takenAt: string): string[] {
   const at = new Date(takenAt)
   return [
-    wrap(`This brings back on ${machine} the site ${siteName}, as it was on the ${nightLabel(night)} (taken at ${clock(at)}), in place of the machine it ran on.${renamed(siteName, machine)}`),
+    wrap(`This brings back on ${machine} the site ${siteName}, as it was on the ${nightLabel(night)} (taken at ${clock(at)}), in place of the machine it ran on. It keeps its name.`),
     '',
     wrap(`Before you go on: ${siteName}'s machine may only be down for a while. Restoring here replaces it — if it comes back, HQ refuses it — and anything ${siteName} did after ${clock(at)} on ${dayMonth(at)} is lost. Every fleet admin and organisation admin is told.`),
   ]
@@ -30,7 +27,7 @@ export function restoreSiteNeedsCode(siteName: string, from: string): string {
 export function restoreSiteDone(machine: string, r: RestoredSite): string[] {
   const at = new Date(r.takenAt)
   return [
-    wrap(`Restored. ${r.formerName} now runs on ${machine}${r.formerName === r.siteName ? '' : `, and is named ${r.siteName}`}, in place of the machine it ran on; HQ refuses that machine if it comes back.`),
+    wrap(`Restored. ${r.siteName} now runs on ${machine}, in place of the machine it ran on; HQ refuses that machine if it comes back.`),
     wrap(`Files changed after ${clock(at)} on ${dayMonth(at)} were lost with the machine. HQ says so on the site as it reconnects.`),
   ]
 }

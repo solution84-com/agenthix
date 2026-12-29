@@ -4,7 +4,7 @@
  * gets; the next scheduled change. Pure, so each wording is tested on its own.
  */
 import { SCHEDULED_CHANGE_PAUSE_LEAD_MS, type HostCeilings, type SiteCause } from '@agenthix/core'
-import { clockIn, whenIn } from '../scheduled/noticeWords'
+import { beingChanged, clockIn, whenIn } from '../scheduled/noticeWords'
 import type { ScheduledOnSite, SiteListEntry } from '../siteViews'
 import { bytesText, plural, removalText, sinceText, type Tone } from './siteWords'
 
@@ -50,6 +50,7 @@ export function availability(site: SiteListEntry, now = new Date()): Availabilit
   const unavailable = (cause: string): Availability => ({ word: 'Unavailable', sentence: cause, tone: 'attention' })
   const refused = site.problems.find(p => p.kind === 'upgrade')
   if (refused) return unavailable(`Unavailable: its software is ${refused.side === 'hq' ? 'newer' : 'older'} than HQ works with. ${TOLD}`)
+  if (!site.connected && site.scheduled?.going) return unavailable(`Unavailable since ${sinceText(site.scheduled.at, now)}: it ${beingChanged(site.scheduled.kind)}.`)
   if (!site.connected) {
     const since = site.lastSeenAt
     if (site.isDefault) {
@@ -63,6 +64,10 @@ export function availability(site: SiteListEntry, now = new Date()): Availabilit
   const short = site.problems.flatMap(p => (p.kind === 'diskNearlyFull' ? ['disk'] : p.kind === 'memoryNearlyFull' ? ['memory'] : []))
   if (short.length > 0) {
     return { word: 'Available', sentence: `Available, but it is nearly out of ${short.join(' and ')}; runs may fail. ${TOLD}`, tone: 'attention' }
+  }
+  const away = site.problems.flatMap(p => (p.kind === 'machineAway' ? [p.projects] : []))
+  if (away.length > 0) {
+    return { word: 'Available', sentence: `Available, but the files of ${plural(away.reduce((a, b) => a + b, 0), 'project')} can't be reached; their runs wait. ${TOLD}`, tone: 'attention' }
   }
   if (busy(site)) {
     const waiting = site.waiting.atCapacity ?? 0
@@ -83,14 +88,16 @@ const KIND: Record<ScheduledOnSite['kind'], string> = {
   upgrade: 'upgrade', resize: 'resize', restore: 'restore', move: 'move', erase: 'erase', suspend: 'suspension', resume: 'restart',
 }
 
-/** "Scheduled maintenance: upgrade Sat 18 Oct at 02:00, about 20 minutes", in the reader's zone. */
+/** "Scheduled maintenance: upgrade Sat 18 Oct at 02:00, about 20 minutes", or "It is being upgraded, since …" while it goes on, in the reader's zone. */
 export function scheduledLine(s: ScheduledOnSite, zone: string): string {
+  if (s.going) return `It ${beingChanged(s.kind)}, since ${whenIn(new Date(s.at), zone)}`
   const lasting = s.expectedMinutes ? `, about ${plural(s.expectedMinutes, 'minute')}` : ''
   return `Scheduled maintenance: ${KIND[s.kind]} ${whenIn(new Date(s.at), zone)}${lasting}`
 }
 
 /** A site's page: the change, and when runs stop starting. */
 export function scheduledSentence(s: ScheduledOnSite, zone: string): string {
+  if (s.going) return `${scheduledLine(s, zone)}. Runs there wait, and start by themselves afterwards.`
   const pause = clockIn(new Date(new Date(s.at).getTime() - SCHEDULED_CHANGE_PAUSE_LEAD_MS), zone)
   return `${scheduledLine(s, zone)}. From ${pause} no new runs start there; members of its projects have been told.`
 }

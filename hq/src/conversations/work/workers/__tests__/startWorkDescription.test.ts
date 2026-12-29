@@ -59,6 +59,11 @@ describe("start_work's description @SC-960 @SC-968", () => {
     expect(text).toMatch(/Code work and a file asked for by name stay as they are\./)
   })
 
+  it('has an app to see briefed as one on a Computer with a preview, only where there are Computers', () => {
+    expect(describeStartWork({ admitted: [shop], computers: true })).toMatch(/runs the app on a Computer and offers its preview/)
+    expect(describeStartWork({ admitted: [shop] })).not.toMatch(/Computer/)
+  })
+
   it('says nothing of unassigned projects when there are none', () => {
     expect(describeStartWork({ admitted: [personal] })).not.toMatch(/aren't assigned/)
   })

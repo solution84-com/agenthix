@@ -37,6 +37,7 @@ import { PLACE_ARTEFACT_RUN_TOOLS } from '../../placeArtefacts/runToolSchemas'
 import { ARTEFACT_UPLOAD_TOOLS } from '../../placeArtefacts/toolSchemas'
 import { TASK_TOOLS } from './taskToolSchemas'
 import { KNOWLEDGE_DATA_PATH_TOOLS } from './knowledgeToolSchemas'
+import { COMPUTER_SITE_SCHEMAS, COMPUTER_TOOL_SCHEMAS } from '../../computers/agentToolsSchemas'
 import { CONNECTION_QUESTION_TOOLS } from '../../questions/toolSchemas'
 import { RUN_QUESTION_TOOLS } from '../../questions/runToolSchemas'
 import { EVENT_TOOLS } from '../../events/toolSchemas'
@@ -420,6 +421,8 @@ export const ALL_CONTROL_PLANE_TOOLS: ControlPlaneTool[] = [
   ...CONTROL_PLANE_TOOLS, ...WORKFORCE_TOOLS, ...DATA_PATH_ONLY_TOOLS,
   // Data-path-only too, built from core's declarations as the site's copy is (workflows/agentToolsSchemas.ts).
   ...WORKFLOW_TOOL_SCHEMAS,
+  ...COMPUTER_TOOL_SCHEMAS,
+  ...COMPUTER_SITE_SCHEMAS,
   // Data-path-only too: a run's site forwards them with the calling run's id (knowledgeToolSchemas.ts).
   ...KNOWLEDGE_DATA_PATH_TOOLS,
   // Data-path-only too: a run's site forwards it with the calling run's id (assets/proposals/tool.ts).

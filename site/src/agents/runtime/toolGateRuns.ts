@@ -23,6 +23,8 @@ import type { RunContext } from './types'
 const STOPPED_RETENTION_MS = 6 * 60 * 60 * 1000
 
 const stopped = new Map<string, number>()
+/** Stopped only until their next turn begins, in another container. */
+const again = new Set<string>()
 const waiting = new Map<string, Set<() => void>>()
 const contexts = new Map<string, RunContext>()
 const pausing = new Map<string, () => void>()
@@ -39,10 +41,21 @@ function prune(now: number): void {
  * answered with a refusal now, and every later one is refused. Idempotent.
  */
 export function stopGateRun(runId: string): void {
+  again.delete(runId)
+  endTurn(runId)
+  pausing.delete(runId)
+}
+
+/** The run goes on in another container: what its last agent still asks is refused, and a pause asked of it is kept. */
+export function restartGateRun(runId: string): void {
+  again.add(runId)
+  endTurn(runId)
+}
+
+function endTurn(runId: string): void {
   const now = Date.now()
   prune(now)
   contexts.delete(runId)
-  pausing.delete(runId)
   if (!stopped.has(runId)) stopped.set(runId, now)
   const pending = waiting.get(runId)
   waiting.delete(runId)
@@ -58,7 +71,7 @@ export function gateRunStopped(runId: string): boolean {
  * (which stops the run) and is refused. Nothing for a run already stopped.
  */
 export function pauseGateRun(runId: string, reached: () => void): void {
-  if (!stopped.has(runId)) pausing.set(runId, reached)
+  if (!stopped.has(runId) || again.has(runId)) pausing.set(runId, reached)
 }
 
 export function gatePausing(runId: string): boolean {
@@ -82,6 +95,7 @@ export function reachGatePause(runId: string): boolean {
  * never registered again.
  */
 export function registerGateRun(context: RunContext): void {
+  if (again.delete(context.runId)) stopped.delete(context.runId)
   if (!stopped.has(context.runId)) contexts.set(context.runId, context)
 }
 
@@ -115,6 +129,7 @@ export function untilGateRunStopped<T>(runId: string, decision: Promise<T>, when
 /** Test seam: forget every stopped run and pending decision. */
 export function resetGateRunsForTests(): void {
   stopped.clear()
+  again.clear()
   waiting.clear()
   contexts.clear()
   pausing.clear()

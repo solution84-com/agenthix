@@ -1,15 +1,16 @@
 /**
  * Whether an upgrade came up healthy (spec §11, the board's *An upgrade, running and rolled back*): HQ answers its
- * control socket as the new version, and the site connects to HQ. On a machine without HQ, the site says itself
- * whether it is connected. Returns what was wrong, in words, or null.
+ * control socket as the new version, and the site says it is connected to HQ. Returns what was wrong, in words, or null.
  *
  * Only what was started as the new version counts: hq-server by the version it answers as, the site by the version
  * its container's environment carries, so a container of the old version with the same name never passes it. A
  * development build's upgrade to images built here has no version to tell them by: `ids` are those images, and
  * hq-server's and the site's containers count only while they run them.
+ *
+ * `before`: why the site was not connected before the change. One that says the same afterwards is as well as it was.
  */
 import { installed, type Context } from '../service/context'
-import { readSiteReport, siteContainerOf } from '../status/siteControl'
+import { readSiteReport, siteContainerOf, type SiteCause } from '../status/siteControl'
 import type { Target } from './rules'
 import { isPublishedVersion, type PublishedPart } from '../images/published'
 
@@ -37,7 +38,7 @@ async function siteRuns(ctx: Context, container: string | null, version: string,
 }
 
 export async function healthProblem(
-  ctx: Context, target: Target, version: string, ids?: Partial<Record<PublishedPart, string>>,
+  ctx: Context, target: Target, version: string, ids?: Partial<Record<PublishedPart, string>>, before?: SiteCause,
 ): Promise<string | null> {
   const here = installed(ctx)
   if (target === 'hq') {
@@ -64,9 +65,8 @@ export async function healthProblem(
       return null
     }
     seen.oldSite = false
-    if (here.hq) return (await ctx.hqControl.status())?.hqSite.state === 'connected' ? true : null
     const report = container ? await readSiteReport(ctx.docker, container).catch(() => null) : null
-    return report?.connected ? true : null
+    return report?.connected || (before && report?.cause === before) ? true : null
   })
   if (connected) return null
   return seen.oldSite

@@ -51,7 +51,7 @@ export function staleWords(a: Pick<MergeCardArgs, 'agentName' | 'branch' | 'main
 
 function doneWords(a: MergeCardArgs, r: Exclude<MergeBranchResult, { outcome: 'main_moved' }>): string {
   if (r.outcome === 'merged') return `Merged ${a.branch} into ${a.main} as v${r.versionNumber}${r.branchClosed ? ', and closed the branch' : ''}.`
-  if (r.outcome === 'nothing_to_merge') return `${a.branch} had nothing new to merge into ${a.main}. ${NOTHING}`
+  if (r.outcome === 'nothing_to_merge') return r.branchClosed ? `All of ${a.branch} was merged into ${a.main} before, so it is closed now.` : `${a.branch} had nothing new to merge into ${a.main}. ${NOTHING}`
   const files = r.clashes.length === 1 ? '1 file' : `${r.clashes.length} files`
   return `Nothing was merged: ${files} changed on ${a.main} too.` +
     (r.agentAsked ? ` ${a.agentName} was asked to bring ${a.branch} up to date first.` : '')

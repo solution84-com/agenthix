@@ -29,6 +29,7 @@ import { rewrapBackup } from '../backups/seal'
 import { BackupStore } from '../backups/store'
 import { exclusiveWhenFree, takeBackup, type OnWait } from '../backups/take'
 import { readStore } from '../scheduled/store'
+import { refuseWhileLocked } from '../lifecycle/lock'
 import { frontDoorSettings } from '../frontDoor/frontDoor'
 import { addressProblem } from '../install/address'
 import { readPin } from '../link/pin'
@@ -38,6 +39,7 @@ import { sendChunks } from './chunks'
 import { commitBy, releaseDeadline, timingsOf } from './timings'
 import { wireOf } from './wire'
 import { report } from './report'
+import { endComputers, refuseWhileComputersRun } from '../lifecycle/runningComputers'
 import { clearHq } from './restoreHq'
 import {
   hqAnswersBy, hqSays, keepReadOnly, pinNow, pointPin, startHqAndSite, startConsoleHere, stopHqAndSite, stopConsoleHere, type ReadOnlyKept,
@@ -56,6 +58,7 @@ export function hqSendCheck(ctx: Context, r: SendRequest): void {
   }
   const before = sendOf(ctx, 'hq')
   if (before?.phase === 'committed' || before?.phase === 'removed') throw new Refusal('conflict', `HQ has moved from ${ctx.machine.name} already.`)
+  refuseWhileLocked(ctx)
 }
 
 function changeOf(ctx: Context, transferId: string): ScheduledChange {
@@ -93,6 +96,7 @@ export function runHqMoveSend(ctx: Context, r: SendRequest, waiting: OnWait = ()
     let committed = false
     let readOnlyKept: ReadOnlyKept | null = null
     try {
+      await refuseWhileComputersRun(ctx, r, 'moved')
       await report(ctx, r.transferId, 'started')
       if (hqAddress !== previousAddress) {
         const told = await hqSays(ctx, 'address-move', [hqAddress])
@@ -107,6 +111,8 @@ export function runHqMoveSend(ctx: Context, r: SendRequest, waiting: OnWait = ()
       save({ consoleWithHq: await stopConsoleHere(ctx) })
       const site = installed(ctx).site!
       await ctx.docker.composeStop(site.project, site.file)
+      // Stopped, it starts none: one that began since is found here.
+      await refuseWhileComputersRun(ctx, r, 'moved')
       await ctx.backupIO.startServices(site.project, site.file, ['site-db'])
       const taken = await takeBackup(ctx, 'now')
       const store = new BackupStore(ctx.state)
@@ -220,6 +226,7 @@ export async function removeMovedHq(ctx: Context): Promise<{ state: 'removed' }>
   }
   if (record.phase === 'removed') return { state: 'removed' }
   await clearHq(ctx)
+  await endComputers(ctx)
   // Nothing of hq's is kept but its backups, sealed to this machine.
   fs.rmSync(ctx.state.path('secrets.json'), { force: true })
   writeSend(ctx.state, { ...record, phase: 'removed' })

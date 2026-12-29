@@ -3,7 +3,8 @@
  * signed `install` of the site. The host service makes the site's credential itself and answers only its hash, which
  * the Fleet Console registers with HQ: the credential never leaves the machine. Asked again — after the machine was
  * disconnected and connected anew — it starts the same site, its data kept, with a new credential, since HQ forgot
- * the old one when the site was removed. The site is named after this machine: one machine carries one site.
+ * the old one when the site was removed. It has the name the fleet admin gave it, and this
+ * machine's without one.
  */
 import type { Progress } from '../sockets/lineServer'
 import { composeJson } from '../compose/projects'
@@ -19,11 +20,14 @@ import { makeSiteCredential, siteComposeProject } from './siteCompose'
 import { installSubnets } from '../compose/subnets'
 import { keepAgentSlice, pickAgentSlice } from '../compose/agentSlice'
 import { kernelStep } from './landlock'
+import { mayTakeSite } from '../cluster/held'
+import { clusterStep } from './cluster'
+import { installationOf } from '../state/installation'
 
 let busy = false
 
 export async function installManagedSite(
-  ctx: Context, request: { version: string }, pin: ConsolePin, progress: (p: Progress) => void,
+  ctx: Context, request: { version: string; name?: string }, pin: ConsolePin, progress: (p: Progress) => void,
 ): Promise<{ state: 'started'; credentialHash: string }> {
   if (busy) throw new Refusal('busy', 'The site is already being started on this machine.')
   busy = true
@@ -34,11 +38,12 @@ export async function installManagedSite(
   }
 }
 
-async function run(ctx: Context, request: { version: string }, pin: ConsolePin, progress: (p: Progress) => void) {
+async function run(ctx: Context, request: { version: string; name?: string }, pin: ConsolePin, progress: (p: Progress) => void) {
   const here = installed(ctx)
   if (here.hq || pin.local) {
     throw new Refusal('conflict', `${ctx.machine.name} runs HQ, whose own site is connected by configuration; it takes no other.`)
   }
+  await mayTakeSite(ctx)
   if (request.version !== ctx.machine.hostServiceVersion) {
     throw new Refusal('conflict', `This host service installs version ${ctx.machine.hostServiceVersion}, not ${request.version}.`)
   }
@@ -54,9 +59,10 @@ async function run(ctx: Context, request: { version: string }, pin: ConsolePin, 
   await fetchImages(ctx, [POSTGRES_IMAGE, ...siteRefs(pins, version)])
   progress({ event: 'stepDone', outcome: 'passes' })
   await kernelStep(ctx, progress, pins.agent!, 'install')
+  if (!here.site || installationOf(ctx.state).cluster) await clusterStep(ctx, progress, paths)
 
   const site: StoredSite = {
-    name: ctx.machine.name,
+    name: request.name ?? kept?.name ?? ctx.machine.name,
     version,
     images: sitePins(pins),
     hqUrl: pin.hqAddress,

@@ -10,6 +10,7 @@ import { liveCopyOf, lockWork, lockWorkspaceNames, openBranchById, refOfBranch, 
 import { reachWorkspace, requireUser } from './workspaceAccess'
 import { agentsWorking, isStarting } from './working'
 import { emitBranchChange } from './workspaceEvents'
+import { computerHas } from './computerBranches'
 import { asBranchHttp } from './refusals'
 
 /** Live previews' side of branch work, loaded when first needed: live previews reach branch work themselves. */
@@ -23,6 +24,11 @@ async function requireOpenBranch(branchId: unknown) {
   return b
 }
 
+/** What a Computer still has it would push again, under the old name. */
+async function requireNoComputer(b: Parameters<typeof computerHas>[0], what: 'rename' | 'delete'): Promise<void> {
+  if (await computerHas(b)) throw new HttpError(409, `The Computer this branch came from is still there. Release it first, then ${what} the branch. Nothing was changed.`)
+}
+
 export async function renameBranch(args: { branchId: string; name: string }, context: Ctx): Promise<{ name: string }> {
   const userId = requireUser(context)
   const b = await requireOpenBranch(args?.branchId)
@@ -32,6 +38,7 @@ export async function renameBranch(args: { branchId: string; name: string }, con
   if (!isWorkBranchName(to)) {
     throw new HttpError(400, `A branch name is lowercase letters and digits in words joined by hyphens, at most ${WORK_BRANCH_NAME_MAX} characters, such as add-login-page. Nothing was changed.`)
   }
+  await requireNoComputer(b, 'rename')
   return asBranchHttp(async () => {
     await prisma.$transaction(async (tx) => {
       await lockWorkspaceNames(tx, b.workspaceId)
@@ -54,6 +61,7 @@ export async function deleteBranch(args: { branchId: string }, context: Ctx): Pr
   const userId = requireUser(context)
   const b = await requireOpenBranch(args?.branchId)
   const ws = await reachWorkspace(b.workspaceId, userId, 'work')
+  await requireNoComputer(b, 'delete')
   const work = workOfBranch(b)
   return asBranchHttp(async () => {
     const working = (await agentsWorking(ws.logicalSiteId, ws.ref, [b])).get(b.id)

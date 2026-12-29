@@ -11,10 +11,12 @@ import {
 } from '@agenthix/core'
 import { prisma } from '#db'
 import { ReadableRunError } from '../../agents/runtime/readableRunError'
+import { ourOwners } from '../homes/homes'
 import { hqConnectionManager } from '../hq/hqConnection'
 import { Logger } from '../utils/logger'
 import { copyDirOf, copyState, inTurn, placeWorkspace, requireCopy, type Placed } from './branchCalls'
 import { bringBackCopy, commitInCopy, withOnBehalfOf } from './branchWorkMethods'
+import { holdTree, placeTree, releaseTree, resetTreeHolds, type Machine } from './treeHolds'
 import { livePreviewRunEnds, livePreviewRunStarts, resolveLivePreviewCopy, sweepLivePreviewCopy } from '../livePreviews/livePreviewRuns'
 
 const logger = new Logger('branches')
@@ -34,6 +36,8 @@ export type CodeWorkRun = {
   onBehalfOf: GitPerson | null
   /** Set when the run works in a live preview's own copy on this site (copy kind `bundle`): see `livePreviewRuns.ts`. */
   livePreviewId?: string
+  /** The machine another run already has the copy on, so this one's container is to be there too. */
+  heldOn?: Machine
 }
 
 /**
@@ -75,7 +79,7 @@ async function bringBackFor(run: CodeWorkRun, cause: BranchBackCause, commitFirs
     if (!branch) return
     const current = { ...run, branch }
     if (commitFirst) {
-      const made = await commitInCopy(run.placed, run.copyId, branch, withOnBehalfOf(WORK_IN_PROGRESS, run.onBehalfOf), run.author, 'run.end')
+      const made = await commitInCopy(run.placed, run.copyId, branch, withOnBehalfOf(WORK_IN_PROGRESS, run.onBehalfOf), run.author, 'run.end', true)
       // A merge from main whose clashes are not resolved yet stays under way, uncommitted, for the next run.
       if (!made.made && made.clashesLeft) logger.info(`Branch ${branch} keeps a merge from main under way: ${made.clashesLeft.length} files still clash`)
     }
@@ -86,8 +90,21 @@ async function bringBackFor(run: CodeWorkRun, cause: BranchBackCause, commitFirs
 type Going = { runs: number; timer: ReturnType<typeof setInterval>; busy: boolean }
 const going = new Map<string, Going>()
 
-/** The run has started on its copy: the copy is marked, and swept every minute while any run on it goes. */
+/** The run has started on its copy, which it now holds: the copy is marked, and swept every minute while any run on it goes. */
 export async function startCodeWork(run: CodeWorkRun, sweepMs: number = SWEEP_MS): Promise<void> {
+  try {
+    run.heldOn = await holdTree(run.copyId, run.runId)
+    await startOnCopy(run, sweepMs)
+  } catch (err) {
+    releaseTree(run.copyId, run.runId)
+    throw err
+  }
+}
+
+/** The run's container is up, on this machine. Refused when another run has the copy on another. */
+export const codeWorkIsOn = (run: CodeWorkRun, machine: Machine): void => placeTree(run.copyId, run.runId, machine)
+
+async function startOnCopy(run: CodeWorkRun, sweepMs: number): Promise<void> {
   await livePreviewRunStarts(run)
   if (run.livePreviewId) return startLivePreviewSweep(run, sweepMs)
   await prisma.branchCopy.update({ where: { id: run.copyId }, data: { backPending: true } })
@@ -106,22 +123,27 @@ export async function startCodeWork(run: CodeWorkRun, sweepMs: number = SWEEP_MS
 
 /**
  * The run has ended: with no other run on the copy, what was left is committed and the branch brought back, and the
- * copy is no longer marked once that worked. Never throws: a failure leaves the mark, for the next run or start.
+ * copy is no longer marked once that worked. The copy is given back only then, so no run on another machine starts from
+ * a branch that is still coming back. Never throws: a failure leaves the mark, for the next run or start.
  */
 export async function endCodeWork(run: CodeWorkRun): Promise<void> {
   await livePreviewRunEnds(run).catch(err => logger.warn(`Ending the run on live preview ${run.livePreviewId ?? ''} failed: ${String(err)}`))
   const entry = going.get(run.copyId)
   if (run.livePreviewId) {
     if (entry && --entry.runs <= 0) { clearInterval(entry.timer); going.delete(run.copyId) }
+    releaseTree(run.copyId, run.runId)
     return
   }
   const last = !entry || --entry.runs <= 0
   if (last && entry) { clearInterval(entry.timer); going.delete(run.copyId) }
   try {
     await bringBackFor(run, 'run_end', last)
-    if (last) await prisma.branchCopy.updateMany({ where: { id: run.copyId }, data: { backPending: false } })
+    // A run that started meanwhile has marked it again, for itself.
+    if (last && !going.has(run.copyId)) await prisma.branchCopy.updateMany({ where: { id: run.copyId }, data: { backPending: false } })
   } catch (err) {
     logger.warn(`Bringing back branch ${run.branch} at the run's end failed: ${err instanceof Error ? err.message : String(err)}`)
+  } finally {
+    releaseTree(run.copyId, run.runId)
   }
 }
 
@@ -140,7 +162,7 @@ function startLivePreviewSweep(run: CodeWorkRun, sweepMs: number): void {
 
 /** After a start of the site: every copy whose commits may not all be back is brought back. */
 export async function bringBackPending(): Promise<number> {
-  const rows = await prisma.branchCopy.findMany({ where: { backPending: true } })
+  const rows = await prisma.branchCopy.findMany({ where: { backPending: true, ...ourOwners() } })
   let done = 0
   for (const row of rows) {
     if (going.has(row.id)) continue
@@ -163,4 +185,5 @@ export async function bringBackPending(): Promise<number> {
 export function resetCodeWorkRuns(): void {
   for (const g of going.values()) clearInterval(g.timer)
   going.clear()
+  resetTreeHolds()
 }

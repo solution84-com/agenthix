@@ -13,6 +13,7 @@ import { scheduleChange, tickScheduled } from '../scheduled/scheduler'
 import { readStore } from '../scheduled/store'
 import { resume, resumeCheck, suspend, suspendCheck } from './suspend'
 import { eraseCheck, eraseRun, type EraseOutcome } from './erase'
+import { refuseWhileComputersRun } from './runningComputers'
 
 export type LifecycleRequest = Extract<ChangeRequest, { op: 'suspend' | 'resume' | 'erase' }>
 
@@ -61,6 +62,11 @@ export type RunNowResult = { change: ScheduledChange; erased: EraseOutcome | nul
 /** Runs a suspend, resume or erase now: set a second ahead, then run by the scheduler, its steps sent to `progress`. */
 export async function runNow(ctx: Context, request: LifecycleRequest, by: ScheduledBy, progress: (p: Progress) => void): Promise<RunNowResult> {
   const key = slot(ctx, request.op, request.target)
+  // Before anyone is told of it.
+  if (request.op === 'erase') {
+    eraseCheck(ctx, request)
+    await refuseWhileComputersRun(ctx, request, 'erased')
+  }
   const change = await scheduleChange(ctx, request, new Date(ctx.now().getTime() + 1000).toISOString(), by)
   watching.set(key, progress)
   failures.delete(key)

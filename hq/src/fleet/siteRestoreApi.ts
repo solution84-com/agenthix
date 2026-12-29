@@ -33,7 +33,7 @@ async function restoreJoinOf(hostId: string, now: Date) {
   return join && purpose?.kind === 'restoreSite' ? { joinId: join.id, executionSiteId: purpose.siteId } : null
 }
 
-async function commit(p: { executionSiteId: string; expectedHash: string; newHash: string; hostId: string; joinId: string; label: string }): Promise<CommitOutcome> {
+async function commit(p: { executionSiteId: string; expectedHash: string; newHash: string; hostId: string; joinId: string }): Promise<CommitOutcome> {
   return prisma.$transaction(async tx => {
     // The same lock as registering and moving a site: a machine carries at most one (ADR-0108).
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended('site-register', 0))`
@@ -50,7 +50,7 @@ async function commit(p: { executionSiteId: string; expectedHash: string; newHas
     await tx.executionSite.update({
       where: { id: p.executionSiteId },
       data: {
-        credentialHash: p.newHash, relayHostId: p.hostId, label: p.label,
+        credentialHash: p.newHash, relayHostId: p.hostId,
         // The old machine's copy is refused from now on, and told why (`replacedSiteAt`).
         replacedCredentialHash: p.expectedHash, replacedAt: new Date(),
       },
@@ -82,7 +82,7 @@ export function siteRestoreDeps(now = () => new Date()): SiteRestoreDeps {
       action: 'site.restored',
       subject: label.toLowerCase() === machine.toLowerCase()
         ? `${label} now runs on a new machine of the same name`
-        : `${label} now runs on ${machine}, and is named ${machine}`,
+        : `${label} now runs on ${machine}`,
       at: now(),
       announce: true,
     }),

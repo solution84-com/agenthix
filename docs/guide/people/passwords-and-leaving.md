@@ -53,3 +53,5 @@ Open the person from **Left** and select **Reactivate**. The same account return
 For a data-protection request, or when the organisation no longer needs the account, open a person who has left and select **Erase their data…**. It deletes their private conversations, personal project and files, memory, connections, model logins, name and picture. Tasks, comments and runs stay with their projects, with the name replaced by **Former member**.
 
 This can't be undone. Agenthix asks you to type their name before it will go ahead.
+
+On a site of several machines, an older copy of a project's files can be left on a machine. If their projects have any, Agenthix names the machines before and after, and a machine admin [deletes the copies by hand](../running-agenthix/backups-and-restoring.md#copy-files-from-an-older-copy).

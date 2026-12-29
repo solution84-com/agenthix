@@ -1,6 +1,7 @@
 import { ArrowLeftRight, CalendarClock, CircleHelp, History, LayoutDashboard, ScrollText, Users, type LucideIcon } from 'lucide-react'
 import type { FleetHost, FleetResponse } from '../pages/dashboard/types'
-import { describeHost } from '../pages/dashboard/words'
+import { lockOf } from '../pages/site/locked'
+import { cardName, describeSite, membersOf, withoutMembers } from '../pages/dashboard/words'
 
 export type MenuItem = {
   path: string
@@ -38,7 +39,7 @@ export const isAt = (to: string, path: string): boolean => path === to || (to !=
 /** A thing's state at a glance, as a dot beside its name; its words go with it, never the dot alone. */
 export type Dot = 'healthy' | 'attention' | 'silent' | 'none'
 
-export type MenuSite = { fingerprint: string; name: string; siteName: string; hq: boolean; dot: Dot; state: string }
+export type MenuSite = { fingerprint: string; name: string; machines: string[]; hq: boolean; dot: Dot; state: string }
 
 /** HQ's own page, apart from the sites (board *Proposal*, 1). */
 export const HQ_PATH = '/hq'
@@ -46,25 +47,28 @@ export const HQ_PATH = '/hq'
 /** A site's page, HQ's own site's included: the site, then the machine it runs on. */
 export const sitePath = (fingerprint: string): string => `/sites/${fingerprint}`
 
-function dotOf(h: FleetHost, now: Date): { dot: Dot; state: string } {
-  const words = describeHost(h, now)
+function dotOf(h: FleetHost, members: FleetHost[], now: Date): { dot: Dot; state: string } {
+  const words = describeSite(h, members, now)
   if (words.attention) return { dot: 'attention', state: words.label }
   if (words.state === 'empty') return { dot: 'none', state: words.label }
-  if (words.state === 'stopped' || words.state === 'notHeard') return { dot: 'silent', state: words.label }
+  if (words.state === 'stopped' || words.state === 'notHeard' || words.state === 'locked') return { dot: 'silent', state: words.label }
   return { dot: 'healthy', state: words.label }
 }
 
-/** Every site, HQ's own included, named after its machine: HQ's machine's first, then by name, whatever their state. */
+/** Every site, HQ's own included, and each machine with none: HQ's machine's first, then by name, whatever their state. */
 export function menuSites(hosts: readonly FleetHost[], now: Date): MenuSite[] {
-  return [...hosts]
-    .sort((a, b) => Number(b.hqMachine) - Number(a.hqMachine) || a.machineName.localeCompare(b.machineName))
-    .map(h => ({ fingerprint: h.fingerprint, name: h.machineName, siteName: h.siteName, hq: h.hqMachine, ...dotOf(h, now) }))
+  return withoutMembers(hosts)
+    .sort((a, b) => Number(b.hqMachine) - Number(a.hqMachine) || cardName(a).localeCompare(cardName(b)))
+    .map(h => {
+      const members = membersOf(hosts, h.fingerprint)
+      return { fingerprint: h.fingerprint, name: cardName(h), machines: [h, ...members].map(m => m.machineName), hq: h.hqMachine, ...dotOf(h, members, now) }
+    })
 }
 
-/** *Find a site*: by the machine's name or the site's, in any case. */
+/** *Find a site*: by its name or any of its machines', in any case. */
 export function findSites(sites: readonly MenuSite[], find: string): MenuSite[] {
   const q = find.trim().toLowerCase()
-  return q ? sites.filter(s => s.name.toLowerCase().includes(q) || s.siteName.toLowerCase().includes(q)) : [...sites]
+  return q ? sites.filter(s => s.name.toLowerCase().includes(q) || s.machines.some(m => m.toLowerCase().includes(q))) : [...sites]
 }
 
 export type MenuHq = { to: string | null; dot: Dot; state: string }
@@ -75,6 +79,8 @@ export function menuHq(fleet: FleetResponse | null): MenuHq {
   const host = fleet.hosts.find(h => h.hqMachine) ?? null
   const to = host ? HQ_PATH : null
   if (fleet.console.hq !== 'connected') return { to, dot: 'attention', state: 'Not answering' }
+  const lock = lockOf(host)
+  if (lock) return lock.stuck ? { to, dot: 'attention', state: 'Needs attention' } : { to, dot: 'silent', state: 'Locked' }
   const install = host?.figures?.installs.find(i => i.target === 'hq')
   if (install && !install.healthy && (install.state !== 'starting' || !!install.problem)) return { to, dot: 'attention', state: 'Needs attention' }
   return { to, dot: 'healthy', state: 'Healthy' }

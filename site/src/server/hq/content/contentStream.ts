@@ -1,5 +1,5 @@
 import { Duplex } from 'node:stream'
-import { MAX_STREAM_BUFFER_BYTES, type ContentErrorCode, type StreamMux, type StreamEvents } from '@agenthix/core'
+import { MAX_STREAM_BUFFER_BYTES, STREAM_INITIAL_WINDOW_BYTES, type ContentErrorCode, type StreamMux, type StreamEvents } from '@agenthix/core'
 
 export class ContentStreamFailed extends Error {
   constructor(message: string, readonly code: ContentErrorCode) {
@@ -14,7 +14,7 @@ export class ContentStreamFailed extends Error {
  * does), `write` waits in the multiplexer for the opener's credit, so a piped file is read only as fast as the
  * far reader takes it.
  *
- * The site serves streams rather than opening them: a handler reads hq's
+ * The site serves hq's streams rather than opening any toward it: a handler reads hq's
  * request to its end and then writes its response, so both halves stay open
  * independently until each is explicitly ended.
  *
@@ -34,6 +34,18 @@ export class ContentStream extends Duplex {
     // nobody listening can never mean an unlistened 'error' thrown out of a
     // socket's close handler, which would crash the process.
     this.on('error', () => {})
+  }
+
+  /**
+   * Opens a stream toward another process of this Site (server/homes/), which serves it as this site serves hq's: both
+   * ways are held to what the reader takes.
+   */
+  static open(mux: StreamMux, method: string, params: unknown): ContentStream {
+    const id = mux.open(method, params, {
+      onData: payload => events.onData(payload), onEnd: () => events.onEnd(), onError: (code, message) => events.onError(code, message),
+    }, { window: STREAM_INITIAL_WINDOW_BYTES, duplex: true })
+    const { stream, events } = ContentStream.attach(mux, id)
+    return stream
   }
 
   static attach(mux: StreamMux, id: number): { stream: ContentStream; events: StreamEvents } {

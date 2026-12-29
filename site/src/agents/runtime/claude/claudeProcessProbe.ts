@@ -16,7 +16,7 @@ import { spawn } from 'node:child_process'
 import { CONVERSATION_PROCESS_TAG } from '@agenthix/core'
 import { AGENT_IMAGE_USER } from '../harnessHomes'
 import { conversationProcessTag } from '../conversationProcesses'
-import { dockerWithin } from '../containerLifecycle'
+import { containers } from '../containers'
 import { positiveNumberEnv } from '../containerLimits'
 
 /** The ceiling above which a `claude` process is replaced at its next turn (spec §1). */
@@ -36,11 +36,11 @@ export const CLAUDE_PROCESS_SCRIPT = [
   'done',
 ].join('\n')
 
-const PROBE_TIMEOUT_MS = 5000
+const AS_THE_AGENT = { user: AGENT_IMAGE_USER, timeoutMs: 5000 }
 
-export function claudeProcessProbeArgs(containerName: string, conversationId: string, mode: 'rss' | 'kill'): string[] {
+export function claudeProcessProbeCommand(conversationId: string, mode: 'rss' | 'kill'): string[] {
   conversationProcessTag(conversationId)
-  return ['exec', '-u', AGENT_IMAGE_USER, containerName, 'sh', '-c', CLAUDE_PROCESS_SCRIPT, 'agenthix-claude-process', conversationId, mode]
+  return ['sh', '-c', CLAUDE_PROCESS_SCRIPT, 'agenthix-claude-process', conversationId, mode]
 }
 
 /** Resident memory in MB of the conversation's `claude` process, or null when it cannot be read. */
@@ -49,7 +49,7 @@ export async function claudeProcessMemoryMb(
 ): Promise<number | null> {
   try {
     if ('pid' in where) return await localRssMb(where.pid)
-    const { stdout } = await dockerWithin(claudeProcessProbeArgs(where.containerName, where.conversationId, 'rss'), PROBE_TIMEOUT_MS)
+    const { stdout } = await containers().run(where.containerName, claudeProcessProbeCommand(where.conversationId, 'rss'), AS_THE_AGENT)
     const kb = stdout.split('\n').map(l => /^rss (\d+)$/.exec(l.trim())?.[1]).filter(Boolean).map(Number)
     return kb.length ? Math.max(...kb) / 1024 : null
   } catch {
@@ -60,7 +60,7 @@ export async function claudeProcessMemoryMb(
 /** Kills the conversation's `claude` process in its container, if one is still there. Never throws. */
 export async function killClaudeProcess(containerName: string, conversationId: string): Promise<number> {
   try {
-    const { stdout } = await dockerWithin(claudeProcessProbeArgs(containerName, conversationId, 'kill'), PROBE_TIMEOUT_MS)
+    const { stdout } = await containers().run(containerName, claudeProcessProbeCommand(conversationId, 'kill'), AS_THE_AGENT)
     return stdout.split('\n').filter(l => l.startsWith('killed ')).length
   } catch {
     return 0

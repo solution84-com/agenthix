@@ -54,7 +54,21 @@ export const ADDRESS_BLOCKS = {
   devAgents: '10.212.0.0/16',
   /** Networks that tests create. */
   tests: '10.211.0.0/16',
+  /** Pods of a Site's cluster, K3s's own default: a /24 of it on each machine. */
+  clusterPods: '10.42.0.0/16',
+  /** Services of a Site's cluster, K3s's own default: addresses only the cluster's machines resolve. */
+  clusterServices: '10.43.0.0/16',
 } as const
+
+/** The Site's own address among `clusterServices`, in the part Kubernetes gives out only when asked. */
+export const CLUSTER_SITE_ADDRESS = '10.43.0.20'
+
+/**
+ * On a Site of several machines each has a files server, and each but the first a process of the Site's for the projects
+ * it is home to (ADR-0242): their addresses, in the same part of `clusterServices`, by the machine's number from 1 to 64.
+ */
+export const clusterFilesAddress = (machine: number): string => `10.43.0.${63 + machine}`
+export const clusterSiteAddress = (machine: number): string => (machine === 1 ? CLUSTER_SITE_ADDRESS : `10.43.0.${127 + machine}`)
 
 /** Each installation's agents get a /20 of `agents`: 4,096 addresses, sixteen installations with a site per machine. */
 export const AGENT_SLICE_BITS = 20
@@ -69,3 +83,12 @@ export const AGENT_CONTAINER_BITS = 29
  * site.
  */
 export const LIVE_PREVIEW_PART_BITS = 21
+
+/**
+ * What a Site's cluster listens on, on its machines' own addresses (K3s's documented inbound rules, for the parts we
+ * run): the Kubernetes API on the first machine, the kubelet and WireGuard on every one. Open to the Site's own
+ * machines only. `admission` is our signing check and `files` our files server (NFS), each inside its pod. `siteLink`
+ * is where the Site's processes for its other machines (`clusterSiteAddress`) call the Site, open to those pods alone,
+ * and `computers` is all of the Site that a Computer can reach.
+ */
+export const CLUSTER_PORTS = { kubernetesApi: 6443, kubelet: 10250, wireGuard: 51820, admission: 4501, files: 2049, siteLink: 4202, computers: 4203 } as const

@@ -4,7 +4,7 @@
  * who started it and the state its second line ends with.
  */
 
-import { plainFailureReason, type MyRunGroup, type RunStarter } from '@agenthix/core'
+import { isRunPausedReason, plainFailureReason, type MyRunGroup, type RunStarter } from '@agenthix/core'
 
 export type { MyRunGroup, RunStarter } from '@agenthix/core'
 
@@ -96,6 +96,14 @@ export function riskyCallCount(auditSummary: unknown): number | null {
   return RISKY.reduce((n, level) => n + (by[level] ?? 0), 0)
 }
 
+/** Who stopped a run, or what it was paused for, when it says. */
+export function stoppedText(error: string | null | undefined): string | null {
+  const said = error?.trim()
+  if (!said) return null
+  if (isRunPausedReason(said)) return said.replace(/\.$/, '')
+  return /^(stopped|interrupted) by /i.test(said) ? said : null
+}
+
 type EndedRun = { status: string; error?: string | null }
 
 /**
@@ -107,8 +115,8 @@ export function outcomeText(run: EndedRun): string | null {
     case 'COMPLETED': return 'completed'
     case 'FAILED': return failedText(run.error)
     case 'CANCELLED': {
-      const error = run.error?.trim()
-      return error && /^(stopped|interrupted) by /i.test(error) ? error.charAt(0).toLowerCase() + error.slice(1) : 'stopped'
+      const said = stoppedText(run.error) ?? 'stopped'
+      return said.charAt(0).toLowerCase() + said.slice(1)
     }
     default: return null
   }

@@ -22,6 +22,12 @@ export type ContainerSpec = {
   restart: string
   /** `com.docker.compose.project`, the group Docker Desktop shows it in, among others. */
   labels: Record<string, string>
+  /** Another name it answers to on its network. */
+  alias?: string
+  /** A port of the machine it is reached at, `<address>:<port>:<its port>`. */
+  publish?: string
+  /** Without any right a container has by default, an account of its own, and nothing it can write. */
+  bare?: true
   /** In place of the image's command; its entry point stays. */
   command?: string[]
 }
@@ -67,6 +73,9 @@ export function runArgs(spec: ContainerSpec): string[] {
     'run', '-d', '--name', spec.name, '--restart', spec.restart,
     ...spec.mounts.flatMap(m => ['--mount', mountArg(m)]),
     '--network', spec.network,
+    ...(spec.alias ? ['--network-alias', spec.alias] : []),
+    ...(spec.publish ? ['--publish', spec.publish] : []),
+    ...(spec.bare ? ['--read-only', '--cap-drop', 'ALL', '--security-opt', 'no-new-privileges', '--user', 'node'] : []),
     ...spec.capAdd.flatMap(c => ['--cap-add', c]),
     ...spec.env.flatMap(e => ['-e', e]),
     ...Object.entries(spec.labels).flatMap(([k, v]) => ['--label', `${k}=${v}`]),

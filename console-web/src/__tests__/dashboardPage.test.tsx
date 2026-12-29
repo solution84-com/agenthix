@@ -122,7 +122,7 @@ describe('the dashboard', () => {
     expect(within(totals).getByText('Nothing is planned')).toBeTruthy()
     const backups = within(totals).getByText('Backups').parentElement!
     expect(within(backups).getByText('1 of 3')).toBeTruthy()
-    expect(within(backups).getByText('kept off their machine, in a backup location')).toBeTruthy()
+    expect(within(backups).getByText('kept off their machine, in a backup location or on another machine')).toBeTruthy()
   })
 
   it('past twenty sites, draws them as a compact list under HQ, with a search @SC-896', async () => {
@@ -245,19 +245,19 @@ describe('the dashboard', () => {
     expect(requests.some(r => r.method === 'DELETE' && r.path === '/fleet/disconnected/d-1')).toBe(true)
   })
 
-  it('a machine a restore replaced says so, names its site by the new machine, and can be removed from the list @SC-898', async () => {
+  it('a machine a restore replaced says so, names its site and the new machine, and can be removed from the list @SC-898', async () => {
     const at = new Date(NOW)
     at.setHours(20, 33, 0, 0)
     fakeServer({
       'GET /fleet': { status: 200, body: fleet([hqBox], 'connected', [{
-        id: 'd-2', fingerprint: 'e'.repeat(64), machineName: 'machine-b', siteName: 'machine-b',
+        id: 'd-2', fingerprint: 'e'.repeat(64), machineName: 'machine-b', siteName: 'home',
         by: { userId: 'u1', name: 'Dana Lee' }, at: at.toISOString(), replacedBy: { machineName: 'machine-a' },
       }]) },
     })
     render(<DashboardPage />)
     const card = await screen.findByRole('article', { name: 'machine-b' })
     expect(within(card).getByText('Replaced')).toBeTruthy()
-    expect(within(card).getByText('Replaced today 20:33: its site was restored onto machine-a, and is named machine-a now. HQ refuses this machine. It stays listed until you remove it from the list; nothing on the machine changes.')).toBeTruthy()
+    expect(within(card).getByText('Replaced today 20:33: its site, home, was restored onto machine-a. HQ refuses this machine. It stays listed until you remove it from the list; nothing on the machine changes.')).toBeTruthy()
     expect(within(card).queryByText(/Disconnected by/)).toBeNull()
     expect(within(card).getByRole('button', { name: 'Remove from the list' })).toBeTruthy()
     expect(within(card).queryByRole('button', { name: 'Add it again' })).toBeNull()

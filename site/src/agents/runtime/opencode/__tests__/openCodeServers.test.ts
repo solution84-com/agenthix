@@ -82,7 +82,7 @@ describe('the OpenCode server manager', () => {
     expect(adds[0].path).toBe('/mcp?directory=%2Fprojects%2Fp1%2Ffiles')
     expect(adds[0].body).toEqual({
       name: 'agxaaa',
-      config: { type: 'remote', url: 'http://site/mcp', headers: { Authorization: 'Bearer tok-1', [PLATFORM_TOOLS_HARNESS_HEADER]: OPENCODE_HARNESS }, oauth: false, enabled: true },
+      config: { type: 'remote', url: 'http://site/mcp', headers: { Authorization: 'Bearer tok-1', [PLATFORM_TOOLS_HARNESS_HEADER]: OPENCODE_HARNESS }, oauth: false, enabled: true, timeout: 480_000 },
     })
     await servers.ensureConnection(C, 'conv-a', { ...conn, token: 'tok-2' })
     expect(relays[0].calls.filter(c => c.path.startsWith('/mcp?'))).toHaveLength(2)

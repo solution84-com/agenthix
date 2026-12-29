@@ -149,6 +149,9 @@ const ignoreMissing = (err: unknown) => {
 async function removeTree(realRoot: string, dirReal: string): Promise<void> {
   const handle = await openResolved({ realRoot, realTarget: dirReal }, fsConstants.O_RDONLY | fsConstants.O_DIRECTORY, OUTSIDE)
   try {
+    // One an agent's tool closed to writing, as some package caches are, would keep what is in it.
+    const { mode } = await handle.stat()
+    if ((mode & 0o700) !== 0o700) await handle.chmod(0o700)
     const dir = descriptorPath(handle, dirReal)
     for (const name of await fs.readdir(dir)) {
       if (!DESCRIPTOR_PATHS_PINNED) await confirmDescriptor(handle, realRoot, dirReal, OUTSIDE)

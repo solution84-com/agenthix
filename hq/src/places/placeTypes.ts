@@ -83,4 +83,6 @@ export interface Place {
   sectionOrder: string[]
   /** A line over every section: a closed project's (spaces screens N21). */
   notice?: ReactNode
+  /** Why its site takes nothing of it now, for what could not be read or sent (placeWaits.ts). */
+  waits?: ((now: Date) => string) | null
 }

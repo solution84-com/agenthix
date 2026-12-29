@@ -3,7 +3,7 @@
  * see them*), which people read as maintenance, never a change: the site by its name (never the machine), the time in the reader's own zone, how long, what happens
  * to runs, and that nothing is asked of them. Never who scheduled it. Pure, so each wording is tested on its own.
  */
-import { SCHEDULED_CHANGE_PAUSE_LEAD_MS, type ScheduledChangeKind, type ScheduledChangeUpdate } from '@agenthix/core'
+import { SCHEDULED_CHANGE_PAUSE_LEAD_MS, runPausedReason, type ScheduledChangeKind, type ScheduledChangeUpdate } from '@agenthix/core'
 
 export type ChangeFacts = {
   kind: ScheduledChangeKind
@@ -95,20 +95,24 @@ export function noticeText(update: ScheduledChangeUpdate, f: ChangeFacts, projec
   }
 }
 
-/** Why a task waits, on its row: `Paused for scheduled maintenance: the upgrade of office-server. …`. */
-export const SCHEDULED_CHANGE_REASON_PREFIX = 'Paused for scheduled maintenance'
+type WhatChanges = Pick<ChangeFacts, 'kind' | 'siteName'>
 
-export function pausedReason(f: Pick<ChangeFacts, 'kind' | 'siteName'>): string {
-  return `${SCHEDULED_CHANGE_REASON_PREFIX}: the ${NOUN[f.kind]} of ${subject(f)}. It carries on by itself when that is done.`
+/** What pauses runs, as a run's history and a waiting task name it. The same whether it was scheduled or began at once. */
+export const stoppedBy = (f: WhatChanges) => `the ${NOUN[f.kind]} of ${subject(f)}`
+
+/** Why a task waits, on its row: `Paused for the upgrade of office-server. …`. */
+export function pausedReason(f: WhatChanges): string {
+  return `${runPausedReason(stoppedBy(f))} It carries on by itself when that is done.`
 }
+
+/** "is being upgraded", for the site or HQ while it goes on. */
+export const beingChanged = (kind: ScheduledChangeKind): string =>
+  kind === 'restore' ? 'is going back to an earlier backup' : `is being ${DONE[kind]}`
 
 /** What a person reads when a message cannot start a run now. */
-export function heldMessage(f: Pick<ChangeFacts, 'kind' | 'siteName'>): string {
-  return `Not sent: ${subject(f)} is being ${DONE[f.kind]} in scheduled maintenance, so no new runs start there until it is done. Try again in a few minutes.`
+export function heldMessage(f: WhatChanges): string {
+  return `${subject(f)} ${beingChanged(f.kind)}, so no new runs start there until that is done. Send it again afterwards.`
 }
-
-/** Who stopped a run that was going, as the run's history names it. */
-export const stoppedBy = (f: Pick<ChangeFacts, 'kind' | 'siteName'>) => `the scheduled ${NOUN[f.kind]} of ${subject(f)}`
 
 /** A notice on a project's page, or on Home when the change is to hq itself (the HQ board's *Scheduled changes, as members see them*). */
 export type BannerFacts = ChangeFacts & { told: Date; moved: Date | null }
@@ -141,7 +145,7 @@ export function bannerText(f: BannerFacts, zone: string): NoticeText {
 }
 
 /**
- * The fact on a project's site line while a change to its site is ahead or going (decision 5 of the error-message
+ * The fact on a project's site line while a change to its site is ahead (decision 5 of the error-message
  * kinds): "maintenance at 22:00" today, "maintenance on Sat 18 Oct at 22:00" on another day. Part of the page, not a
  * message: the notification is what tells the person.
  */

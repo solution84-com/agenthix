@@ -8,6 +8,8 @@ description: Outside hq's machine, a fleet machine carries a site or a relay, ne
 **Date:** 2026-10-26
 **Status:** Accepted
 
+> *(Annotated 2026-12-23.)* **Unchanged by [adr-0240](adr-0240-a-site-is-one-or-more-linux-machines-run-as-one-k3s-cluster.md).** A Site of several machines has one line to its relay, from its first machine, which carries the files of all of them. No relay is added to a Site's machine.
+
 ## Context
 
 Relays carry every file byte (adr-0153). A relay needs a public front door; a site must never have one, because it

@@ -4,16 +4,18 @@
  * is also the steps' name server. A proxy serves one run, so runs are told apart by network and process, never by
  * a source address, and nothing listens for a step but on the run's own network: no agent's container, nor any other
  * run's step, is on it. A proxy per run rather than one in the site, because the site in development is not a
- * container and can't join a Docker network, and because a site that joined each run's network would put its own
+ * container and can't join a container's network, and because a site that joined each run's network would put its own
  * server in reach of the steps.
  */
 import { formatWorkflowHost, type WorkflowHost } from '@agenthix/core'
 import { RunNetworkRefused, type RunNetwork } from '../seams'
-import { createRunNetwork, listRunNetworks, proxyAddress, removeRunNetwork, runNetworkNames } from './networks'
-import { listProxyContainers, startProxyContainer, type ProxyContainer } from './proxyContainer'
+import { hereInCluster, inCluster } from '../../agents/cluster/here'
+import { siteNamespace } from '../../agents/runtime/containerLabels'
+import { createRunNetwork, listRunNetworks, proxyAddress, removeRunNetwork } from '../../agents/runtime/containers/runNetworks'
+import { listProxyContainers, startClusterProxy, startProxyContainer, type ProxyContainer } from './proxyContainer'
 import { removeContainer } from '../stepRunner'
 
-/** DNS's own port, where the proxy answers the steps' lookups: Docker's resolver sends them to no other. */
+/** DNS's own port, where the proxy answers the steps' lookups: a container's resolver sends them to no other. */
 export const DNS_PORT = 53
 
 export type RunNetworkOptions = {
@@ -23,7 +25,12 @@ export type RunNetworkOptions = {
   upstreamDns?: string[]
 }
 
-const NO_NETWORK: RunNetwork = { dockerArgs: ['--network', 'none'], release: async () => {} }
+const NO_NETWORK: RunNetwork = { reach: { kind: 'none' }, release: async () => {} }
+
+export function runNetworkNames(runId: string): { internal: string; egress: string; proxy: string } {
+  const base = `${siteNamespace()}-workflow-${runId}`
+  return { internal: `${base}-net`, egress: `${base}-egress`, proxy: `${base}-proxy` }
+}
 
 export function checkRunHosts(hosts: WorkflowHost[]): void {
   const onDns = hosts.filter(h => h.port === DNS_PORT)
@@ -38,6 +45,11 @@ export async function startRunNetwork(runId: string, hosts: WorkflowHost[], opts
   if (hosts.length === 0) return NO_NETWORK
   checkRunHosts(hosts)
   const names = runNetworkNames(runId)
+  const here = hereInCluster()
+  if (here) {
+    const its = await startClusterProxy(here, { runId, name: names.proxy, internalNetwork: names.internal, config: { dnsPort: DNS_PORT, hosts }, upstreamDns: opts.upstreamDns })
+    return { reach: { kind: 'proxied', network: names.internal, proxy: its.address }, release: its.stop }
+  }
   const made: string[] = []
   let proxy: ProxyContainer | null = null
   let released = false
@@ -63,8 +75,7 @@ export async function startRunNetwork(runId: string, hosts: WorkflowHost[], opts
       runId, name: names.proxy, internalNetwork: names.internal, egressNetwork: egress,
       config: { address, dnsPort: DNS_PORT, hosts }, upstreamDns: opts.upstreamDns,
     })
-    // No search domain: a short name is never sent out with the machine's domain on it.
-    return { dockerArgs: ['--network', names.internal, '--dns', address, '--dns-search', '.'], release }
+    return { reach: { kind: 'proxied', network: names.internal, proxy: address }, release }
   } catch (err) {
     await release().catch(() => {})
     throw err
@@ -74,6 +85,8 @@ export async function startRunNetwork(runId: string, hosts: WorkflowHost[], opts
 /** Every proxy container and run network a crash left behind; how many networks it removed. */
 export async function sweepEgress(): Promise<number> {
   for (const name of await listProxyContainers()) await removeContainer(name)
+  // A cluster's rules go with the containers they were for.
+  if (inCluster()) return 0
   let removed = 0
   for (const name of await listRunNetworks()) {
     await removeRunNetwork(name)

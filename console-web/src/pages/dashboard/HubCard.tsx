@@ -3,6 +3,7 @@ import { StatePill } from '@agenthix/ui/primitives'
 import { CardLink, HqLink } from '../../components'
 import { HQ_PATH } from '../../shell/menu'
 import { hqHealth } from '../hq/hqWords'
+import { lockOf } from '../site/locked'
 import { hubLine } from './dashboardWords'
 import type { FleetHost, FleetResponse } from './types'
 import { possessive } from './words'
@@ -15,7 +16,7 @@ export function HubCard({ fleet, host, now, cloud }: { fleet: FleetResponse; hos
   const titleId = useId()
   const name = fleet.hq?.organisationName
   const address = fleet.hq?.address
-  const health = hqHealth(host.figures?.installs.find(i => i.target === 'hq'), host.online, !!host.figures)
+  const health = hqHealth(host.figures?.installs.find(i => i.target === 'hq'), host.online, !!host.figures, lockOf(host))
   return (
     <section aria-label="HQ" className="relative">
       <CardLink to={HQ_PATH} labelledBy={titleId} className="block rounded-2xl border-2 border-accent bg-card px-5 py-3.5">

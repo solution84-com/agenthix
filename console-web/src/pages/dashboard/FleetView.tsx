@@ -5,6 +5,7 @@ import { COMPACT_AFTER, steadyOrder } from './dashboardWords'
 import { HubCard } from './HubCard'
 import { SiteTile } from './SiteTile'
 import type { FleetResponse } from './types'
+import { cardName, membersOf, withoutMembers } from './words'
 
 /**
  * *The fleet* (board *Proposal*, 6): HQ as the hub, with every site drawn hanging from it, HQ's own first and then by
@@ -13,10 +14,10 @@ import type { FleetResponse } from './types'
 export function FleetView({ fleet, now, cloud }: { fleet: FleetResponse; now: Date; cloud?: { label: string; words: string } }) {
   const [find, setFind] = useState('')
   const hqHost = fleet.hosts.find(h => h.hqMachine) ?? null
-  const sites = steadyOrder(fleet.hosts)
+  const sites = steadyOrder(withoutMembers(fleet.hosts))
   const compact = sites.length > COMPACT_AFTER
   const q = find.trim()
-  const shown = compact && q ? sites.filter(h => h.machineName.toLowerCase().includes(q.toLowerCase())) : sites
+  const shown = compact && q ? sites.filter(h => [h, ...membersOf(fleet.hosts, h.fingerprint)].some(m => `${cardName(m)} ${m.machineName}`.toLowerCase().includes(q.toLowerCase()))) : sites
   return (
     <section aria-label="The fleet">
       <SectionHeading aside={compact ? `${sites.length} sites` : undefined}>The fleet</SectionHeading>
@@ -28,7 +29,7 @@ export function FleetView({ fleet, now, cloud }: { fleet: FleetResponse; now: Da
         <ul aria-label="Sites" className={`flex flex-col ${compact ? 'gap-1' : 'gap-2'}`}>
           {shown.map(h => (
             <li key={h.fingerprint} className={hqHost ? "relative before:absolute before:top-1/2 before:-left-5 before:w-[18px] before:border-t-2 before:border-border before:content-['']" : ''}>
-              <SiteTile host={h} now={now} compact={compact} />
+              <SiteTile host={h} members={membersOf(fleet.hosts, h.fingerprint)} now={now} compact={compact} />
             </li>
           ))}
         </ul>

@@ -49,6 +49,7 @@ docker('network', 'create', 'own-net')
 appendFileSync(process.env.TEST_CONTAINERS_PREFIXES, 'hteown1-\\n')
 spawnSync(${JSON.stringify(join(dir, 'bin/docker'))}, ['run', '--name', 'hteown1-host', 'image']) // as a host service under test does
 writeFileSync(${JSON.stringify(join(dir, 'ready'))}, process.env.PATH.split(':')[0])
+writeFileSync(${JSON.stringify(join(dir, 'config'))}, process.env.DOCKER_CONFIG)
 if (process.argv[2] === 'finish') await teardown()
 else setTimeout(() => {}, 30_000)
 `
@@ -59,13 +60,14 @@ async function withSuite(use) {
   try {
     mkdirSync(at('bin'))
     mkdirSync(at('tmp'))
+    mkdirSync(at('home/.docker'), { recursive: true })
     writeFileSync(at('bin/docker'), STAND_IN(dir))
     chmodSync(at('bin/docker'), 0o755)
     const others = 'container other1 fixed-name-2 agenthix-test-run=another\ncontainer other2 hteown12-host -\ncontainer other3 agenthix-host -\nnetwork other4 agenthix-net -\n'
     writeFileSync(at('made'), others)
     writeFileSync(at('suite.mjs'), SUITE(dir))
     const start = (...args) => spawn(process.execPath, [at('suite.mjs'), ...args], {
-      env: { ...process.env, PATH: `${at('bin')}:${process.env.PATH}`, TMPDIR: at('tmp') }, stdio: 'ignore', detached: true,
+      env: { ...process.env, PATH: `${at('bin')}:${process.env.PATH}`, HOME: at('home'), TMPDIR: at('tmp'), DOCKER_CONFIG: '' }, stdio: 'ignore', detached: true,
     })
     await use({ at, start, others, made: () => readFileSync(at('made'), 'utf8') })
   } finally {
@@ -86,6 +88,13 @@ for (const signal of ['SIGKILL', 'SIGTERM', 'SIGHUP', 'SIGINT']) {
     assert.ok(removed.every((a) => !a.includes('-v') && !a.includes('--volumes')), 'no volume is removed')
   }))
 }
+
+test('its docker asks no credential helper, which could wait for ever', () => withSuite(async ({ at, start }) => {
+  writeFileSync(at('home/.docker/config.json'), JSON.stringify({ credsStore: 'desktop', currentContext: 'mine' }))
+  const suite = start('finish')
+  assert.equal(await new Promise((done) => suite.on('exit', done)), 0)
+  assert.deepEqual(JSON.parse(readFileSync(join(readFileSync(at('config'), 'utf8'), 'config.json'), 'utf8')), { currentContext: 'mine' })
+}))
 
 test('a run that finishes waits for its clean-up', () => withSuite(async ({ at, start, others, made }) => {
   const suite = start('finish')

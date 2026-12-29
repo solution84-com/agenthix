@@ -1,5 +1,6 @@
 import { Duplex } from 'node:stream'
 import { MAX_STREAM_BUFFER_BYTES, type ContentErrorCode, type StreamMux, type StreamEvents } from '@agenthix/core'
+import { filesUnreachedOr } from '../filesUnreachedFailure'
 
 export class ContentStreamFailed extends Error {
   constructor(message: string, readonly code: ContentErrorCode) {
@@ -32,7 +33,7 @@ export class ContentStream extends Duplex {
     this.on('error', () => {})
   }
 
-  static attach(mux: StreamMux, id: number): { stream: ContentStream; events: StreamEvents } {
+  static attach(mux: StreamMux, id: number, siteId: string): { stream: ContentStream; events: StreamEvents } {
     const stream = new ContentStream(mux, id)
     const events: StreamEvents = {
       onData: payload => {
@@ -48,7 +49,7 @@ export class ContentStream extends Duplex {
       onError: (code, message) => {
         if (stream.failed) return
         stream.failed = true
-        stream.destroy(new ContentStreamFailed(message, code))
+        stream.destroy(filesUnreachedOr(new ContentStreamFailed(message, code), siteId))
       },
     }
     return { stream, events }

@@ -10,6 +10,7 @@ import { claudeProcessFor, closeClaudeProcess, keepClaudeProcess } from './claud
 import { harnessMemoryCeilingMb } from './claude/claudeProcessProbe'
 import { removeStagedSkills, stageTurnSkills, type StagedTurnSkills } from './claude/claudeSkills'
 import { buildClaudeStart, type ClaudeStart } from './claude/claudeStart'
+import { lineLostSince, podNow } from '../cluster/lostLines'
 import { requireLandlock } from './landlockCheck'
 import { PLATFORM_TOKEN_ENV } from './agentImage'
 import { turnPrompt } from './pickedSkill'
@@ -95,13 +96,16 @@ export class ClaudeSDKRuntime implements AgentRuntime {
   }
 
   private async *runTurn(claude: ClaudeProcess, context: RunContext, start: ClaudeStart, sdkSessionId: string): AsyncIterable<RunEvent> {
+    const began = Date.now()
     try {
       yield* claude.turn(withTurnPrompt(context, claude), sdkSessionId)
       return
     } catch (err) {
       if (context.abortSignal?.aborted) return
       await closeClaudeProcess(context.sessionId)
-      if (!shouldRetry(claude, err)) {
+      // One whose connection was lost may still be at work: another starts only once its container has ended.
+      const mayGoOn = !!context.containerName && lineLostSince(podNow(context.containerName), began)
+      if (mayGoOn || !shouldRetry(claude, err)) {
         if (claude.stderrText.trim()) logger.error(`[stderr dump] run=${context.runId}:\n${claude.stderrText.trim()}`)
         throw err
       }

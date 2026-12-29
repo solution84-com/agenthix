@@ -9,6 +9,22 @@ Agenthix, not for its developers. The rule for when an entry is written is in
 
 ### Added
 
+- **A site can run on several Linux machines.** A fleet admin adds one on the site's page in the Fleet Console, and it stays
+  one site to everyone else. A project's files stay on one machine, and its agents work on another when that one is full.
+  A machine can be taken out again once it is empty: its projects move first, every file checked, and its Computers push the
+  work in their Git workspaces. If one can't move, the machine stays and its page says why.
+- **A site of several machines is backed up every hour**, each machine's backup on another. A lost machine's projects are
+  restored from the site's page, and `agenthix backup recovery-key` makes the key for losing the first machine.
+  If the machine comes back, its own files of those projects are kept as older copies, which its page names,
+  and deleting a project or erasing a person says where such copies stay. An earlier night
+  can be restored while every project is on the machine it was on that night. No project moves while an upgrade is checked.
+- **Projects can have Computers**: Linux machines of their own on the site, where agents build and run your apps with Docker and
+  admin rights. Each piece of work has its own folder and branch there, and unsaved work is pushed before a Computer is
+  released. A site isn't erased or moved while one runs on it, unless you choose to lose that work. You review and merge its branches in the workspace, as any other. You open an app that runs on one in your own browser. An organisation admin turns them on under **Settings → Computers**; they need a Linux site with virtualisation.
+- **Secrets and variables can be kept in environments**, such as Staging and Production, each with its own values. A workflow names the one it uses, and changing that needs a new approval. What you have today is in **Default** and works as before.
+- **A project admin can let Computers use one of its environments**, so that apps there have the settings they need. It is off until they turn it on with their password, because agents can then read those values.
+- **A site has a name of its own**, given when it is added and changed with **Rename…** on its page.
+- **An agent whose site has no room waits its turn** and says so.
 - **Recent errors lists the runs HQ refuses** before they reach a site, such as one for a closed project or a person without access, with what to do.
 - **An address with nothing at it says so, with a way on**, instead of an error box. Something that doesn't exist and something you may not see read the same.
 
@@ -24,6 +40,24 @@ Agenthix, not for its developers. The rule for when an entry is written is in
 
 ### Changed
 
+- **Breaking: a site on Linux runs in K3s, a small Kubernetes, which the install sets up.** An installation of 0.2 on Linux
+  keeps running in Docker after the upgrade, without several machines or Computers, until you bring it back from a backup or move it: [the steps](docs/guide/running-agenthix/backups-and-restoring.md#from-02-on-linux). On a Mac nothing changes: it runs in Docker.
+- **Breaking: a site in K3s can't reach a model server on its own machines.** If you run a model yourself, run it on a machine
+  outside the site and use that machine's address. A site on a Mac still reaches one on the same Mac.
+- **Breaking: more names are refused for a workflow's variables.** A variable can't have a name that the Docker client reads for
+  its own settings: `DOCKER_CONFIG`, `DOCKER_CONTEXT`, `DOCKER_CERT_PATH`, `DOCKER_TLS`, `DOCKER_TLS_VERIFY`, `DOCKER_API_VERSION`,
+  `DOCKER_AUTH_CONFIG`, `DOCKER_DEFAULT_PLATFORM`, `DOCKER_CUSTOM_HEADERS`, and any that starts with `DOCKER_CLI_` or
+  `DOCKER_CONTENT_TRUST`. `DOCKER_HOST` was refused already. A workflow that uses one no longer starts: add the variable under
+  another name, and approve a version that uses it.
+- **An upgrade or a restore that goes wrong is taken back.** HQ or the site is locked and its agents stopped, a
+  backup is taken and checked, and nobody is let in until what was changed runs well. Otherwise it goes back by itself. HQ's address shows
+  a page meanwhile, and tasks whose agents were stopped start again by themselves. If it can't go back, it stays locked and says why:
+  `agenthix hq unlock` tries again, and `agenthix hq restore` lets you choose a backup.
+- **A project's page says why its runs wait** while its site is upgraded or restored, or its files move to another machine, and since
+  when. Tasks that wait start again by themselves.
+- **An HQ or a site that is suspended isn't upgraded or restored** until it is resumed.
+- **A Mac is for one person, and Windows isn't supported yet.** Teams run HQ on Linux. An installation moves from a Mac to
+  Linux by backup and restore.
 - **"For" on a task is now Owner**, and anyone who works in the project can change it. An agent doesn't start with a new owner's access until they have read the task, unless they took it themselves.
 - **A task's start time runs as whoever set it**, and setting one no longer changes the task's owner.
 - **Changes made through a connection name it and its person**, such as "Claude Code, for Avery". A connection that has **Change tasks** can now also ask questions, add events, report on work and change *Working with you*.
@@ -31,18 +65,25 @@ Agenthix, not for its developers. The rule for when an entry is written is in
 - **Pictures and covers no longer load again on every page.** Your browser keeps each for a few minutes.
 - **When something you confirmed fails, the question closes and one message says why**, for providers, secrets, Library assets and skills.
 - **A large JSON file's folded records show their first values**, and its text view ends at a whole record.
-- **More names are refused for a workflow's variables.** A variable can't have a name that the Docker client reads for its own settings: `DOCKER_CONFIG`, `DOCKER_CONTEXT`, `DOCKER_CERT_PATH`, `DOCKER_TLS`, `DOCKER_TLS_VERIFY`, `DOCKER_API_VERSION`, `DOCKER_AUTH_CONFIG`, `DOCKER_DEFAULT_PLATFORM`, `DOCKER_CUSTOM_HEADERS`, and any that starts with `DOCKER_CLI_` or `DOCKER_CONTENT_TRUST`. `DOCKER_HOST` was refused already. A workflow that uses one no longer starts. Add the variable under another name, and approve a version of the workflow that uses it.
 
 ### Fixed
 
+- **A run that waits more than 15 minutes for its turn starts when it comes.** It used to fail.
+- **A run that starts while the host service is starting again waits for it**, for up to a minute. It used to fail at once.
+- **A task run keeps the person it started with.** If the task gets a new person while it runs, the run doesn't take on
+  their access.
 - **Closing a project that fails part-way leaves it as it was**: open, with its tasks back in line and their start times kept.
 - **One skill proposal can't be published twice** when two reviewers accept it at the same moment.
+- **A restore that stops partway can be run again.** The machine no longer counts as installed, and `agenthix status` says what to do instead of suggesting an install.
+- **A restore says how to give HQ this machine's address**, where HQ's was the number of the machine it came from.
+- **A workflow run ends in HQ even when some of its output could not be scanned for secrets.** It used to stay running.
 - **The limit of 24 unsent photos and files holds** when several are uploaded at once.
 - **Removing someone from a closed project no longer asks where their tasks go**: they wait, as the project does.
 - **Deleting a project removes its notifications and the voice recaps that could summarise it.**
 - **A request that reaches a closed conversation is declined at once**, and after HQ restarts a read you had approved runs without asking again.
 - **A refused request to another agent leaves no empty conversation behind.**
 - **A restored night stays as it was restored**, also when an upgrade before it had failed and could not be put back.
+- **HQ or a site doesn't move while an upgrade of it has not ended**; it says how to end it first.
 - **A malformed New project request gets a clear refusal** instead of a server error.
 - **A task held because its person lost access needs only the project's admins.** It no longer counts as needing the
   person who lost access, nor in the counts across projects; its admins see it in that project's Workroom, boards and card.
@@ -51,6 +92,8 @@ Agenthix, not for its developers. The rule for when an entry is written is in
 - **Importing an agent from a file that isn't a readable ZIP archive says so**, instead of a server error. An archive in the ZIP64 format is refused; make it again as a plain ZIP.
 - **A request leaves Needs you as soon as it is answered or replaced**, for everyone it went to. Some stayed until the list was next opened, and Home could count one the list no longer showed.
 - **A tool request from a message in a task's session is listed under Needs you** until it is answered. It used to disappear at once unless the task itself was waiting too.
+- **In a conversation, an agent finds what its background work can do**: make an artefact, run a workflow, set up a routine or
+  use a Computer. It used to say that it couldn't, unless the conversation was a task's.
 - **A failure says who failed.** “HQ did not answer” is said only when it didn't; a refusal, something that is gone and HQ's own error each say so.
 - **Losing the connection to HQ while you save keeps the page and what you typed**, and says so where you pressed. Signing out works with HQ away too.
 - **A failure in a conversation is in plain words and goes once it is over**, so no **Try again** is left that does nothing.

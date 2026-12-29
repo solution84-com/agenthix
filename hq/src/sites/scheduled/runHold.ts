@@ -15,13 +15,13 @@
  */
 import { withExecutionState } from '../../projects/executionState'
 import { prisma } from 'wasp/server'
-import type { AgentSession, Prisma, ScheduledChange } from '@prisma/client'
-import { SCHEDULED_CHANGE_PAUSE_LEAD_MS, type ScheduledChangeKind } from '@agenthix/core'
+import type { Prisma, ScheduledChange } from '@prisma/client'
+import { RUN_PAUSED_REASON_PREFIX, SCHEDULED_CHANGE_PAUSE_LEAD_MS, type ScheduledChangeKind } from '@agenthix/core'
 import { tasksRunOnSite } from '../../projects/personalProject'
 import { notifyBoardsOfTasks } from '../../projects/boardNotify'
 import { Logger } from '../../server/utils/logger'
 import { dropSessionMetadataKey, mergeSessionMetadata } from '../../sessions/sessionMetadata'
-import { SCHEDULED_CHANGE_REASON_PREFIX, heldMessage, pausedReason, stoppedBy, type ChangeFacts } from './noticeWords'
+import { heldMessage, pausedReason, stoppedBy, type ChangeFacts } from './noticeWords'
 
 const logger = new Logger('ScheduledChanges')
 
@@ -82,14 +82,6 @@ export function pausingReason(f: WhatChanges): string {
   return `Pausing for ${stoppedBy(f)}: it stops at the end of its current step, and carries on by itself when that is done.`
 }
 
-/** A paused task waiting while no change holds it any more: it starts again as soon as its agent is free. */
-export const PAUSED_WAITING_REASON = `${SCHEDULED_CHANGE_REASON_PREFIX}. It carries on by itself.`
-
-/** Why a task whose run has just paused waits: the change holding its site, or the plain words when none does now. */
-export async function pausedTaskReason(siteId: string): Promise<string> {
-  return (await scheduledChangeHold(siteId))?.reason ?? PAUSED_WAITING_REASON
-}
-
 const PAUSED_MARK = 'pausedForScheduledChange'
 
 /** Marks the task's conversation as paused part way, for the run that carries it on. */
@@ -100,13 +92,14 @@ export async function markTaskConversationPaused(taskId: string): Promise<void> 
   await mergeSessionMetadata(session.id, { [PAUSED_MARK]: true })
 }
 
-/** Takes the mark off a task's conversation: the session as it is now, and whether its last run had paused. */
-export async function takePausedMark(session: AgentSession): Promise<{ session: AgentSession; paused: boolean }> {
-  const metadata = (session.metadata ?? {}) as Record<string, unknown>
-  if (!metadata[PAUSED_MARK]) return { session, paused: false }
-  await dropSessionMetadataKey(session.id, PAUSED_MARK)
-  return { session: await prisma.agentSession.findUniqueOrThrow({ where: { id: session.id } }), paused: true }
+/** The session without the mark, and whether its last run had paused. The mark stays until `takePausedMark`. */
+export function readPausedMark<T extends { metadata: Prisma.JsonValue }>(session: T): { session: T; paused: boolean } {
+  const { [PAUSED_MARK]: paused, ...metadata } = (session.metadata ?? {}) as Prisma.JsonObject
+  return paused ? { session: { ...session, metadata }, paused: true } : { session, paused: false }
 }
+
+/** Once the site has taken the run that carries it on: a start that failed is told again. */
+export const takePausedMark = (sessionId: string): Promise<void> => dropSessionMetadataKey(sessionId, PAUSED_MARK)
 
 /**
  * Stops starting runs on what the change affects, and pauses each task run going there, to carry on afterwards.
@@ -163,9 +156,9 @@ async function pauseAtEndOfStep(taskId: string, runId: string, siteId: string, f
   return true
 }
 
-/** The tasks waiting for this change. */
+/** The tasks waiting for this change; one paused for anything else is only asked again, and waits on if it must. */
 export function waitingFor(row: Pick<ScheduledChange, 'siteId'>): Prisma.TaskWhereInput {
-  return { runState: 'RUN_QUEUED', runStateReason: { startsWith: SCHEDULED_CHANGE_REASON_PREFIX }, ...onWhatItAffects(row.siteId) }
+  return { runState: 'RUN_QUEUED', runStateReason: { startsWith: RUN_PAUSED_REASON_PREFIX }, ...onWhatItAffects(row.siteId) }
 }
 
 /** Marks the hold over; the caller starts the waiting tasks again. False when it was already over. */

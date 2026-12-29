@@ -40,6 +40,7 @@
     "siteDatabase: <namespace>_site",
     "siteDbVolume: <namespace>-site-db-data",
     "siteNetwork: <namespace>-site-internal",
-    "siteProject: <namespace>-site"
+    "siteProject: <namespace>-site",
+    "waitingContainer: <namespace>-waiting"
   ]
 }

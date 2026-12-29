@@ -3,10 +3,8 @@ import { PassThrough, Writable } from 'node:stream'
 import type { ChildProcess } from 'node:child_process'
 import { describe, expect, it, vi } from 'vitest'
 
-vi.mock('../../agents/runtime/containerLifecycle', async importOriginal => ({
-  ...(await importOriginal<typeof import('../../agents/runtime/containerLifecycle')>()),
-  dockerWithin: async () => ({ stdout: '', stderr: '' }),
-}))
+vi.mock('node:child_process', async importOriginal =>
+  (await import('./fakeDocker')).answeringDocker(await importOriginal<typeof import('node:child_process')>()))
 
 import { createFormMasker } from '../masking/masker'
 import { material } from '../masking/__tests__/material'
@@ -51,16 +49,15 @@ function slowMasker(inner: Masker): Masker {
   }
 }
 
-function input(spawnDocker: StepRunInput['spawnDocker'], maskers: StepRunInput['maskers']): StepRunInput {
+function input(open: StepRunInput['open'], maskers: StepRunInput['maskers']): StepRunInput {
   return {
-    command: { args: [], clientEnv: {} },
-    containerName: 'wf-step-test',
+    ask: { kind: 'executor', name: 'wf-step-test', image: 'i', command: [], limits: {}, network: { kind: 'none' } },
     stdin: Buffer.alloc(0),
     maskers,
     timeoutMs: 60_000,
     signal: new AbortController().signal,
     onOutput: () => {},
-    spawnDocker,
+    open,
   }
 }
 

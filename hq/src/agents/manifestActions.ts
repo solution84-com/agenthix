@@ -51,6 +51,7 @@ import { rethrowDispatchErrorAsHttp } from '../storage/httpErrors'
 import { CONTINUE_AFTER_APPROVAL, REPLACED_REQUEST_REFUSAL, continueAfterDenial, replaceRequestOnSite, requestIsCurrent } from './manifestRequests'
 import { taskRequestAnswered } from '../conversations/work/tasks/requestAnswered'
 import { recordTaskActivity } from '../projects/taskActivity'
+import { computerAnswered } from '../computers/approval'
 import { recordRunAct, requestPhraseForLine } from '../conversations/work/runActs'
 
 // A chat run's session owner is the real person driving the conversation, so
@@ -208,6 +209,7 @@ export async function approveRequest(args: ApproveManifestArgs, userId: string):
     const { approved } = await siteRuntimeStore.approveRun(siteId, args.runId, userId)
     // Missing, answered or overtaken on the site since it was read here.
     if (!approved) throw new HttpError(409, REPLACED_REQUEST_REFUSAL)
+    await computerAnswered(session.id, run.pendingManifest, true, userId)
     // Answered now, whatever becomes of the run it starts: the request no longer waits in anyone's notifications.
     await markTaskNotificationsHandled(taskId)
     // A person approving a tool does not make the run theirs: a run a start
@@ -242,6 +244,7 @@ export async function approveRequest(args: ApproveManifestArgs, userId: string):
     const runPersonId = session.taskId ? await requireRunPersonOnTask(session.taskId, run) : null
     const { approved } = await siteRuntimeStore.approveRun(siteId, args.runId, userId)
     if (!approved) throw new HttpError(409, REPLACED_REQUEST_REFUSAL)
+    await computerAnswered(session.id, run.pendingManifest, true, userId)
     if (session.taskId) await markTaskNotificationsHandled(session.taskId)
     try {
       await dispatchService.dispatchChatRun(session.id, CONTINUE_AFTER_APPROVAL, agent, session.model, {
@@ -280,6 +283,7 @@ export async function rejectRequest(args: RejectManifestArgs, userId: string): P
   // The run-row write (status CANCELLED, manifestStatus REJECTED, who and
   // when) happens on site's side of this call (dispatchHandler.ts's
   // handleRunReject); the run is not in hq's database.
+  await computerAnswered(session.id, run.pendingManifest, false, userId)
   await siteRuntimeStore.rejectRun(siteId, args.runId, args.reason, userId)
   // Answered, by whoever: the request no longer waits in anyone's notifications.
   const answeredTaskId = run.taskId ?? session.taskId

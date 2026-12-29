@@ -13,6 +13,7 @@ import {
   ALWAYS_INJECTED_MCP_TOOLS,
   DEFAULT_ON_MCP_TOOLS,
   ADMINISTRATIVE_MCP_TOOLS,
+  ASK_FIRST_MCP_TOOLS,
 } from '../../shared/mcpTools'
 import { DEFAULT_RUNTIME_TOOLS, RUNTIME_TOOLS } from '../../shared/runtimeTools'
 
@@ -37,6 +38,8 @@ export const DEFAULT_TOOL_PERMISSIONS: ToolPermission[] = [
   ...ALWAYS_INJECTED_MCP_TOOLS.map(n => ({ name: n, state: 'always' as const })),
   // Default-on MCP tools — always on when null
   ...DEFAULT_ON_MCP_TOOLS.map(n => ({ name: n, state: 'always' as const })),
+  // What a person is asked about first
+  ...ASK_FIRST_MCP_TOOLS.map(n => ({ name: n, state: 'ask' as const })),
   // Administrative MCP tools — never by default
   ...ADMINISTRATIVE_MCP_TOOLS.map(n => ({ name: n, state: 'never' as const })),
 ]

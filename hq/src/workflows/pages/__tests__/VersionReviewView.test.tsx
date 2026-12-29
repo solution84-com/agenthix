@@ -47,6 +47,20 @@ describe('the full review @SC-1289 @SC-1929', () => {
     expect(screen.getByText('step 5 newly gets KEY', { exact: false })).toBeTruthy()
   })
 
+  it('shows the environment and which step gets which secret, and what the environment was', () => {
+    setup(true)
+    const { unmount } = render(<VersionReviewView {...props} />)
+    const card = () => screen.getByTestId('review-environment').textContent
+    expect(card()).toContain('EnvironmentDefault')
+    expect(card()).toContain('KEY to Restart')
+    expect(card()).not.toContain('was')
+    unmount()
+    const version = data.version as { definition: object; diff: { settings: object[] } }
+    data.version = { ...version, definition: { ...definition, environment: 'Production' }, diff: { ...version.diff, settings: [{ setting: 'environment', before: 'Staging', after: 'Production' }] } }
+    render(<VersionReviewView {...props} />)
+    expect(card()).toContain('Productionwas Staging in version 1')
+  })
+
   it('approves exactly the version shown, by its hash', async () => {
     setup(true)
     render(<VersionReviewView {...props} />)

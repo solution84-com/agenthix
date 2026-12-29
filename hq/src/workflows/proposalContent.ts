@@ -7,6 +7,7 @@
 import {
   INTEGRATION_SECRET_NAMES,
   checkVersionContent,
+  environmentOfWorkflow,
   hashWorkflowVersion,
   normaliseWorkflowPath,
   parseWorkflowDefinition,
@@ -22,8 +23,8 @@ import type { SiteCalls } from './siteWorkflows'
 export type ProposalSources = {
   sites: Pick<SiteCalls, 'readFiles'>
   readYaml: YamlReader
-  secretNames(): Promise<string[]>
-  variableNames(): Promise<string[]>
+  /** Null when the place has no such environment. */
+  environment(name: string): Promise<{ secretNames: string[]; variableNames: string[] } | null>
   executorImageDigest: string
 }
 
@@ -95,14 +96,16 @@ export async function readProposal(
 async function missingNames(d: WorkflowDefinition, src: ProposalSources): Promise<string | null> {
   const integration = new Set<string>(INTEGRATION_SECRET_NAMES)
   const named = [...new Set(d.steps.flatMap((s) => s.secrets))].filter((n) => !integration.has(n)).sort()
-  const [secrets, variables] = await Promise.all([src.secretNames(), src.variableNames()])
-  const haveSecrets = new Set(secrets)
-  const haveVariables = new Set(variables)
+  const environment = environmentOfWorkflow(d)
+  const has = await src.environment(environment)
+  if (!has) return `This place has no environment ${environment}. Name one it has, or ask an administrator of this place to add it in the Vault, then propose again. Nothing was changed.`
+  const haveSecrets = new Set(has.secretNames)
+  const haveVariables = new Set(has.variableNames)
   const noSecret = named.filter((n) => !haveSecrets.has(n))
   const noVariable = d.variables.filter((n) => !haveVariables.has(n))
   if (!noSecret.length && !noVariable.length) return null
   const parts: string[] = []
   if (noSecret.length) parts.push(`no secret ${noSecret.join(', ')}`)
   if (noVariable.length) parts.push(`no variable ${noVariable.join(', ')}`)
-  return `This place has ${parts.join(' and ')}. Ask an administrator of this place to add ${noSecret.length + noVariable.length > 1 ? 'them' : 'it'} in the Vault, then propose again. Nothing was changed.`
+  return `The environment ${environment} has ${parts.join(' and ')}. Ask an administrator of this place to add ${noSecret.length + noVariable.length > 1 ? 'them' : 'it'} in the Vault, then propose again. Nothing was changed.`
 }

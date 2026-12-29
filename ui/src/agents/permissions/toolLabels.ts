@@ -14,7 +14,7 @@ const BUILT_IN: Record<string, { label: string; hint?: string }> = {
 
 const DOMAIN_TITLES: Record<string, string> = {
   ORG: 'Organisation', PRODUCT: 'Products', PROJECT: 'Projects', BOARD: 'Boards', TASK: 'Tasks',
-  AGENT: 'Agents', LIBRARY: 'Library', GIT: 'Git',
+  AGENT: 'Agents', LIBRARY: 'Library', COMPUTER: 'Computers', GIT: 'Git',
 }
 
 const PLATFORM = new Map(DOMAIN_GROUPS.flatMap(g => g.tools.map(t => [t.rawName, { label: t.label, domain: DOMAIN_TITLES[g.title] ?? g.title }] as const)))

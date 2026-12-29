@@ -101,9 +101,8 @@ describe('restoring a lost site onto a new machine @SC-880', () => {
       result: { ok: true, op: 'backup.restore', result: { backup: { id: 'b1', night: '2026-10-13', takenAt: CLAIM.takenAt, sizeBytes: 1, holds: ['site'], inLocation: false }, executionSiteId: 'es-office', siteName: 'office' } } as never,
     }))
     await until(() => h.ctx.joins.get('j-restore')?.state === 'done')
-    // The site is named after the machine it runs on now, whatever the machine said, and the record says so.
-    expect(h.ctx.hosts.byFingerprint(fresh.fingerprint)).toMatchObject({ hostId: 'h-new', executionSiteId: 'es-office', siteName: 'new-server' })
-    expect(h.link.callsOf('activity.record').find(c => c.action === 'command.backup.restore')).toMatchObject({ subject: 'office now runs on new-server, and is named new-server' })
+    expect(h.ctx.hosts.byFingerprint(fresh.fingerprint)).toMatchObject({ hostId: 'h-new', executionSiteId: 'es-office', siteName: 'office' })
+    expect(h.link.callsOf('activity.record').find(c => c.action === 'command.backup.restore')).toMatchObject({ subject: 'office now runs on new-server' })
     expect(h.ctx.hosts.byFingerprint(office.fingerprint)).toBeNull()
     // Replaced by the restore, not disconnected by anyone: the record says so, and onto which machine.
     expect(h.ctx.hosts.disconnected.list()).toMatchObject([{ machineName: 'office-server', siteName: 'office', replacedBy: { machineName: 'new-server' } }])

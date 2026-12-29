@@ -42,6 +42,7 @@ const definition = z.object({
     secrets: z.array(z.string()).max(WORKFLOW_LIMITS.secretsPerStepMax),
     timeoutSeconds: seconds.nullable(),
   }).strict()).min(1).max(WORKFLOW_LIMITS.stepsMax),
+  environment: text.optional(),
   variables: z.array(z.string()).max(WORKFLOW_LIMITS.variablesMax),
   parameters: z.array(parameter).max(WORKFLOW_LIMITS.parametersMax),
   hosts: z.array(z.object({ host: z.string().min(1).max(253), port: z.number().int().min(1).max(65535) }).strict()).max(WORKFLOW_LIMITS.hostsMax),

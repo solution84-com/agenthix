@@ -10,9 +10,9 @@
  * When the relay's process ends, everything waiting on it is answered with an
  * error at once.
  */
-import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process'
+import type { ChildProcessWithoutNullStreams } from 'node:child_process'
 import readline from 'node:readline'
-import { refuseContainerInDemo } from '../../../demo/runtime/noContainers'
+import { containers } from '../containers'
 import { AGENT_IMAGE_USER } from '../harnessHomes'
 import { RELAY_SOURCE } from './relayScript'
 
@@ -42,24 +42,19 @@ export interface Relay {
   readonly closed: boolean
 }
 
-/** How the relay's process is started; `docker exec` into the container by default. */
+/** How the relay's process is started; inside the container by default. */
 export type RelaySpawn = () => ChildProcessWithoutNullStreams
 
 /** A relay must answer within this much of the deadline it was given, or it is taken as gone for that request. */
 const HOST_GRACE_MS = 2_000
 
-export function relayDockerArgs(containerName: string): string[] {
-  return ['exec', '-i', '-u', AGENT_IMAGE_USER, containerName, 'node', '--experimental-sqlite', '--no-warnings', '-e', RELAY_SOURCE]
+export function relayCommand(): string[] {
+  return ['node', '--experimental-sqlite', '--no-warnings', '-e', RELAY_SOURCE]
 }
 
-export function dockerRelaySpawn(containerName: string): RelaySpawn {
-  return () => {
-    refuseContainerInDemo()
-    return spawn('docker', relayDockerArgs(containerName), {
-      env: { PATH: process.env.PATH ?? '' },
-      stdio: ['pipe', 'pipe', 'pipe'],
-    })
-  }
+export function containerRelaySpawn(containerName: string): RelaySpawn {
+  // All three of its streams are pipes, which ChildProcess can't say.
+  return () => containers().open(containerName, relayCommand(), { user: AGENT_IMAGE_USER }) as ChildProcessWithoutNullStreams
 }
 
 type Pending = { resolve: (m: Record<string, unknown>) => void; reject: (e: Error) => void; timer: NodeJS.Timeout }

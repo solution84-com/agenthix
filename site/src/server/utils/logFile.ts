@@ -19,6 +19,12 @@ const nodeFs: LogFs = {
 }
 
 let log: RollingLog | null = null
+let elsewhere: ((line: LogLine) => void) | null = null
+
+/** A process of another machine of this Site hands its lines to the Site's own process, which keeps the one log. */
+export function sendLogLinesTo(send: (line: LogLine) => void): void {
+  elsewhere = send
+}
 
 export function startLogFile(dir: string): void {
   if (log) return
@@ -29,7 +35,8 @@ export function startLogFile(dir: string): void {
 }
 
 export function writeLogLine(line: LogLine): void {
-  log?.write(line)
+  if (elsewhere) elsewhere(line)
+  else log?.write(line)
 }
 
 export async function readLogFile(query: LogQuery): Promise<LogPage> {

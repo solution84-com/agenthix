@@ -44,6 +44,7 @@ import type { UsedSkillRef } from '../../assets/conversation/usedSkillOpener'
 import { UsedSkillPanel } from '../../assets/conversation/UsedSkillPanel'
 import { ThreadProviders } from './ThreadProviders'
 import { ThreadFoot } from './ThreadFoot'
+import { ConversationComputerLine } from '../../computers/pages/ConversationComputerLine'
 import { shownPartOf } from './shownPart'
 import { SummarisingLine } from './SummarisingLine'
 
@@ -238,6 +239,7 @@ export function ConversationThread({ conversationId, listPath, agentsById, onSee
         artefacts={artefacts.cards}
         bar={<>
           {summary.summarising && <SummarisingLine />}
+          <ConversationComputerLine conversationId={conversationId} />
           <WorkBar
             rows={t.activityRows}
             liveLines={t.liveLines}

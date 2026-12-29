@@ -36,7 +36,7 @@ export type HostTargetName = 'hq' | 'site'
 export type BackupHeader = {
   format: 1
   id: string
-  kind: 'nightly' | 'now' | 'beforeRestore' | 'beforeUpgrade'
+  kind: 'nightly' | 'now' | 'beforeRestore' | 'beforeUpgrade' | 'hourly'
   /** The install's recorded namespace (spec §17): a restore refuses a backup from another. */
   namespace: string
   machine: string
@@ -214,7 +214,9 @@ export async function* sealBackup(header: BackupHeader, recipient: Buffer, recor
   yield seal(Buffer.from([TYPE.close]), true)
 }
 
-export type OpenedBackup = { header: BackupHeader; records: AsyncGenerator<SealedRecord> }
+/** Projects that it can only bring back without their files, or as they were before their last changes. */
+export type NotAll = { withoutFiles?: string[]; older?: { id: string; at: string }[] }
+export type OpenedBackup = { header: BackupHeader; records: AsyncGenerator<SealedRecord> } & NotAll
 
 /**
  * Opens a sealed backup with its holder's key. A wrong key is refused here, before any record is read; a record

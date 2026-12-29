@@ -23,7 +23,7 @@ describe('secretsWords', () => {
 
   it('names what uses a value, or says it is not used @SC-1333', () => {
     expect(usedByWords(['a', 'b'])).toBe('a, b')
-    expect(usedByWords([])).toBe('Not used')
+    expect(usedByWords([])).toBe('Not used by a workflow')
   })
 
   it('refuses a file over 48 KB or empty @SC-1327', () => {

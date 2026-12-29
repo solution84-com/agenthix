@@ -58,7 +58,7 @@ export function hqRecoverCheck(ctx: Context): RecoverCheck {
 }
 
 export function recoverHq(ctx: Context, confirmed: boolean): Promise<RecoverResult> {
-  return exclusive('move', async () => {
+  return exclusive(ctx, 'move', async () => {
     const check = hqRecoverCheck(ctx)
     if (!confirmed) {
       throw new Refusal('conflict', `Not started: first make sure HQ is not running on ${check.peerName}. If it ran there and here, changes made on one of them would be lost. Agree to that first. Nothing was started.`)

@@ -15,15 +15,22 @@ import { consoleHere, takeConsoleAway } from '../install/console'
 import { disconnectConsole } from '../link/manage'
 import type { Post } from '../link/leaving'
 import { forgetPin, readPin } from '../link/pin'
-import { removeProtections } from '../protections/protections'
+import { removeProtections, removeTable } from '../protections/protections'
+import { Firewall, nftCli } from '../protections/firewall'
+import { clusterTableFor } from '../cluster/firewall'
 import { recordHostContainer } from '../launcher/record'
 import { helperName, helperSpec, stateOnMachine } from '../launcher/uninstall'
 import type { Removal } from '../docker/removal'
+import { leaveOthers, siteFolder } from '../cluster/files'
+import { removeK3s } from '../cluster/installCluster'
+import type { Machine } from '../cluster/machine'
+import { installationOf } from '../state/installation'
 import {
-  binnedEntries, fetchedImages, installNetworks, installProjects, installVolumes, otherHostContainers, uninstallRefusal,
+  binnedEntries, clusterHere, fetchedImages, installNetworks, installProjects, installVolumes, isFurther, otherHostContainers, uninstallRefusal,
 } from './uninstall'
 
-export type UninstallRequest = { confirmed: boolean; purge: string[] }
+/** `leaveSite`: this machine's name, typed for one that is still in a site. */
+export type UninstallRequest = { confirmed: boolean; purge: string[]; leaveSite?: string }
 
 export type Uninstalled = {
   /** What could not be removed, each in a sentence. */
@@ -60,11 +67,23 @@ async function removeEach(names: string[], remove: (name: string) => Promise<Rem
 
 const outcomeOf = (removed: number) => (removed ? `done (${removed})` : 'nothing left')
 
+/** First of all: while another machine's files are mounted here, whatever deletes a folder here could reach them. */
+async function letGoOfOthers(ctx: Context, machine: Machine): Promise<void> {
+  try {
+    await leaveOthers(machine, installationOf(ctx.state).cluster?.joined?.root ?? await siteFolder(ctx))
+  } catch (err) {
+    throw new Refusal('failed', `Not uninstalled: the files of the site's other machines are mounted on ${ctx.machine.name} and could not be let go: ${message(err)}. Nothing was removed. Restart the machine, then run it again.`)
+  }
+}
+
 export function uninstallRun(ctx: Context, request: UninstallRequest, progress: (p: Progress) => void, post?: Post): Promise<Uninstalled> {
-  return exclusive('uninstall', async () => {
+  return exclusive(ctx, 'uninstall', async () => {
     if (!request.confirmed) throw new Refusal('conflict', 'Not uninstalled: it was not confirmed. Nothing was removed.')
     await uninstallRefusal(ctx)
     purgeConfirmed(ctx, request.purge)
+    if (isFurther(ctx) && request.leaveSite !== ctx.machine.name) {
+      throw new Refusal('conflict', `Not uninstalled: ${ctx.machine.name} is one of the machines of a site, and may have files that are nowhere else. Nothing was removed. Remove it from its site first, in the Fleet Console, which moves its projects to the site's other machines. If the site is gone for good, type ${ctx.machine.name} when asked.`)
+    }
     if ((await ctx.containers.inspect(helperName(ctx.names)))?.running) {
       throw new Refusal('busy', 'An uninstall is finishing on this machine. Wait a minute, then run it again if anything is left.')
     }
@@ -80,6 +99,9 @@ export function uninstallRun(ctx: Context, request: UninstallRequest, progress: 
         progress({ event: 'stepDone', outcome: 'failed' })
       }
     }
+
+    const cluster = await clusterHere(ctx)
+    if (cluster && ctx.machineItself) await letGoOfOthers(ctx, ctx.machineItself)
 
     const pin = readPin(ctx.state)
     if (pin && !pin.local) {
@@ -101,6 +123,10 @@ export function uninstallRun(ctx: Context, request: UninstallRequest, progress: 
       await takeConsoleAway(ctx)
       return 'done'
     })
+    if (cluster && ctx.machineItself) {
+      const machine = ctx.machineItself
+      await step("Removing the site's cluster (K3s)", async () => (await removeK3s(machine, ctx.names.namespace) ? 'done' : 'nothing left'))
+    }
     await step('Removing the containers left in its groups', async () => {
       let removed = 0
       for (const project of installProjects(ctx)) {
@@ -110,7 +136,10 @@ export function uninstallRun(ctx: Context, request: UninstallRequest, progress: 
       return outcomeOf(removed)
     })
     await step('Removing the agent protections', async () => {
-      return (await removeProtections(ctx.names.namespace)) === 'removed' ? 'done' : 'nothing left'
+      const agents = await removeProtections(ctx.names.namespace)
+      // Only once nothing keeps the rules any more: a check under way would put these back.
+      const forCluster = cluster ? await removeTable(new Firewall(nftCli), clusterTableFor(ctx.names.namespace)) : 'absent'
+      return agents === 'removed' || forCluster === 'removed' ? 'done' : 'nothing left'
     })
     // The figures volume is the host service's own, in use until its container goes: the helper removes it.
     await step('Removing the volumes', async () => {

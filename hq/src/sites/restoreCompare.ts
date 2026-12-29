@@ -56,3 +56,12 @@ export function unrecognisedNotice(site: string, n: number, takenBack: number): 
     body: `${site} holds ${plural(n, 'workspace')} made after the backup HQ was restored from, for an owner HQ has no record of. They stay on the site, and no one in HQ can open them.${back}`,
   }
 }
+
+/** What the next install or upgrade starts knows of no restore (host's restore.ts), so these end then. */
+export function unrecognisedComputersNotice(site: string, n: number): { title: string; body: string } {
+  const [they, them] = n === 1 ? ['It', 'it'] : ['They', 'them']
+  return {
+    title: `${site} runs ${plural(n, 'Computer')} HQ does not recognise`,
+    body: `${they} may have been started after the backup HQ was restored from, for a project HQ has no record of. HQ leaves ${them} running, and no one in HQ can open ${them}. The next upgrade of HQ ends ${them}, with the work in ${them}.`,
+  }
+}

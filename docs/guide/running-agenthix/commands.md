@@ -34,6 +34,7 @@ Times are in the machine's own time zone. `agenthix help` lists the commands, an
 | `backup` | Takes a backup now, *sealed*: encrypted, so only its key opens it |
 | `backup export` | Takes one and seals it to a key made for that file alone, shown once. `--to <folder>` chooses where it is written |
 | `backup location [<path>]` | Shows the folder for backup copies, or chooses one |
+| `backup recovery-key` | On the first machine of a site of several: makes the key that opens its hourly backup, which another machine keeps, and shows it once |
 | `restore --from <folder or file>` | On a machine where nothing runs yet, brings back HQ and its site, or, with HQ's address and a code, a lost site, from a backup. See [Backups and restoring](backups-and-restoring.md) |
 | `scheduled` | Lists the scheduled maintenance, soonest first |
 | `schedule cancel <id>` | Cancels scheduled maintenance |
@@ -58,8 +59,9 @@ Times are in the machine's own time zone. `agenthix help` lists the commands, an
 | `hq address <address>` | Moves HQ to a new address. See [Address and front door](domain-and-https.md#change-hqs-address) |
 | `hq files-address <host>` | Serves uploaded files from another host and starts HQ again with it. See [The files address](domain-and-https.md#the-files-address) |
 | `hq suspend` and `hq resume` | Stops HQ and its site, keeping everything; starts them again. `--at <time>` does either later |
-| `hq erase [--on <date>]` | Takes a final backup, then removes HQ and its site from this machine. The backup is kept for 30 days, then purged. With `--on`, everyone in HQ sees a countdown |
-| `hq restore` | Brings back an HQ erased here, within its 30 days |
+| `hq erase [--on <date>]` | Takes a final backup, then removes HQ and its site from this machine. The backup is kept for 30 days, then purged. With `--on`, everyone in HQ sees a countdown. If a Computer runs there, it says for which project and asks first; with `--on`, HQ is not erased if one runs at that time |
+| `hq restore` | Brings back an HQ erased here, within its 30 days, or, while an upgrade or a restore of HQ can't end, lists the backups on this machine to choose from |
+| `hq unlock` | While an upgrade or a restore of HQ can't end and HQ stays locked, tries at once to end it. The host service also tries by itself |
 | `hq logs [<part>]` | HQ's recent log lines: `hq-server`, `hq-web` and `hq-db`, or one of them. `--lines <n>` shows more or fewer |
 | `hq console-code` | A one-time code to run the Fleet Console on another machine, retiring the current one |
 | `provider add <vendor> [--name <name>] [--address <address>]` | Adds one of the organisation's model or voice providers: `anthropic`, `openai`, `google`, `openrouter`, `openai_compatible`, `assemblyai` or `inworld`. It asks for the key, not shown as you type; from a script, pipe it in. The key is checked with the vendor first. `openai_compatible` needs `--address`. Every organisation admin is told. See [the AI page](../your-tools/providers.md#from-a-terminal) |
@@ -73,7 +75,8 @@ Times are in the machine's own time zone. `agenthix help` lists the commands, an
 | `site upgrade [<version>]` | Upgrades the site now, after a backup. `--at <time>` schedules it instead |
 | `site schedule <change> --at <time>` | Schedules an upgrade, resize, suspend, resume or move of the site |
 | `site suspend` and `site resume` | Stops the site and keeps everything; starts it again |
-| `site erase` and `site restore` | Erases the site, kept 30 days, or brings it back |
+| `site erase` and `site restore` | Erases the site, kept 30 days, or brings it back. If a Computer runs there, it says for which project and asks first. While an upgrade or a restore of the site can't end, `site restore` lists the backups on this machine to choose from |
+| `site unlock` | The same as `hq unlock`, for a machine with only a site |
 | `site hq-address <address>` | Points the site at HQ's new address after a move, once the address passes a check |
 | `site logs [<part>]` | The site's recent log lines: `site` and `site-db`, or one of them |
 

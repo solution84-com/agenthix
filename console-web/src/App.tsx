@@ -5,6 +5,7 @@ import { AuthProvider, useAuth } from './auth/AuthContext'
 import { useConsoleStatus } from './auth/useConsoleStatus'
 import { ActivityPage } from './pages/activity/ActivityPage'
 import { AddSitePage } from './pages/add/AddSitePage'
+import { AddMachinePage } from './pages/add/AddMachinePage'
 import { RestorePage } from './pages/add/RestorePage'
 import { FleetAdminsPage } from './pages/fleet-admins/FleetAdminsPage'
 import { DashboardPage } from './pages/dashboard/DashboardPage'
@@ -97,6 +98,7 @@ function Page({ path }: { path: string }) {
   const site = /^\/sites\/([^/]+)(?:\/([^/]+))?$/.exec(path)
   if (site) {
     const [, fingerprint, part] = site
+    if (part === 'add-machine') return <AddMachinePage fingerprint={fingerprint} />
     if (!part) return <SitePage fingerprint={fingerprint} />
     return <ComesLaterPage title={SITE_ACTIONS[part] ?? 'A site'} />
   }

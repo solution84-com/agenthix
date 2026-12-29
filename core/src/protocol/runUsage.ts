@@ -17,9 +17,9 @@
  *
  * What the run rows carry is token counts by kind and the model; nothing else.
  * Cost and energy are not recorded on a run, so hq estimates both from these
- * tokens (`calculateCost`, `tokensToKwh`). `onBehalfOfUserId` is recorded only
- * when a person started the run (`RunDispatchPayload.onBehalfOfUserId`); a run
- * nobody started is its task's person's, which hq knows and the site does not.
+ * tokens (`calculateCost`, `tokensToKwh`). `onBehalfOfUserId` is the
+ * person the dispatch named (`RunDispatchPayload.onBehalfOfUserId`); for a run
+ * recorded without one, hq falls back to its task's person or its chat's.
  */
 import type { WorkspaceOwnerType } from './siteData.js'
 

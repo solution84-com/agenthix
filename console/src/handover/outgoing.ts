@@ -25,6 +25,7 @@ import type { Activity } from '../activity'
 import type { HqLink } from '../hq/link'
 import type { HostCommands } from '../hosts/commands'
 import type { PinnedHosts } from '../state/hosts'
+import { beingLetIn, handover } from '../join/siteMachines'
 
 const MACHINE_NAME = /^[\p{L}\p{N}][\p{L}\p{N} ._-]{0,62}$/u
 
@@ -45,6 +46,7 @@ export class HandoverOut {
   readonly refused: HandoverRefusal[] = []
 
   constructor(private readonly deps: HandoverOutDeps) {
+    handover.open = false
     deps.link.on('handoverRequest', frame => {
       this.onRequest(frame).catch(err => console.error('[console] handover request failed:', err instanceof Error ? err.message : err))
     })
@@ -56,12 +58,18 @@ export class HandoverOut {
    * there and this Fleet Console runs elsewhere.
    */
   async openCode(now = Date.now(), askedOn: string | null = null): Promise<{ code: string; expiresAt: string }> {
+    if (beingLetIn.size) throw new Error('A machine is being let into a site now. Ask again when that has ended.')
+    handover.open = true
     const code = generateConsoleCode('handover')
     const expiresAt = now + JOIN_CODE_TTL_MS
     const { handoverId } = await this.deps.link.call('handover.open', {
       lookup: await consoleCodeLookup(code), expiresAt: new Date(expiresAt).toISOString(),
+    }).catch((err: unknown) => {
+      handover.open = !!this.open
+      throw err
     })
     this.close()
+    handover.open = true
     const timer = setTimeout(() => this.expire(handoverId), expiresAt - now)
     timer.unref?.()
     this.open = { handoverId, code, expiresAt, timer }
@@ -108,8 +116,17 @@ export class HandoverOut {
     // Checked while the binding was: the code must still be this one, and is spent from here on.
     if (this.open !== open) return this.refuse('not_open')
     this.close()
+    // Handed over, it stays so for as long as a code would: a new one that hasn't finished by then doesn't.
+    handover.open = true
+    await this.handOver(open, identity, ownFp, newFp, ask.machineName).then(() => {
+      setTimeout(() => { handover.open = !!this.open }, JOIN_CODE_TTL_MS).unref()
+    }, (err: unknown) => {
+      handover.open = !!this.open
+      throw err
+    })
+  }
 
-    const machineName = ask.machineName
+  private async handOver(open: Open, identity: HostIdentity, ownFp: string, newFp: string, machineName: string): Promise<void> {
     const certificate = await signHandoverCertificate(this.deps.keys, identity, machineName)
     const envelope = await sealEnvelope({
       sender: this.deps.keys,
@@ -144,5 +161,6 @@ export class HandoverOut {
   private close(): void {
     if (this.open) clearTimeout(this.open.timer)
     this.open = null
+    handover.open = false
   }
 }

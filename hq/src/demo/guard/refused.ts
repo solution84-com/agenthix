@@ -31,11 +31,12 @@ export const REFUSED_OPERATIONS = {
   gettingIn: [
     'createInvite', 'revokeInvite', 'createPasswordResetLink', 'updateUserRole', 'removePerson', 'erasePerson',
     'reactivatePerson', 'askForCloudSignIn', 'setSignInShows', 'generateMobileAuthToken', 'exchangeMobileAuthToken',
-    'signOutPhone', 'nameLibraryMaintainer', 'removeLibraryMaintainer',
+    'signOutPhone', 'proveMyself', 'nameLibraryMaintainer', 'removeLibraryMaintainer',
   ],
   /** A workflow's steps and a live preview run in containers, and the demo starts none. */
   containers: [
     'startWorkflowRun', 'approveWorkflowVersion', 'switchWorkflow', 'runLivePreviewWorkflow',
+    'setEnvironmentForComputers', 'startComputer', 'keepComputer', 'releaseComputer', 'releaseComputerAnyway', 'openComputerApp',
     'startLivePreview', 'startLiveApp', 'openLiveApp', 'restartLiveApp', 'reloadLivePreview', 'resumeLivePreview',
     'setLivePreviewAuto', 'markLivePreviewInUse', 'answerLivePreviewQuestion',
   ],

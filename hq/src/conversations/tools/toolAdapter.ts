@@ -137,7 +137,7 @@ export function createToolAdapter(deps: ToolAdapterDeps): ToolAdapter {
       // What its background work would have, as the part has it: found marked, and never run from the reply.
       const backgroundOf = async (offered: readonly OfferedTool[]) => {
         const background = backgroundWorkTools(capability, offered, ownToolNames())
-        return { ...background, entries: background.entries.filter(e => !options.notOffered?.(e.name)) }
+        return { ...background, entries: background.entries.filter(e => !options.notNamed?.(e.name)) }
       }
       if (asked.name === FIND_TOOLS) {
         const offered = await offerOf(capability)

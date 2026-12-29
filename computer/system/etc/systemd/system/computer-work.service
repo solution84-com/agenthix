@@ -1,0 +1,17 @@
+[Unit]
+Description=Do what the Site asks of this Computer
+Requires=computer-enter.service
+After=computer-enter.service
+
+[Service]
+User=work
+ExecStart=/usr/local/bin/node /usr/local/lib/agenthix/computer-work.mjs
+# Its commands go on while it starts again.
+KillMode=process
+Restart=always
+RestartSec=5
+StandardOutput=journal+console
+StandardError=journal+console
+
+[Install]
+WantedBy=multi-user.target

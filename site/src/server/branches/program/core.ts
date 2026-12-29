@@ -29,7 +29,7 @@ const SAFE = [
   '-c', 'transfer.fsckObjects=true', '-c', 'safe.directory=*', '-c', 'submodule.recurse=false', '-c', 'gc.auto=0',
   '-c', 'maintenance.auto=false', '-c', 'core.untrackedCache=false', '-c', 'commit.gpgSign=false',
   '-c', 'core.symlinks=true', '-c', 'core.protectNTFS=true', '-c', 'core.protectHFS=true', '-c', 'core.quotePath=false',
-  '-c', 'push.followTags=false', '-c', 'advice.detachedHead=false', '-c', 'init.defaultBranch=main',
+  '-c', 'push.followTags=false', '-c', 'advice.detachedHead=false', '-c', 'advice.graftFileDeprecated=false', '-c', 'init.defaultBranch=main',
 ]
 const PATH_ENV = process.env.TOOL_PATH || '/usr/bin:/bin'
 /**
@@ -176,6 +176,15 @@ function allBranches(gd) {
     if (isBranch(name)) out.set(name, id)
   }
   return out
+}
+
+/** Where a Computer's last push left each branch it pushed (serverOps.ts). */
+const PUSHED = 'agenthix-pushed.json'
+function pushedOf(gd) {
+  try {
+    const v = JSON.parse(readRegular(path.join(gd, PUSHED)) || '{}')
+    return new Map(Object.entries(v).filter(([n, id]) => isBranch(n) && COMMIT_ID.test(id)))
+  } catch (e) { return new Map() }
 }
 
 /** The branch the folder has checked out: \`main\`, whatever it is called. */

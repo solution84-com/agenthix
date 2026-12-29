@@ -43,8 +43,12 @@ export function lineWhyText(why: WorkroomLineWhy, short = false): string {
     case 'after': return short ? 'after the one above' : `after ${why.title}`
     case 'startsAt': return short ? `starts at ${clockText(why.at)}` : `starts at ${clockText(why.at)} (Run at…)`
     case 'siteBusy': return short ? 'its site is busy' : `next · every run at once on ${why.siteName ?? 'its site'} is busy; starts when one ends`
+    case 'siteDisk': return short ? 'its site’s disk is full' : `next · the disk of ${why.siteName ?? 'its site'} is full; starts when there is space on it`
     case 'siteAway': return short ? 'its site isn’t answering' : `next · starts when ${why.siteName ?? 'its site'} answers again`
+    case 'filesAway': return short ? "its files can't be reached" : "next · starts when the project's files can be reached again"
+    case 'paused': return short ? 'paused' : why.reason
     case 'branch': return short ? 'waits for a branch' : "next · waits for the project's other runs to finish, as it works on a branch"
+    case 'ending': return short ? 'waits for its last container' : 'goes on by itself once its last container has stopped'
   }
 }
 

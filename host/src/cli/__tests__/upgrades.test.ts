@@ -75,7 +75,7 @@ describe('agenthix hq upgrade @SC-836', () => {
 
   it('says in status, afterwards, that it rolled back, why, and where to look', async () => {
     expect(await cli('hq', 'upgrade', '0.2.1', '--yes')).toBe(0)
-    m.hq.status = null
+    m.broken.add('0.2.1')
     await m.ctx.sleep(5 * 60_000)
     await tickScheduled(m.ctx)
     out = ''
@@ -166,7 +166,7 @@ describe('the owner socket @SC-847', () => {
 describe('agenthix status, when an upgrade is ready @SC-836', () => {
   const status = (ready: UpgradesStatus['ready'], over: Partial<UpgradesStatus> = {}): UpgradesStatus => ({
     auto: true, window: 'Sunday 02:00–04:00', target: 'hq', current: '0.2.0', ready, hostService: null, launcher: true, hostSwitchFailed: null,
-    problem: null, checkedAt: null, rolledBackLately: null, partway: null, ...over,
+    problem: null, checkedAt: null, rolledBackLately: null, ...over,
   })
   const fix = { version: '0.2.1', fix: true, hostServiceFirst: false, rolledBack: false, scheduledAt: null }
 

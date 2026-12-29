@@ -16,6 +16,7 @@
 import { withExecutionState } from '../projects/executionState'
 import { HttpError, prisma } from 'wasp/server'
 import type { Agent } from '@prisma/client'
+import { RUN_PAUSED_REASON_PREFIX } from '@agenthix/core'
 import { Logger } from '../server/utils/logger'
 import * as dispatchService from './dispatchService'
 import { enqueueForTask } from './taskFrameChain'
@@ -27,7 +28,7 @@ const logger = new Logger('TaskRunner')
 
 type TriggerNext = (agent: Agent, projectId: string | null) => Promise<void>
 
-type StuckTask = { id: string; runState: string; projectId: string; assignedAgent: Agent | null }
+type StuckTask = { id: string; runState: string; runStateReason: string | null; projectId: string; assignedAgent: Agent | null }
 
 export async function failTasksForRevokedSite(siteId: string, triggerNext: TriggerNext): Promise<void> {
   // Only this site's projects, plus the ones that name no site at all — those
@@ -40,12 +41,13 @@ export async function failTasksForRevokedSite(siteId: string, triggerNext: Trigg
           OR: [
             { runState: 'RUN_ACTIVE' },
             { runState: 'RUN_QUEUED', runStateReason: HELD_FOR_RECONNECT_REASON },
+            { runState: 'RUN_QUEUED', runStateReason: { startsWith: RUN_PAUSED_REASON_PREFIX } },
           ],
         },
         { OR: [{ project: { executionSite: { siteId } } }, { project: { executionSiteId: null } }] },
       ],
     },
-    select: { id: true, runState: true, projectId: true, assignedAgent: true },
+    select: { id: true, runState: true, runStateReason: true, projectId: true, assignedAgent: true },
   })
   // One trigger per (agent, project) once every write has landed. Triggering
   // per failed task would step the same next task up twice, and would step it
@@ -118,7 +120,7 @@ async function failStuckTask(task: StuckTask, reason: string, siteGone: boolean)
     const { count } = await prisma.task.updateMany({
       where: running
         ? { id: task.id, runState: 'RUN_ACTIVE' }
-        : { id: task.id, runState: 'RUN_QUEUED', runStateReason: HELD_FOR_RECONNECT_REASON },
+        : { id: task.id, runState: 'RUN_QUEUED', runStateReason: task.runStateReason },
       data: withExecutionState({ runState: 'RUN_FAILED', runStateReason: reason }),
     })
     if (count === 0) return

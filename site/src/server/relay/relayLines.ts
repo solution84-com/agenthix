@@ -12,6 +12,7 @@ import { prisma } from '#db'
 import { APP_SERVE_METHOD, BUNDLE_METHODS, FILES_SERVE_METHOD, type RelayAssignParams, type RelayAssignResult } from '@agenthix/core'
 import { createAppServe } from '../livePreviews/apps/appServe'
 import { createBundleRead, createBundleWrite } from '../livePreviews/bundles/bundleStreams'
+import { streamFor } from '../homes/forward'
 import { createFilesServe } from './filesServe'
 import { hqKeySet, type KeySetSource } from './hqKeySet'
 import { resolveLineUrl } from './lineUrl'
@@ -109,12 +110,7 @@ export class RelayLines {
       siteId,
       pass: p.pass,
       methods: {
-        [FILES_SERVE_METHOD]: createFilesServe({
-          siteId,
-          relayId: p.relayId,
-          keys: this.deps.keys ?? hqKeySet,
-          slots: this.deps.slots ?? fileReadSlots,
-        }),
+        [FILES_SERVE_METHOD]: streamFor(FILES_SERVE_METHOD, createFilesServe({ ...ticketed, slots: this.deps.slots ?? fileReadSlots }), p.relayId),
         [APP_SERVE_METHOD]: createAppServe(ticketed),
         [BUNDLE_METHODS.read]: createBundleRead(ticketed),
         [BUNDLE_METHODS.write]: createBundleWrite(ticketed),

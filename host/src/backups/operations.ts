@@ -18,10 +18,12 @@ import { cmd } from '../cli/words'
 import { exportBackup, type ExportResult } from './export'
 import { readHeldExport, releaseHeldExport } from './exportDownload'
 import { machineHolder, parseLocationKey } from './keys'
-import { confirmLocation, prepareLocation, saveKeyFile } from './location'
-import { refuseWhereSomethingRuns, restoreHere, restoreOnNewMachine, type RestoreResult } from './restore'
+import { newRecoveryKey, setRecoveryKey } from './hourly/recoveryKey'
+import { confirmLocation, prepareLocation, saveKeyFile, type KeyLabel } from './location'
+import { restoreHere } from './restore'
+import { refuseWhereSomethingRuns, restoreOnNewMachine, type RestoreResult } from './restoreEmpty'
 import { listAt, openChecked, type Listed, type SourceRef } from './restoreSource'
-import { holderFrom, rewrapBackup, WrongKey } from './seal'
+import { holderFrom, rewrapBackup, WrongKey, type NotAll } from './seal'
 import { renameDurably } from './durable'
 import { BackupStore, summaryOf } from './store'
 import { backupsStatus } from './status'
@@ -37,7 +39,9 @@ export type BackupMachineRequest =
   | { op: 'backup.status' }
   | { op: 'backup.location'; path: string }
   | { op: 'backup.locationConfirm'; pendingId: string }
-  | { op: 'backup.saveKey'; key: string; label: 'location' | 'export' }
+  | { op: 'backup.saveKey'; key: string; label: KeyLabel }
+  | { op: 'backup.recoveryKey' }
+  | { op: 'backup.recoveryKeySet'; key: string }
   | { op: 'backup.exportNow'; to?: string }
   | { op: 'restore.list'; from: string }
   /** With HQ's address and a code from *Restore from a backup…*: also keeps the restore for the connect that follows. */
@@ -46,14 +50,14 @@ export type BackupMachineRequest =
   | ({ op: 'restore.run'; from: string; name: string; key: string } & PortChoice)
 
 export const BACKUP_MACHINE_OPS = [
-  'backup.status', 'backup.location', 'backup.locationConfirm', 'backup.saveKey', 'backup.exportNow',
+  'backup.status', 'backup.location', 'backup.locationConfirm', 'backup.saveKey', 'backup.recoveryKey', 'backup.recoveryKeySet', 'backup.exportNow',
   'restore.list', 'restore.check', 'restore.run',
 ] as const
 
 export type RestoreListResult = { dir: string; backups: Listed[] }
 
 /** What `restore.check` says a restore would bring back, once the key, namespace and version pass. */
-export type RestoreCheckResult = { machine: string; siteName: string; hqAddress: string | null; night: string; takenAt: string; holds: string[] }
+export type RestoreCheckResult = { machine: string; siteName: string; hqAddress: string | null; night: string; takenAt: string; holds: string[] } & NotAll
 
 const CONTROL = /[\u0000-\u001f\u007f]/
 
@@ -65,7 +69,12 @@ function text(v: unknown, max: number): string | null {
 export function parseBackupMachineRequest(r: Record<string, unknown>): BackupMachineRequest | 'malformed' | null {
   switch (r.op) {
     case 'backup.status':
+    case 'backup.recoveryKey':
       return { op: r.op }
+    case 'backup.recoveryKeySet': {
+      const key = text(r.key, 64)
+      return key ? { op: r.op, key } : 'malformed'
+    }
     case 'backup.location': {
       const path = text(r.path, 1024)
       return path ? { op: r.op, path } : 'malformed'
@@ -76,7 +85,7 @@ export function parseBackupMachineRequest(r: Record<string, unknown>): BackupMac
     }
     case 'backup.saveKey': {
       const key = text(r.key, 64)
-      return key && (r.label === 'location' || r.label === 'export') ? { op: r.op, key, label: r.label } : 'malformed'
+      return key && (r.label === 'location' || r.label === 'export' || r.label === 'recovery') ? { op: r.op, key, label: r.label } : 'malformed'
     }
     case 'backup.exportNow': {
       if (r.to === undefined) return { op: r.op }
@@ -141,7 +150,7 @@ export async function backupOperation(
 ): Promise<unknown> {
   switch (request.op) {
     case 'backup.take':
-      return { backup: await exclusive('backup', () => takeBackup(ctx, 'now')) }
+      return { backup: await exclusive(ctx, 'backup', () => takeBackup(ctx, 'now')) }
     case 'backup.list':
       return listBackups(ctx)
     case 'backup.export': {
@@ -213,8 +222,12 @@ export async function machineBackupOperation(ctx: Context, request: BackupMachin
       return confirmLocation(ctx, request.pendingId)
     case 'backup.saveKey':
       return saveKeyFile(ctx, request.key, request.label)
+    case 'backup.recoveryKey':
+      return newRecoveryKey(ctx)
+    case 'backup.recoveryKeySet':
+      return setRecoveryKey(ctx, request.key)
     case 'backup.exportNow':
-      return exclusive('backup', async (): Promise<ExportResult> => {
+      return exclusive(ctx, 'backup', async (): Promise<ExportResult> => {
         progress({ event: 'step', step: 'Taking a sealed backup now' })
         const taken = await takeBackup(ctx, 'now')
         progress({ event: 'stepDone', outcome: 'done' })
@@ -237,7 +250,7 @@ export async function machineBackupOperation(ctx: Context, request: BackupMachin
         const sizeBytes = backups.find(b => b.name === request.name)?.sizeBytes ?? 0
         prepareJoinedRestore(ctx, request.code, { ref, key: request.key, claim: { siteName: h.siteName, takenAt: h.takenAt }, sizeBytes })
       }
-      return { machine: h.machine, siteName: h.siteName, hqAddress: h.hqAddress, night: h.night, takenAt: h.takenAt, holds: h.holds } satisfies RestoreCheckResult
+      return { machine: h.machine, siteName: h.siteName, hqAddress: h.hqAddress, night: h.night, takenAt: h.takenAt, holds: h.holds, ...(checked.withoutFiles ? { withoutFiles: checked.withoutFiles } : {}), ...(checked.older ? { older: checked.older } : {}) } satisfies RestoreCheckResult
     }
     case 'restore.run': {
       const { dir } = await listAt(ctx, request.from)

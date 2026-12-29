@@ -95,7 +95,7 @@ export const offerLivePreviewTool = createOfferLivePreviewTool({
   async branchOfTask(projectId, workspaceId, key) {
     const taskId = await taskIdInProject(key, projectId)
     if (!taskId) return null
-    return prisma.workspaceBranch.findFirst({ where: { taskId, workspaceId, state: 'OPEN' }, select: { id: true, name: true } })
+    return prisma.workspaceBranch.findFirst({ where: { taskId, workspaceId, state: 'OPEN', fromComputer: false }, select: { id: true, name: true } })
   },
   liveAppsHaveAddress: () => livePreviewsHaveAnAddress(),
   featureOn: livePreviewFeatureOn,

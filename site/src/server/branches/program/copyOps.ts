@@ -49,6 +49,15 @@ function makeCopy(R, q, branch, tip, main, mainTip) {
   git(over(R.copy, { index: path.join(cg, 'index'), work: R.copy, cwd: R.copy }), ['read-tree', '--reset', '-u', tip])
 }
 
+/** A Git command that was killed leaves its lock files, which stop every later one. For a copy no run works in. */
+function clearLocks(dir) {
+  for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+    const at = path.join(dir, e.name)
+    if (e.isDirectory() && e.name !== 'objects') clearLocks(at)
+    else if (e.isFile() && e.name.endsWith('.lock')) fs.unlinkSync(at)
+  }
+}
+
 function notMain(gd, ...names) {
   const main = mainOf(gd)
   for (const n of names) if (n === main) throw new Refusal('is_main')
@@ -90,6 +99,7 @@ Object.assign(ops, {
 
   commit(q, R) {
     const cg = gitDirOf(R.copy, 'no_copy')
+    if (q.alone) clearLocks(cg)
     const wg = gitDirOf(R.ws)
     notMain(wg, needBranch(q.branch))
     const before = readBranch(cg, q.branch)

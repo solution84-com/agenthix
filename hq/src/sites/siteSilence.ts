@@ -12,7 +12,7 @@
  */
 import { SITE_PROTOCOL_VERSION, checkProtocolCompatibility, type SiteSilence } from '@agenthix/core'
 import { ChannelRequestFailed } from './channel/pendingRequests'
-import { SiteUnreachableError } from '../storage/workspaceStore'
+import { ProjectFilesUnreachedError, SiteUnreachableError } from './siteUnreachable'
 import type { EligibleSite } from './eligibleSites'
 import { Logger } from '../server/utils/logger'
 
@@ -54,6 +54,7 @@ export function versionShortfall(site: EligibleSite): string | null {
 }
 
 export function classifyFailure(site: EligibleSite, err: unknown, timeoutMs: number): SilenceOrGone {
+  if (err instanceof ProjectFilesUnreachedError) return { kind: 'silence', silence: silenceFor(site, 'offline', err.message) }
   if (err instanceof SiteUnreachableError) {
     if (err.reason === 'revoked') return { kind: 'gone' }
     if (err.reason === 'version_mismatch') {

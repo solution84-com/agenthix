@@ -27,22 +27,25 @@
  *   - an agent's Start and Start all agents (projects/agentStart.ts)
  *   - the run_task tool, and create_task asked to start (an agent, in a run a person started)
  *   - the scheduler, for a start time (automation/scheduledStart.ts)
- *   - drainHeldTasks (this module), on site reconnect
+ *   - drainHeldTasks (this module), on site reconnect and on each of its reports
  */
 import { withExecutionState } from '../projects/executionState'
 import { prisma } from 'wasp/server'
-import type { Agent } from '@prisma/client'
+import type { Agent, Prisma } from '@prisma/client'
+import { RUN_PAUSED_REASON_PREFIX } from '@agenthix/core'
 import { Logger } from '../server/utils/logger'
 import { SiteUnreachableError } from '../storage/workspaceStore'
+import { ProjectFilesUnreachedError } from '../sites/siteUnreachable'
 import * as dispatchService from './dispatchService'
 import {
-  DISPATCH_DECLINED_REASON, HELD_FOR_RECONNECT_REASON, NEW_OWNER_REASON, NEW_OWNER_START_NOTE, REWORDED_REASON, REWORDED_START_NOTE, RunPersonLostAccessError, TaskOwnerUnreadError, TaskRewordedError,
+  DISPATCH_DECLINED_REASON, HELD_FOR_MOVE_REASON, HELD_FOR_RECONNECT_REASON, NEW_OWNER_REASON, NEW_OWNER_START_NOTE, REWORDED_REASON, REWORDED_START_NOTE, RunPersonLostAccessError, TaskOwnerUnreadError, TaskRewordedError,
 } from './taskExecutionReasons'
 import { OnBehalfOfLostAccessError, LOST_ACCESS_REASON } from '../projects/taskOnBehalfOf'
 import { registerTaskStatusListener } from './taskStatusListener'
 import { registerTaskSessionApprovalListener } from './taskSessionApproval'
 import { failTasksForRevokedSite } from './revokedSiteSweep'
 import { tasksRunOnSite } from '../projects/personalProject'
+import { isLockedOn, projectsHeldOn } from '../sites/filesAway'
 import { registerActiveRunTracker } from '../sites/activeRunTracker'
 import { claimNext, claimTask, tellHeldUnread, tellNewOwner } from './taskSlotClaim'
 import { explicitStarterOf, type ExplicitStarter } from './agentLineOrder'
@@ -51,6 +54,7 @@ import { markTaskNotificationsHandled } from '../notifications/handled'
 import { nudgeScheduler } from '../automation/schedulerNudge'
 import { notifyBoardsOfTasks } from '../projects/boardNotify'
 import { scheduledChangeHold } from '../sites/scheduled/runHold'
+import { startEnds } from './startsUnderWay'
 import { numberTaskRun } from '../server/controlplane/taskRunResults'
 import { personActor, recordTaskActivity, type TaskActor } from '../projects/taskActivity'
 
@@ -159,14 +163,24 @@ export class TaskRunner {
    * next waiting task for this (agent, project) pair would almost certainly
    * hit the same unreachable site, so the project's queue stays paused until
    * the reconnect hook resumes it, rather than cascading through the same
-   * failure task-by-task.
+   * failure task-by-task. A project whose files move to another machine is
+   * held the same way, with its own reason.
    *
    * Every write is conditional on the claim still standing, so a Stop or a
    * loss of access that landed during the dispatch is never overwritten.
    */
   private async dispatchClaimed(taskId: string, agent: Agent, startedBy: ExplicitStarter): Promise<RunTaskResult> {
-    // No new run starts on what a scheduled change is about to affect; it waits, and starts when the change is done.
-    const hold = await this.scheduledHold(taskId)
+    try {
+      return await this.handOver(taskId, agent, startedBy)
+    } finally {
+      startEnds(taskId)
+    }
+  }
+
+  private async handOver(taskId: string, agent: Agent, startedBy: ExplicitStarter): Promise<RunTaskResult> {
+    // No new run starts on what a scheduled change is about to affect, nor in a project whose files move to another
+    // machine; it waits, and starts when that is done.
+    const hold = await this.heldBack(taskId)
     if (hold) {
       await this.settleClaim(taskId, 'RUN_QUEUED', hold)
       return { outcome: 'failed', reason: hold }
@@ -202,9 +216,10 @@ export class TaskRunner {
         return { outcome: 'failed', reason: err.message }
       }
       if (holdsForReconnect(err)) {
-        logger.warn(`TaskRunner: site unreachable dispatching task ${taskId} — held for reconnect`)
-        await this.settleClaim(taskId, 'RUN_QUEUED', HELD_FOR_RECONNECT_REASON)
-        return { outcome: 'failed', reason: HELD_FOR_RECONNECT_REASON }
+        const reason = err instanceof ProjectFilesUnreachedError && err.moving ? HELD_FOR_MOVE_REASON : HELD_FOR_RECONNECT_REASON
+        logger.warn(`TaskRunner: task ${taskId} not taken by its site: ${reason}`)
+        await this.settleClaim(taskId, 'RUN_QUEUED', reason)
+        return { outcome: 'failed', reason }
       }
       logger.error(`TaskRunner: error dispatching task ${taskId}: ${messageOf(err)}`)
       await this.settleClaim(taskId, 'RUN_FAILED', messageOf(err))
@@ -265,9 +280,13 @@ export class TaskRunner {
     }
   }
 
-  private async scheduledHold(taskId: string): Promise<string | null> {
+  private async heldBack(taskId: string): Promise<string | null> {
     try {
-      return (await scheduledChangeHold(await dispatchService.resolveSiteIdForTask(taskId)))?.reason ?? null
+      const siteId = await dispatchService.resolveSiteIdForTask(taskId)
+      const change = await scheduledChangeHold(siteId)
+      if (change) return change.reason
+      const projectId = await this.getProjectId(taskId)
+      return projectId && await isLockedOn(siteId, projectId) ? HELD_FOR_MOVE_REASON : null
     } catch {
       // No site to resolve: dispatch itself says why, below.
       return null
@@ -304,10 +323,29 @@ export class TaskRunner {
   }
 
   /**
-   * Re-runs tasks left RUN_QUEUED with `HELD_FOR_RECONNECT_REASON` after a prior
-   * dispatch found the site unreachable (dispatchClaimed's catch above) —
-   * fired once that site reconnects (`sites/channel/index.ts`'s
-   * `onSiteConnected`, after `reconcileService.reconcileSite`'s own sweep).
+   * Held for the site, or paused with nothing that holds it any more, less those whose project's files it can't reach
+   * yet or that move to another machine (sites/filesAway.ts). A scheduled change starts again what waits for it.
+   */
+  private async startableHeldTasks(siteId: string): Promise<Prisma.TaskWhereInput> {
+    const paused = await scheduledChangeHold(siteId) ? [] : [{ runStateReason: { startsWith: RUN_PAUSED_REASON_PREFIX } }]
+    return {
+      AND: [
+        tasksRunOnSite(siteId),
+        { runState: 'RUN_QUEUED', projectId: { notIn: await projectsHeldOn(siteId) } },
+        { OR: [{ runStateReason: HELD_FOR_RECONNECT_REASON }, ...paused] },
+      ],
+    }
+  }
+
+  async hasHeldTasks(siteId: string): Promise<boolean> {
+    return (await prisma.task.findFirst({ where: await this.startableHeldTasks(siteId), select: { id: true } })) !== null
+  }
+
+  /**
+   * Re-runs tasks left RUN_QUEUED after a prior dispatch found the site
+   * unreachable or their project's files moving (dispatchClaimed's catch above), or after their run paused —
+   * fired once that site reconnects, or reports that the project's files can be reached (`sites/channel/index.ts`'s
+   * `onSiteConnected` and `onSiteReported`, after `reconcileService.reconcileSite`'s own sweep).
    * Selection mirrors reconcileService's own — the task's project's
    * executionSite, which is the one answer dispatch itself reaches, so this
    * drain and dispatch can never disagree about which site a held task
@@ -316,14 +354,7 @@ export class TaskRunner {
    * governs which of several held tasks actually goes first.
    */
   async drainHeldTasks(siteId: string): Promise<void> {
-    const held = await prisma.task.findMany({
-      where: {
-        runState: 'RUN_QUEUED',
-        runStateReason: HELD_FOR_RECONNECT_REASON,
-        ...tasksRunOnSite(siteId),
-      },
-      include: { assignedAgent: true },
-    })
+    const held = await prisma.task.findMany({ where: await this.startableHeldTasks(siteId), include: { assignedAgent: true } })
     for (const task of held) {
       if (!task.assignedAgent) {
         logger.warn(`TaskRunner: held task ${task.id} has no assignedAgent — skipping drain`)
@@ -333,7 +364,7 @@ export class TaskRunner {
       // Nothing that no one started is ever run: a held task without an explicit starter is taken out of line.
       if (!startedBy) {
         await prisma.task.updateMany({
-          where: { id: task.id, runState: 'RUN_QUEUED', runStateReason: HELD_FOR_RECONNECT_REASON },
+          where: { id: task.id, runState: 'RUN_QUEUED', runStateReason: task.runStateReason },
           data: { ...withExecutionState({ runState: 'RUN_NONE', runStateReason: null }), runStartedBy: null },
         })
         continue

@@ -46,7 +46,7 @@ function SiteBody({ site }: { site: SiteDetail }) {
         <p className={`mt-0.5 text-small ${TONE_CLASS[state.tone]}`}>{pageSentence(site)}</p>
       </div>
 
-      {away && site.isDefault && <WhyNotConnected site={site} />}
+      {away && site.isDefault && !site.scheduled?.going && <WhyNotConnected site={site} />}
       {away && site.isDefault ? (
         <WhatThisStops site={site} />
       ) : (

@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import document from '../../../../docs/architecture/ports.md?raw'
 import {
-  ADDRESS_BLOCKS, AGENT_CONTAINER_BITS, AGENT_SLICE_BITS, CHOSEN_PORT_RANGE, CONTAINER_DATABASE_PORT,
+  ADDRESS_BLOCKS, AGENT_CONTAINER_BITS, AGENT_SLICE_BITS, CHOSEN_PORT_RANGE, CLUSTER_PORTS, CONTAINER_DATABASE_PORT,
   DEV_TAILSCALE_PORTS, FRONT_DOOR_PORTS, HARNESS_PORTS, HQ_STANDARD_PORTS, LIVE_PREVIEW_PART_BITS, PUBLISHED_DEFAULTS,
   SERVICE_PORTS,
 } from '../ports.js'
@@ -50,6 +50,11 @@ describe('docs/architecture/ports.md @SC-1250', () => {
   it("lists the harness's ports inside an agent's container", () => {
     expect(Object.fromEntries(tableAfter('harness'))).toEqual(
       Object.fromEntries(Object.entries(HARNESS_PORTS).map(([name, port]) => [`HARNESS_PORTS.${name}`, String(port)])))
+  })
+
+  it("lists what a Site's cluster listens on", () => {
+    expect(Object.fromEntries(tableAfter('cluster').map(([name, port]) => [name, port]))).toEqual(
+      Object.fromEntries(Object.entries(CLUSTER_PORTS).map(([name, port]) => [`CLUSTER_PORTS.${name}`, String(port)])))
   })
 
   it('lists the published defaults', () => {

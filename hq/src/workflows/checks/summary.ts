@@ -3,7 +3,7 @@
  * changed — never from the agent's words or the reviewer's. Steps are named by number, never by the name the agent
  * gave them, and the rest is names hq checked: secrets and variables that exist, hosts, permissions, file paths.
  */
-import type { WorkflowVersionContent } from '@agenthix/core'
+import { environmentOfWorkflow, type WorkflowVersionContent } from '@agenthix/core'
 import { diffFiles } from '../versionDiff'
 import { hostKey, permissionWords } from './flag'
 
@@ -21,6 +21,7 @@ function firstVersion(c: WorkflowVersionContent): string {
   const d = c.definition
   const secrets = [...new Set(d.steps.flatMap((s) => s.secrets))].sort()
   const parts = [plural(d.steps.length, 'step')]
+  if (d.environment) parts.push(`environment ${d.environment}`)
   if (secrets.length) parts.push(`secrets ${list(secrets)}`)
   if (d.variables.length) parts.push(`variables ${list(d.variables)}`)
   if (d.hosts.length) parts.push(`hosts ${list(d.hosts.map(hostKey))}`)
@@ -35,6 +36,7 @@ function changes(c: WorkflowVersionContent, a: WorkflowVersionContent): string[]
   const d = c.definition
   const o = a.definition
   const parts: string[] = []
+  if (environmentOfWorkflow(d) !== environmentOfWorkflow(o)) parts.push(`uses the environment ${environmentOfWorkflow(d)}, not ${environmentOfWorkflow(o)}`)
   const oldByName = new Map(o.steps.map((s) => [s.name, s]))
   const newNames = new Set(d.steps.map((s) => s.name))
   d.steps.forEach((s, i) => {

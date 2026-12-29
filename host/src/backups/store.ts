@@ -6,6 +6,7 @@
 import fs from 'node:fs'
 import type { BackupSummary } from '@agenthix/core'
 import type { StateFolder } from '../state/folder'
+import { readLock } from '../lifecycle/lock'
 import { readHeader, type BackupHeader } from './seal'
 
 /** Kept on the machine: the last 14 nights, as the backups board draws (two weeks to notice a mistake or a bad upgrade). */
@@ -50,7 +51,7 @@ export const fileMachine = (machine: string) => machine.toLowerCase().replace(/[
 
 const PART_STALE_MS = 60 * 60_000
 
-const FILE_KIND: Record<BackupHeader['kind'], string> = { nightly: 'nightly', now: 'now', beforeRestore: 'restore', beforeUpgrade: 'upgrade' }
+const FILE_KIND: Record<BackupHeader['kind'], string> = { nightly: 'nightly', now: 'now', beforeRestore: 'restore', beforeUpgrade: 'upgrade', hourly: 'hourly' }
 
 export const fileNameOf = (h: Pick<BackupHeader, 'machine' | 'takenAt' | 'kind' | 'id'>) =>
   `${fileMachine(h.machine)}-${h.takenAt.replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z')}-${FILE_KIND[h.kind]}-${h.id}${SUFFIX}`
@@ -122,6 +123,9 @@ export class BackupStore {
     for (const b of all) {
       if (b.header.kind !== 'nightly' && now.getTime() - Date.parse(b.header.takenAt) > NIGHTS_KEPT * DAY_MS) old.add(b.name)
     }
+    // What is here goes back to it if the change it was taken before doesn't end well.
+    const kept = readLock({ state: this.state })?.backup?.id
+    for (const b of all) if (b.header.id === kept) old.delete(b.name)
     for (const name of old) fs.rmSync(this.path(name), { force: true })
     this.sweepPartial(now)
     return [...old]

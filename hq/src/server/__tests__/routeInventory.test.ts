@@ -106,6 +106,7 @@ const API_ROUTES: Record<string, Review> = {
   'POST /api/files/upload': { session: true },
   'POST /api/v1/capabilities/renew': { checks: /authenticateSite/ },
   'POST /api/v1/cloud/ai-token': { checks: /authenticateSite/ },
+  'POST /api/v1/sites/computer': { checks: /authenticateSite/ },
   'POST /api/v1/data': { checks: /authenticateSite/ },
   'POST /api/v1/hosts/leave': { checks: /Bearer/ },
   'POST /api/v1/move-check': { checks: /credentialHash/ },

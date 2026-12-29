@@ -1,16 +1,16 @@
 /**
- * The `docker run` a workflow step is started with (workflows spec part 2, *How an executor container is started*),
- * and the values it is handed. Pure: it reads nothing and starts nothing.
+ * The container a workflow step runs in (workflows spec part 2, *How an executor container is started*), and the
+ * values it is handed. Pure: it reads nothing and starts nothing.
  *
  * The step's secrets and the run's parameters are never on this machine's disk, on a command line or in the
  * container's environment. They go as one small tar archive on the container's standard input, which its first
  * command unpacks into two tmpfs folders, `/run/secrets` and `/run/params`, before it replaces itself with the step;
- * the step's own standard input is then empty. The workflow's variables are plain settings, passed as `-e NAME`
- * with the value in the docker client's environment, as the agent containers' values are.
+ * the step's own standard input is then empty. The workflow's variables are the container's
+ * environment, and their values are not on a command line either.
  */
-import { composeProjectLabelArgs, labelKey, siteNamespace } from '../agents/runtime/containerLabels'
+import { labelKey, siteNamespace } from '../agents/runtime/containerLabels'
+import type { OnceAsk, OnceNetwork } from '../agents/runtime/containers/openOnce'
 import { HARNESS_GIT_CONFIG } from '../agents/runtime/agentImage'
-import { ipv6OffArgs } from '../agents/runtime/ipv6Off'
 import type { WorkflowContainerLimits } from '@agenthix/core'
 import { OUT_MOUNT, WORKFLOW_MOUNT } from './approvedFiles'
 
@@ -18,6 +18,7 @@ export const STEP_UID = 1001
 export const SECRETS_MOUNT = '/run/secrets'
 export const PARAMS_MOUNT = '/run/params'
 const STEP_HOME = '/tmp/home'
+const MIB = 1024 ** 2
 
 export const runLabel = () => labelKey('workflow-run')
 
@@ -61,18 +62,14 @@ export type StepContainerSpec = {
   /** A step that holds a secret has the snapshot read-only. */
   readOnlyWorkspace: boolean
   limits: WorkflowContainerLimits
-  networkArgs: string[]
+  network: OnceNetwork
   variables: Record<string, string>
   /** The run's repository, when hq connected one: every step gets its name and address, which no variable may set. */
   github: { repository: string; cloneUrl: string } | null
   command: string
 }
 
-export type StepRunCommand = { args: string[]; clientEnv: Record<string, string> }
-
-export function buildStepRunCommand(s: StepContainerSpec): StepRunCommand {
-  const tmpfs = (dir: string, size: string, extra = '') => ['--tmpfs', `${dir}:rw,noexec,nosuid,nodev,size=${size}${extra}`]
-  const owned = `,mode=0700,uid=${STEP_UID},gid=${STEP_UID}`
+export function stepAsk(s: StepContainerSpec): OnceAsk {
   const env: Record<string, string> = {
     HOME: STEP_HOME,
     XDG_CONFIG_HOME: `${STEP_HOME}/.config`,
@@ -80,48 +77,30 @@ export function buildStepRunCommand(s: StepContainerSpec): StepRunCommand {
     GIT_CONFIG_PARAMETERS: STEP_GIT_PARAMETERS,
     ...(s.github ? { GITHUB_REPOSITORY: s.github.repository, GITHUB_REPOSITORY_URL: s.github.cloneUrl } : {}),
   }
-  const clientEnv: Record<string, string> = {}
-  const envArgs: string[] = []
-  for (const [k, v] of Object.entries(env)) envArgs.push('-e', `${k}=${v}`)
-  for (const name of Object.keys(s.variables).sort()) {
-    if (name in env) continue
-    envArgs.push('-e', name)
-    clientEnv[name] = s.variables[name]!
+  return {
+    kind: 'executor',
+    name: stepContainerName(s.runId, s.index),
+    labels: { [runLabel()]: s.runId, [labelKey('workflow-step')]: String(s.index) },
+    image: s.image,
+    command: ['bash', '-c', STEP_BOOTSTRAP, 'step', s.command],
+    user: STEP_UID,
+    folder: s.workdir,
+    folders: [
+      { source: s.workflowDir, target: WORKFLOW_MOUNT, readOnly: true },
+      { source: s.outDir, target: OUT_MOUNT, readOnly: false },
+      { source: s.snapshotDir, target: s.workdir, readOnly: s.readOnlyWorkspace },
+    ],
+    memoryFolders: [
+      // It may hold programs a build makes and runs (push-bundle's askpass among them), so it alone allows running them.
+      { target: '/tmp', bytes: 256 * MIB, programs: true, owner: 'everyone' },
+      { target: SECRETS_MOUNT, bytes: 64 * MIB, programs: false, owner: STEP_UID },
+      { target: PARAMS_MOUNT, bytes: 8 * MIB, programs: false, owner: STEP_UID },
+    ],
+    limits: { memoryBytes: s.limits.memoryMb * MIB, processes: s.limits.processes, cpus: s.limits.cpus },
+    env,
+    hiddenEnv: Object.fromEntries(Object.entries(s.variables).filter(([name]) => !(name in env)).sort(([a], [b]) => (a < b ? -1 : 1))),
+    network: s.network,
   }
-  const args = [
-    'run', '-i',
-    '--name', stepContainerName(s.runId, s.index),
-    '--label', `${runLabel()}=${s.runId}`,
-    '--label', `${labelKey('workflow-step')}=${s.index}`,
-    ...composeProjectLabelArgs('executor'),
-    '--user', `${STEP_UID}:${STEP_UID}`,
-    '--cap-drop', 'ALL',
-    '--security-opt', 'no-new-privileges',
-    '--read-only',
-    ...ipv6OffArgs(),
-    // /tmp may hold programs a build makes and runs (push-bundle's askpass among them), so it alone allows running
-    // them; Docker mounts a tmpfs noexec unless told otherwise.
-    '--tmpfs', `/tmp:rw,exec,nosuid,nodev,size=256m,mode=1777`,
-    ...tmpfs(SECRETS_MOUNT, '64m', owned),
-    ...tmpfs(PARAMS_MOUNT, '8m', owned),
-    '-v', `${s.workflowDir}:${WORKFLOW_MOUNT}:ro`,
-    '-v', `${s.outDir}:${OUT_MOUNT}:rw`,
-    '-v', `${s.snapshotDir}:${s.workdir}:${s.readOnlyWorkspace ? 'ro' : 'rw'}`,
-    '-w', s.workdir,
-    '--memory', `${s.limits.memoryMb}m`,
-    '--memory-swap', `${s.limits.memoryMb}m`,
-    '--pids-limit', String(s.limits.processes),
-    '--cpus', String(s.limits.cpus),
-    // Docker keeps no copy of the output: it is read once, through the masker, and nowhere else.
-    '--log-driver', 'none',
-    '--restart', 'no',
-    '--init',
-    ...s.networkArgs,
-    ...envArgs,
-    s.image,
-    'bash', '-c', STEP_BOOTSTRAP, 'step', s.command,
-  ]
-  return { args, clientEnv }
 }
 
 /**

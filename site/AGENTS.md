@@ -28,6 +28,14 @@ executor that runs approved workflows (`src/executor/`), the outbound link to hq
   channel; status and streamed output go back the same way. Reads of runs and transcripts are served from the
   site's database, failing with an explicit site-unreachable error rather than degrading to empty.
 
+## A site of several machines
+
+Each machine after the first has a process of its own for the projects it is home to, running this same code beside the
+site's on the first machine (`src/server/homes/`, [storage and placement](../docs/architecture/storage-and-placement.md#a-site-of-several-machines)).
+Only the site's own process talks to hq and moves the database to a new version. **A new channel method or content stream needs its row in
+`src/server/homes/routing.ts`**, which says whose files it is about; a sweep or a query over every run or folder keeps to
+the process's own (`ourOwners()`, `ourSessions()`).
+
 ## A plain Node server, not a Wasp app
 
 [ADR-0086](../docs/adr/adr-0086-the-execution-site-is-a-plain-node-server.md): Express 5 and Prisma, used directly.

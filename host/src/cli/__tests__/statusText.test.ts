@@ -74,6 +74,12 @@ describe('agenthix status @SC-822', () => {
     expect(out).not.toContain('Nothing runs here yet')
   })
 
+  it("says that a site's further machine is one", () => {
+    const out = textM({ management: managed, furtherMachine: true })
+    expect(out).toContain("One of a site's machines")
+    expect(out).not.toContain('No site runs here')
+  })
+
   it('does not send a stopped site on a machine without HQ to install, which would put HQ there', () => {
     const connected = textM({ site: site({ carriesHq: false, containers: 'stopped', connection: 'unknown' }), management: managed })
     expect(connected).toContain('Not running. Nothing is lost. Ask a fleet admin to start it again in the Fleet Console')

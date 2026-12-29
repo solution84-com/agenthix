@@ -11,12 +11,15 @@ import {
   STOP_PROCESSES_SCRIPT,
   parseStopProcessesOutput,
   stopConversationProcesses,
-  stopConversationProcessesArgs,
 } from '../conversationProcessStop'
 
 describe('the stop command', () => {
-  it('runs as the image user, with the id, the text and the pass limit as arguments', () => {
-    expect(stopConversationProcessesArgs('agent-c1', 'conv-1', 'npm run dev')).toEqual(
+  beforeEach(() => { h.dockerWithin.mockClear() })
+
+  it('runs as the image user, with the id, the text and the pass limit as arguments', async () => {
+    h.dockerWithin.mockResolvedValueOnce({ stdout: 'done 0\n', stderr: '' })
+    await stopConversationProcesses('agent-c1', 'conv-1', 'npm run dev')
+    expect(h.dockerWithin.mock.calls.at(-1)![0]).toEqual(
       ['exec', '-u', 'appuser', 'agent-c1', 'sh', '-c', STOP_PROCESSES_SCRIPT, 'agenthix-stop-processes', 'conv-1', 'npm run dev', '50'],
     )
     expect(STOP_PROCESSES_SCRIPT).not.toContain('conv-1')

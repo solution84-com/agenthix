@@ -25,6 +25,7 @@ export function problemForPeople(problem: SiteProblem): SiteProblem {
   switch (problem.kind) {
     case 'upgrade': return { kind: 'upgrade', protocolVersion: null, side: problem.side }
     case 'diskNearlyFull': return { kind: 'diskNearlyFull' }
+    case 'machineAway': return { kind: 'machineAway', since: problem.since, projects: problem.projects }
     default: return problem
   }
 }

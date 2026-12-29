@@ -17,6 +17,8 @@ import { HostCommands } from './hosts/commands'
 import { Presence } from './hosts/presence'
 import { FiguresRefresh } from './hosts/figuresRefresh'
 import { Silence } from './hosts/silence'
+import { keepMembersTold } from './join/siteMachines'
+import { followLeaving } from './join/leaving'
 import { HqFacts } from './hq/hqFacts'
 import { HqFeatures, type AskFeatures } from './hq/hqFeatures'
 import { createApp, type ConsoleContext } from './http/app'
@@ -37,6 +39,8 @@ export type ConsoleOptions = {
   machineName: string
   version: string
   commandTimeouts?: { short?: number; long?: number; staleRetry?: number }
+  /** How often a machine that is to leave its site is asked after (join/leaving.ts), and one that missed a change to its site told again. */
+  leavingEveryMs?: number
   /** Tests pass a guard that began in the past; a real start refuses envelopes from before it (replay.ts). */
   replay?: EnvelopeReplayGuard
   /** The one-time code it was started with elsewhere (`CONSOLE_HQ_CODE`), normalised; it may be a handover code. */
@@ -61,6 +65,8 @@ export async function createConsole(o: ConsoleOptions): Promise<{ ctx: ConsoleCo
   commands.onStopping(fp => silence.stopped(fp))
   silence.start()
   const joins = new Joins({ keys, link: o.link, hosts, commands, presence, activity, version: o.version })
+  keepMembersTold({ hosts, commands, presence, activity }, o.leavingEveryMs)
+  followLeaving({ hosts, commands, presence, activity, link: o.link }, o.leavingEveryMs)
   const moves = new Moves({ link: o.link, hosts, commands, joins, presence, activity, state: o.state })
   const handoverOut = new HandoverOut({ keys, link: o.link, hosts, commands, activity, machineName: o.machineName })
   const handoverIn = new HandoverIn({ keys, link: o.link, hosts, commands, state: o.state, machineName: o.machineName }, o.hqCode ?? null)

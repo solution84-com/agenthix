@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { HELD_FOR_RECONNECT_REASON, LOST_ACCESS_REASON, MANIFEST_BLOCKED_REASON, WAITING_FOR_SLOT_REASON } from '../../../agents/taskExecutionReasons'
+import { HELD_FOR_RECONNECT_REASON, LOST_ACCESS_REASON, MANIFEST_BLOCKED_REASON, WAITING_FOR_DISK_REASON, WAITING_FOR_SLOT_REASON } from '../../../agents/taskExecutionReasons'
 import { addCounts, countsOf, lineWhy, needOf, ringOf, todayWindow, waitsOnItsSite, type LineTask } from '../workroomRules'
 import type { WorkroomAgent } from '../workroomTypes'
 
@@ -44,7 +44,16 @@ describe('lineWhy @SC-1812', () => {
     expect(lineWhy([line({ runState: 'RUN_NONE', scheduleNextDueAt: at })], 0, null, null, NOW)).toEqual({ kind: 'startsAt', at: at.toISOString() })
     expect(lineWhy([line({ runState: 'RUN_ACTIVE', runStateReason: WAITING_FOR_SLOT_REASON })], 0, null, 'fernhill-hq', NOW))
       .toEqual({ kind: 'siteBusy', siteName: 'fernhill-hq' })
+    expect(lineWhy([line({ runState: 'RUN_ACTIVE', runStateReason: WAITING_FOR_DISK_REASON })], 0, null, 'fernhill-hq', NOW))
+      .toEqual({ kind: 'siteDisk', siteName: 'fernhill-hq' })
     expect(lineWhy([line({ runStateReason: HELD_FOR_RECONNECT_REASON })], 0, null, 'studio', NOW)).toEqual({ kind: 'siteAway', siteName: 'studio' })
+    expect(lineWhy([line({ runStateReason: HELD_FOR_RECONNECT_REASON })], 0, null, 'studio', NOW, true)).toEqual({ kind: 'filesAway' })
+  })
+
+  it('gives what a paused task waits for, and the same for one held as its site went away for a change', () => {
+    const reason = 'Paused for the upgrade of studio. It carries on by itself when that is done.'
+    expect(lineWhy([line({ runStateReason: reason })], 0, null, 'studio', NOW)).toEqual({ kind: 'paused', reason })
+    expect(lineWhy([line({ runStateReason: HELD_FOR_RECONNECT_REASON })], 0, null, 'studio', NOW, false, reason)).toEqual({ kind: 'paused', reason })
   })
 
   it('counts only tasks in line, not a Run at… time, as the one a queued task waits behind', () => {
@@ -56,6 +65,7 @@ describe('lineWhy @SC-1812', () => {
 describe('waitsOnItsSite @SC-1812', () => {
   it('holds a running task its site keeps waiting for a slot as in line, not at work', () => {
     expect(waitsOnItsSite({ runState: 'RUN_ACTIVE', runStateReason: WAITING_FOR_SLOT_REASON })).toBe(true)
+    expect(waitsOnItsSite({ runState: 'RUN_ACTIVE', runStateReason: WAITING_FOR_DISK_REASON })).toBe(true)
     expect(waitsOnItsSite({ runState: 'RUN_ACTIVE', runStateReason: null })).toBe(false)
   })
 })

@@ -4,7 +4,7 @@
  * the short lines that name what else an agent can do from the areas it has a tool in.
  */
 export const TOOL_AREAS = [
-  'tasks', 'planning', 'knowledge', 'memory', 'organisation', 'code', 'apps', 'workflows', 'skills', 'conversation', 'run',
+  'tasks', 'planning', 'knowledge', 'memory', 'organisation', 'code', 'apps', 'computers', 'workflows', 'skills', 'conversation', 'run',
 ] as const
 
 export type ToolArea = (typeof TOOL_AREAS)[number]

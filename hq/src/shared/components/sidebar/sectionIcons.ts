@@ -1,7 +1,7 @@
 import type { ComponentType } from 'react'
 import {
   LayoutDashboard, MessagesSquare, Play, Folder, Diamond, BookOpen, Users, Settings, Brain, Activity, Gauge,
-  ScrollText, Circle, Newspaper, Timer, Workflow, Sparkles, GitBranch, KeyRound, History,
+  ScrollText, Circle, Newspaper, Timer, Workflow, Sparkles, GitBranch, KeyRound, History, Cpu,
 } from 'lucide-react'
 import type { PlaceNavKind } from '../../layouts/placeNavTypes'
 import { PLACE_ICONS } from './placeIcons'
@@ -19,6 +19,7 @@ const SECTION_ICONS: Record<string, Icon> = {
   sprints: Timer,
   events: History,
   runs: Play,
+  computers: Cpu,
   automation: PLACE_ICONS.routines,
   routines: PLACE_ICONS.routines,
   workroom: PLACE_ICONS.workrooms,

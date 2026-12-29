@@ -55,7 +55,7 @@ import { personMayWorkInProject, OnBehalfOfLostAccessError } from '../projects/t
 import { placeStorageOf } from '../projects/personalProject'
 import { taskCommentsForRun } from './taskCommentsForRun'
 import { RunPersonLostAccessError, TaskOwnerUnreadError, TaskRewordedError } from './taskExecutionReasons'
-import { scheduledChangeHold } from '../sites/scheduled/runHold'
+import { readPausedMark, scheduledChangeHold, takePausedMark } from '../sites/scheduled/runHold'
 import { chooseTaskRun, readyTaskSession } from './taskRunModel'
 import { markHeld, reachingSite, recordRefusedRun } from '../diagnostics/dispatchRefusals'
 import { resolveSiteIdForSession } from './dispatchSiteResolution'
@@ -67,8 +67,8 @@ import { markWakeTaken, wakeInputFor } from '../conversations/agentConversations
 const logger = new Logger('DispatchService')
 
 export const TASK_INPUT_MESSAGE = 'Execute your assigned task.'
-/** The first message of a task run carrying on after its last run paused for a scheduled change (runHold.ts). */
-export const TASK_CONTINUE_MESSAGE = 'Your work on this task was paused part way for scheduled maintenance, which is now done. Carry on from where you stopped.'
+/** The first message of a task run carrying on after its last run paused (runHold.ts). */
+export const TASK_CONTINUE_MESSAGE = 'Your work on this task was paused part way, and can go on now. Carry on from where you stopped.'
 
 /**
  * Chat dispatch. The session copy already exists (created by hq's UI action)
@@ -299,7 +299,7 @@ async function startTaskRun(
   const taskKey = `${task.project.key}-${task.number}`
 
   // The run's model and runtime follow the work models (taskRunModel.ts); a session on another runtime that nothing
-  // carries on in is replaced first, and a run that paused for a scheduled change is carried on where it was.
+  // carries on in is replaced first, and a run that paused is carried on where it was.
   const runBoundaryOf = personalOwnerId ? { type: 'user' as const, id: personalOwnerId } : { type: primaryLoc.ownerType, id: primaryLoc.ownerId }
   // A run a conversation asked for may name a model, or take that conversation's (conversations/work/tasks/taskModel.ts).
   const asked = await conversationAskOfRun(taskId)
@@ -390,7 +390,7 @@ async function startTaskRun(
     kind: 'task',
     startedBy,
     capabilityJwt,
-    session: toSeed(agentSession),
+    session: toSeed(readPausedMark(agentSession).session),
     // A run asked for in the task's thread carries the person's ask as its brief.
     inputText: woken?.text ?? (answers ? `${told}\n\n${answers.text}` : told),
     ...(ask?.skill && !paused && !woken ? { skill: ask.skill } : {}),
@@ -404,7 +404,8 @@ async function startTaskRun(
   const code = await codeWorkForRun({ session: agentSession, primaryLoc, personId: runPersonId, agentId: agent.id, runSiteId: claims.siteId })
   if (code) context.codeWork = code.codeWork
   const result = await dispatchHolding(code, () => reachingSite(() => siteRuntimeStore.dispatchRun(claims.siteId, payload)))
-  // Taken only now the site holds the run with its first message: a dispatch that failed loses no answer.
+  // Taken only now the site holds the run with its first message: a dispatch that failed loses neither.
+  if (paused) await takePausedMark(agentSession.id)
   await markWakeTaken(taskId, answers, runPersonId)
   return { runId: result.runId, sessionId: result.sessionId }
 }

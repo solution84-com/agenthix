@@ -159,7 +159,7 @@ async function carryOut(
   run.state = 'running'
 
   const outcome = await runSteps({
-    ins, imageId, folders, workdir: target.containerDir, networkArgs: network.dockerArgs, signal: run.abort.signal, deadline,
+    ins, imageId, folders, workdir: target.containerDir, network: network.reach, signal: run.abort.signal, deadline,
     stopReason: () => run.stopReason,
     emit: e => { run.steps[e.index] = e; executorDeps.sendStepEvent(e) },
     runStep: executorDeps.runStep,

@@ -22,6 +22,8 @@ export type FakeMachine = {
   dir: string
   /** What hq's control socket answers, by command; null makes hq not answer. */
   hq: Record<string, HqCommandResult | null>
+  /** Versions of HQ that start and never answer. While `hq.status` says `dev`, HQ answers as the version it runs. */
+  broken: Set<string>
   /** Projects whose containers run. */
   up: Set<string>
   missingImages: Set<string>
@@ -73,7 +75,7 @@ export type FakeMachine = {
   /** What the agent image's launcher prints for `--abi` (the kernel's Landlock ABI), and its exit code; 8 by default. */
   landlock: { stdout: string; code: number }
   /** What `docker info` says of the system and kernel the containers run on. */
-  system: { operatingSystem: string; kernel: string }
+  system: { operatingSystem: string; kernel: string; name: string }
   /** What `docker version` says of the engine: its version and API version; 29.0.0 and 1.52 by default. */
   engine: { version: string; apiVersion: string; code: number }
   cleanup: () => void
@@ -88,6 +90,7 @@ export function fakeMachine(ns = 'agenthix'): FakeMachine {
   // What the host service records at its first start, before any operation runs.
   state.writeJson(['installation.json'], { namespace: ns, ports: { hq: null, console: null }, agentRange: null, recordedAt: '2026-10-14T09:00:00.000Z' })
   const calls: string[][] = []
+  const broken = new Set<string>()
   const up = new Set<string>()
   const missingImages = new Set<string>()
   const signatures = new Map<string, SignatureCheck>()
@@ -99,11 +102,11 @@ export function fakeMachine(ns = 'agenthix'): FakeMachine {
   const machineContainers: MachineContainer[] = []
   const heldPorts = new Set<number>()
   const containerEnvs = new Map<string, string[]>()
-  const siteReport: FakeMachine['siteReport'] = { value: null }
+  const siteReport: FakeMachine['siteReport'] = { value: { type: 'status', status: { hq: { connected: true } } } }
   const consoleLocalJoin: FakeMachine['consoleLocalJoin'] = { code: null }
   const consoleAnswers: FakeMachine['consoleAnswers'] = {}
   const landlock: FakeMachine['landlock'] = { stdout: '8\n', code: 0 }
-  const system: FakeMachine['system'] = { operatingSystem: 'Debian GNU/Linux 13 (trixie)', kernel: '6.12.48+deb13-amd64' }
+  const system: FakeMachine['system'] = { operatingSystem: 'Debian GNU/Linux 13 (trixie)', kernel: '6.12.48+deb13-amd64', name: 'box' }
   const engine: FakeMachine['engine'] = { version: '29.0.0', apiVersion: '1.52', code: 0 }
   const volumes: string[] = []
   const images: string[] = []
@@ -151,7 +154,7 @@ export function fakeMachine(ns = 'agenthix'): FakeMachine {
       return engine.code === 0 ? ok(`${engine.version}              ${engine.apiVersion}\n`) : { code: engine.code, stdout: '', stderr: 'Cannot connect to the Docker daemon' }
     }
     if (args[0] === 'version') return ok(`${engine.version}\n`)
-    if (args[0] === 'info') return ok(`${system.operatingSystem}\t${system.kernel}\n`)
+    if (args[0] === 'info') return ok(`${system.operatingSystem}\t${system.kernel}\t${system.name}\n`)
     if (args[0] === 'run' && args[args.length - 1] === '--abi') return { code: landlock.code, stdout: landlock.stdout, stderr: '' }
     if (args[0] === 'compose') {
       const project = args[args.indexOf('-p') + 1]
@@ -182,6 +185,7 @@ export function fakeMachine(ns = 'agenthix'): FakeMachine {
       return ok()
     }
     if (args[0] === 'network' && args[1] === 'ls' && !args.includes('--filter')) return ok(dockerNetworks.map(n => n.name).join('\n'))
+    if (args[0] === 'network' && args.includes('{{json .Options}}')) return ok('{}')
     if (args[0] === 'network' && args[1] === 'inspect') {
       const wanted = new Set(args.slice(4))
       return ok(dockerNetworks.filter(n => wanted.has(n.name)).map(n => `${n.name}\t${n.subnets.map(s => `${s} `).join('')}\n`).join(''))
@@ -212,7 +216,10 @@ export function fakeMachine(ns = 'agenthix'): FakeMachine {
     }
     if (args[0] === 'exec') {
       const command = args[args.indexOf('-') + 1]
-      const answer = up.has(`${ns}-hq`) ? hq[command] : null
+      const version = composedVersion()
+      let answer = up.has(`${ns}-hq`) && !(version && broken.has(version)) ? hq[command] : null
+      const data = answer?.ok ? answer.data as { version?: string } | undefined : undefined
+      if (answer && command === 'status' && version && data?.version === 'dev') answer = { ...answer, data: { ...data, version } } as HqCommandResult
       return answer ? ok(`${JSON.stringify(answer)}\n`) : { code: 3, stdout: '', stderr: '' }
     }
     return { code: 1, stdout: '', stderr: `unexpected docker ${args.join(' ')}` }
@@ -222,6 +229,11 @@ export function fakeMachine(ns = 'agenthix'): FakeMachine {
     if (container !== `${ns}-site-server` || !up.has(`${ns}-site`) || !fs.existsSync(file)) return undefined
     const env = (JSON.parse(fs.readFileSync(file, 'utf8')) as { services: { site: { environment: Record<string, string> } } }).services.site.environment
     return Object.entries(env).map(([k, v]) => `${k}=${v}`)
+  }
+  const composedVersion = (): string | undefined => {
+    const file = state.path('hq', 'compose.json')
+    if (!fs.existsSync(file)) return undefined
+    return (JSON.parse(fs.readFileSync(file, 'utf8')) as { services: Record<string, { environment?: Record<string, string> }> }).services['hq-server']?.environment?.APP_VERSION
   }
   // The image a running hq-server or site container runs: its compose file's, by the id the containers stand-in gives it.
   const composedImage = (container: string): string | undefined => {
@@ -281,7 +293,7 @@ export function fakeMachine(ns = 'agenthix'): FakeMachine {
     // Never the real registry: a test that wants an answer gives its own.
     registryPlatformDigest: async () => null,
   }
-  return { ctx, calls, dir, hq, up, missingImages, signatures, checked, caddyRefuses, backups, tags, registryDown, agentContainers, agentNetworks, dockerNetworks, machineContainers, heldPorts, containerEnvs, siteReport, containers, consoleLocalJoin, consoleAnswers, landlock, system, engine, volumes, images, imagesInUse, dockerFails, cleanup: () => fs.rmSync(dir, { recursive: true, force: true }) }
+  return { ctx, calls, dir, hq, broken, up, missingImages, signatures, checked, caddyRefuses, backups, tags, registryDown, agentContainers, agentNetworks, dockerNetworks, machineContainers, heldPorts, containerEnvs, siteReport, containers, consoleLocalJoin, consoleAnswers, landlock, system, engine, volumes, images, imagesInUse, dockerFails, cleanup: () => fs.rmSync(dir, { recursive: true, force: true }) }
 }
 
 /** A digest that stands in for an image's, the same for the same name. */

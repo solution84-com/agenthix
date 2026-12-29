@@ -1,4 +1,5 @@
 /** How a site's and its machine's figures turn into the words on its page (board *A site's page*). */
+import type { FleetHost } from '../dashboard/types'
 import type { HostCeilings, HostFigures, ProtectionRule } from '@agenthix/core'
 import type { PillTone } from '@agenthix/ui/primitives'
 import { GB, MEMORY_GB, NEAR_CAPACITY, percent } from '../dashboard/words'
@@ -7,6 +8,8 @@ const plural = (n: number, word: string) => `${n} ${n === 1 ? word : word.endsWi
 
 /** Gigabytes, one decimal only when there is one: "4", "1.5". */
 export const gbOf = (bytes: number): string => String(Math.round((bytes / GB) * 10) / 10)
+/** A disk's free space: "180 GB", and "1.2 TB" from a terabyte up. */
+const freeOf = (bytes: number): string => (bytes >= 1000 * GB ? `${Math.round(bytes / (100 * GB)) / 10} TB` : `${gbOf(bytes)} GB`)
 export const memoryGbOf = (bytes: number): string => String(Math.round((bytes / MEMORY_GB) * 10) / 10)
 
 export function ceilingWords(c: HostCeilings): { each: string; atOnce: string } {
@@ -84,8 +87,37 @@ export function healthWords(f: HostFigures): { verdict: string; tone: PillTone; 
   return {
     verdict: warn.length ? warn.join(' · ') : 'Fine',
     tone: warn.length ? 'warning' : 'healthy',
-    disk: `${disk.percent}% · ${gbOf(f.resources.disk.freeBytes)} GB free`,
+    disk: `${disk.percent}% · ${freeOf(f.resources.disk.freeBytes)} free`,
     memory: `${memoryGbOf(f.resources.memory.usedBytes)} of ${memoryGbOf(f.resources.memory.totalBytes)} GB`,
     say: disk.say ?? memory.say,
   }
+}
+
+/** "Linux · x86-64", from the system the machine gives: `Linux 6.12.1 (x64)`. */
+export function machineKind(f: HostFigures): string {
+  const processor = /\(x64\)/.test(f.machine.system) ? 'x86-64' : /\(arm64\)/.test(f.machine.system) ? 'ARM64' : null
+  return [f.machine.system.split(' ')[0], processor].filter(Boolean).join(' · ')
+}
+
+/** What a machine has left: "CPU 30% · memory 9 of 24 GB · disk 180 GB free". */
+export function roomWords(f: HostFigures): string {
+  const { cpuLoad, cpus, memory, disk } = f.resources
+  // The load counts what waits for a processor too, so it can be more than there are.
+  const cpu = cpus ? `CPU ${Math.min(100, percent(cpuLoad, cpus))}%` : null
+  return [cpu, `memory ${memoryGbOf(memory.usedBytes)} of ${memoryGbOf(memory.totalBytes)} GB`, `disk ${freeOf(disk.freeBytes)} free`].filter(Boolean).join(' · ')
+}
+
+export function computersWords(f: HostFigures | null): string {
+  if (f?.machine.dockersOwn) return 'No: this is a Mac'
+  const can = f?.machine.hardwareVirtualisation
+  return can === undefined ? 'Not known' : can ? 'Yes' : 'No: no hardware virtualisation'
+}
+
+/** Whether a machine that can is allowed to; null where there is nothing to switch. The site's first machine knows. */
+export function computersSwitch(first: FleetHost, m: FleetHost): { node: string; on: boolean; slow: boolean } | null {
+  const known = first.figures?.machine.computers
+  const node = m === first ? known?.node : m.node
+  if (!known || !node || !m.figures?.machine.hardwareVirtualisation) return null
+  const slow = !!m.figures.machine.virtualMachine
+  return { node, on: slow ? !!known.on?.includes(node) : !known.off.includes(node), slow }
 }

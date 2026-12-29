@@ -5,8 +5,8 @@
  * last merge moves only from the value it was read with.
  *
  * - A clash merges nothing, and goes to the branch's agent at once, on the person's behalf (`clashAsk.ts`).
- * - While an agent works on the branch, a merge is a checkpoint: the branch stays open and its next merge brings in
- *   what came after.
+ * - While an agent works on the branch, or the Computer it came from is still there, a merge is a checkpoint: the branch
+ *   stays open and its next merge brings in what came after.
  * - Otherwise the branch closes: it leaves the repository, its copy goes, and its work says it was merged.
  */
 import { HttpError, prisma } from 'wasp/server'
@@ -16,6 +16,7 @@ import { liveCopyOf, lockWork, mergeBaseOf, refOfBranch, workOfBranch, type Bran
 import { gitPersonForUser } from './gitPeople'
 import { isStarting, isWorking } from './working'
 import { emitBranchChange, emitMainChange } from './workspaceEvents'
+import { computerHas } from './computerBranches'
 import { askAgentAboutClash, clashAskText, sayMerged } from './clashAsk'
 import { pullMainFirst, pushMainAfter } from './githubMain'
 import { removeCopiesOf } from './copies'
@@ -55,10 +56,14 @@ export async function mergeBranch(ask: MergeAsk): Promise<MergeBranchResult> {
   })
   if (!result.merged) {
     if (result.reason === 'main_moved') return { outcome: 'main_moved' }
-    if (result.reason === 'nothing_to_merge') return { outcome: 'nothing_to_merge' }
+    if (result.reason === 'nothing_to_merge') {
+      // Merged while its Computer was there, which kept it open: it closes now.
+      const closed = b.fromComputer && !!b.lastMergedCommit && await closeAfterMerge(b, ask.logicalSiteId, ask.personId, null)
+      return { outcome: 'nothing_to_merge', ...(closed ? { branchClosed: true } : {}) }
+    }
     const work = workOfBranch(b)
     const main = await mainName(ask.logicalSiteId, ref)
-    const agentAsked = work && ask.askAgentOnClash !== false ? await askAgentAboutClash(work, ask.personId, clashAskText(b.name, main, result.clashes)) : false
+    const agentAsked = work && ask.askAgentOnClash !== false ? await askAgentAboutClash(work, ask.personId, clashAskText(b.name, main, result.clashes, b.fromComputer)) : false
     return { outcome: 'clash', clashes: result.clashes, agentAsked }
   }
 
@@ -83,17 +88,17 @@ export async function mainName(logicalSiteId: string, ref: WorkspaceRepoRef): Pr
 }
 
 /** Closes the branch unless an agent works on it, or a run is starting on it under the work's lock. */
-async function closeAfterMerge(b: BranchWithCopies, logicalSiteId: string, personId: string, version: number): Promise<boolean> {
+async function closeAfterMerge(b: BranchWithCopies, logicalSiteId: string, personId: string, version: number | null): Promise<boolean> {
   const work = workOfBranch(b)
-  if (!work) return false
+  if (!work && !b.fromComputer) return false
   try {
-    if (await isWorking(logicalSiteId, b)) return false
+    if (await computerHas(b) || await isWorking(logicalSiteId, b)) return false
   } catch (err) {
     logger.warn(`branch ${b.id} kept open: could not tell whether an agent works on it: ${err instanceof Error ? err.message : String(err)}`)
     return false
   }
   const closed = await prisma.$transaction(async (tx) => {
-    await lockWork(tx, work)
+    if (work) await lockWork(tx, work)
     if (isStarting(b.id)) return false
     const { count } = await tx.workspaceBranch.updateMany({ where: { id: b.id, state: 'OPEN' }, data: { state: 'MERGED', mergedAt: new Date() } })
     return count === 1
@@ -102,7 +107,7 @@ async function closeAfterMerge(b: BranchWithCopies, logicalSiteId: string, perso
   await (await livePreviews()).stopBranchPreview(b.workspaceId, b.id, 'merged')
   await leaveRepository(b, logicalSiteId)
   emitBranchChange(b, 'closed')
-  await sayMerged(work, personId, b.name, await mainName(logicalSiteId, refOfBranch(b)), version)
+  if (work) await sayMerged(work, personId, b.name, await mainName(logicalSiteId, refOfBranch(b)), version)
   return true
 }
 

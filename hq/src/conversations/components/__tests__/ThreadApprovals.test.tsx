@@ -9,6 +9,7 @@ import { formatTime } from '@agenthix/ui/sessions'
 const h = vi.hoisted(() => ({ thread: {} as Record<string, unknown> }))
 vi.mock('wasp/client/auth', () => ({ useAuth: () => ({ data: { id: 'u1' } }) }))
 vi.mock('wasp/client/webSocket', () => ({ useSocket: () => ({ socket: { on: () => {}, off: () => {}, emit: () => {} } }) }))
+vi.mock('../../../computers/pages/ConversationComputerLine', () => ({ ConversationComputerLine: () => null }))
 vi.mock('wasp/client/operations', () => ({
   getConversationHeader: 'getConversationHeader', getUserSettings: 'getUserSettings',
   getConversationArtefacts: 'getConversationArtefacts',

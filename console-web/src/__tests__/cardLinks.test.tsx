@@ -31,10 +31,10 @@ function wholeLink(card: HTMLElement): HTMLElement {
 }
 
 describe('a card is one link', () => {
-  it('a site’s tile: anywhere on it opens the site, named after its machine @SC-896', async () => {
+  it('a site’s tile: anywhere on it opens the site, by its name @SC-896', async () => {
     fakeServer({ 'GET /fleet': { status: 200, body: FLEET } })
     render(<DashboardPage />)
-    const link = wholeLink(await screen.findByRole('article', { name: 'office-server' }))
+    const link = wholeLink(await screen.findByRole('article', { name: 'office' }))
     expect(link.getAttribute('href')).toBe(`/sites/${office.fingerprint}`)
     expect(link.tagName).toBe('A')
     fireEvent.click(within(link).getByText('Healthy'))

@@ -18,6 +18,7 @@ import { resolveRunner } from './capabilityRunner'
 import { runSiteAndClaim } from '../../livePreviews/runs'
 import { orgTrustedPackageScopes } from '../../livePreviews/packageScopes'
 import { runFeatures } from '../../features/runFeatures'
+import { withheldComputerTools } from '../../computers/settings'
 import { answeringClaims } from '../../conversations/agentConversations/answeringCapability'
 
 export interface CapabilityAgentFields {
@@ -122,6 +123,7 @@ export async function resolveCapabilityClaims(args: {
   }
   // A flagged feature's tools reach the run only while it is on (adr-0172), whatever the agent's permissions say.
   const features = await runFeatures()
+  const noComputers = await withheldComputerTools(boundary?.type === 'project')
   // The claim its app tools are answered by, only while the live preview's flag is on.
   const livePreview = features.isOn('livePreview') ? previewClaim : null
 
@@ -163,7 +165,7 @@ export async function resolveCapabilityClaims(args: {
     ...(livePreview ? { livePreview } : {}),
     ...(trustedPackageScopes.length ? { trustedPackageScopes } : {}),
     // An answering worker's run (agent conversations): read-only, from the session row, so a renewal keeps it.
-    ...answeringClaims(session, capabilityPermissions(effective, toolPermissions, features.withheldTools)),
+    ...answeringClaims(session, capabilityPermissions(effective, toolPermissions, [...features.withheldTools, ...noComputers])),
   }
 }
 

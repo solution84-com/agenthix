@@ -32,10 +32,11 @@ import { SiteUnreachableError } from '../storage/workspaceStore'
 import * as siteRuntimeStore from '../sessions/siteRuntimeStore'
 import { tasksRunOnSite } from '../projects/personalProject'
 import { notifyBoardsOfTasks } from '../projects/boardNotify'
+import { startUnderWay } from './startsUnderWay'
 
 const logger = new Logger('ReconcileService')
 
-type ReconcileTask = Pick<Task, 'id' | 'runState'> & { assignedAgent: Agent | null }
+type ReconcileTask = Pick<Task, 'id' | 'runState' | 'runId'> & { assignedAgent: Agent | null }
 
 /** Feeds a synthesized `run.status` frame through the same path a live frame
  *  takes — T9 passes a sink derived from `handleSiteEvent`. */
@@ -53,6 +54,7 @@ export type EmitStatus = (siteId: string, event: RunStatusEvent) => Promise<void
  *   - Newest run terminal (COMPLETED/FAILED/CANCELLED) → synthesize a
  *     `RunStatusEvent` from the row and hand it to `emitStatus` so every side
  *     effect a live frame would have triggered fires identically.
+ * A task being handed to the site right now is left alone: the site's newest run of it is still an earlier one.
  *
  * A queued task was never dispatched, so there is nothing to reconcile for it:
  * a dispatch that never reached the site returned its task to RUN_QUEUED with a
@@ -118,13 +120,15 @@ export function onSiteReconciled(name: string, fn: AfterSiteReconciled): void {
 async function reconcileTask(siteId: string, task: ReconcileTask, agent: Agent, emitStatus: EmitStatus): Promise<void> {
   const runs = await siteRuntimeStore.listRuns(siteId, { taskId: task.id, limit: 1 })
   const newest = runs[0]
+  if (startUnderWay(task.id)) return
 
   if (!newest) {
-    await prisma.task.update({
-      where: { id: task.id },
+    // Only while it is as it was read: a run recorded since is one the site was not asked about.
+    const { count } = await prisma.task.updateMany({
+      where: { id: task.id, runState: 'RUN_ACTIVE', runId: task.runId },
       data: withExecutionState({ runState: 'RUN_FAILED', runStateReason: "site has no record of this task's run" }),
     })
-    await notifyBoardsOfTasks([task.id])
+    if (count === 1) await notifyBoardsOfTasks([task.id])
     return
   }
 

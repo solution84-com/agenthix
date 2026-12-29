@@ -90,13 +90,3 @@ describe('a backup written to the machine', () => {
     expect(fs.readFileSync(path.join(dir, 'a'), 'utf8')).toBe('bytes')
   })
 })
-
-describe('an HQ restore in place that stops partway', () => {
-  it('says the backup taken just before it is on the machine', async () => {
-    const monday = (await ask({ op: 'backup.take' })).result.backup
-    m.ctx.backupIO.restoreDatabase = async () => { throw new Error('the database refused the rows') }
-    const r = await ask({ op: 'backup.restore', target: 'hq', source: { from: 'machine', backupId: monday.id } })
-    expect(r).toMatchObject({ ok: false, refusal: { message: expect.stringContaining('The restore stopped partway: the database refused the rows') } })
-    expect(r.refusal.message).toContain('The backup taken just before it is on hq-box: restore that one to go back')
-  })
-})

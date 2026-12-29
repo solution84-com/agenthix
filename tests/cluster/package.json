@@ -1,0 +1,16 @@
+{
+  "name": "agenthix-cluster-tests",
+  "private": true,
+  "version": "0.0.0",
+  "scripts": {
+    "test": "vitest run",
+    "prove": "node prove.mjs",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@agenthix/core": "file:../../core",
+    "@types/node": "^24.0.0",
+    "typescript": "~6.0.3",
+    "vitest": "^4.1.11"
+  }
+}

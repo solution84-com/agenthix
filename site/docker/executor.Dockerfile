@@ -5,6 +5,13 @@
 # in /run/secrets, and nothing here reads it unasked. Build context: the repository root.
 #   docker build -t agenthix-executor -f site/docker/executor.Dockerfile .
 
+# What a step's process starts through in a pod, linked statically (site/docker/launcher/agenthix-start.c).
+FROM alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e AS launcher
+RUN apk add --no-cache gcc musl-dev
+WORKDIR /src
+COPY site/docker/launcher/agenthix-start.c ./
+RUN gcc -O2 -static -Wall -Wextra -Werror -o agenthix-start agenthix-start.c
+
 # >>> tools stage: identical in agent.Dockerfile and executor.Dockerfile (a test holds the two to each other)
 # The tools every command uses, in the agent and in a workflow step alike, so what
 # the agent can run a step can run. Shell and git tooling; ripgrep because OpenCode
@@ -34,7 +41,8 @@ RUN case "${TARGETARCH}" in \
  && rm /tmp/gh.tar.gz \
  && gh --version | grep -q "^gh version ${GH_VERSION} "
 
-# Root-owned, so nothing a step runs can change it.
+# Root-owned, so nothing a step runs can change them.
+COPY --from=launcher --chmod=0755 /src/agenthix-start /usr/local/lib/agenthix/bin/agenthix-start
 COPY --chmod=0755 site/docker/executor/push-bundle /usr/local/bin/push-bundle
 
 # No credential helper in any git config, system or global: git asks for a credential only where a script

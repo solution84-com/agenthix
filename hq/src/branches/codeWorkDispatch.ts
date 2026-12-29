@@ -16,6 +16,7 @@ import {
   type BranchListResult, type RunCodeWork, type RunOtherBranch,
 } from '@agenthix/core'
 import { siteCall } from './siteCalls'
+import { recordComputerBranches } from './computerBranches'
 import { locateWorkspace, type LocatedWorkspace } from './workspaceLocation'
 import {
   liveCopyOf, lockWork, lockWorkspaceNames, mergeBaseOf, openBranchById, openBranchOfWork, openBranches, workOfBranch, type WorkOf,
@@ -115,7 +116,9 @@ async function branchList(logicalSiteId: string, ref: RunCodeWork['workspace']):
   const rows = await openBranches(ref.workspaceId)
   const merged = rows.flatMap(r => { const base = mergeBaseOf(r); return base ? [{ branch: r.name, base }] : [] })
   try {
-    return await siteCall(logicalSiteId, BRANCH_READ_METHODS.list, { workspace: ref, merged })
+    const list = await siteCall(logicalSiteId, BRANCH_READ_METHODS.list, { workspace: ref, merged })
+    await recordComputerBranches(ref, list)
+    return list
   } catch (err) {
     if (err instanceof BranchWorkError && err.code === 'not_repository') return null
     throw err
@@ -190,7 +193,7 @@ export async function copyForBranch(ws: LocatedWorkspace, branchId: string): Pro
     const work = open ? workOfBranch(open) : null
     if (!open || !work) throw new HttpError(404, 'That branch is not open any more. Reload to see where it stands. Nothing was changed.')
     await lockWork(tx, work)
-    const again = await openBranchOfWork(tx, ws.ref.workspaceId, work)
+    const again = open.fromComputer ? await openBranchById(ws.ref.workspaceId, open.id) : await openBranchOfWork(tx, ws.ref.workspaceId, work)
     if (!again || again.id !== open.id) throw new HttpError(404, 'That branch is not open any more. Reload to see where it stands. Nothing was changed.')
     const live = liveCopyOf(again)
     if (live?.state === 'READY' && live.siteId === ws.executionSiteId) return { branchId: again.id, name: again.name, copyRowId: live.id, copyId: live.folderId, isNew: false, branchExisted: true }

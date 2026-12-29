@@ -4,6 +4,7 @@ import { AppShell } from '../../shared/layouts/AppShell'
 import type { Breadcrumb } from '../../shared/layouts/ScreenBar'
 import type { Place } from '../placeTypes'
 import { CONVERSATIONS_SECTION, OVERVIEW_SECTION, chosenSection, sectionHref, toolOfSection } from '../placeSections'
+import { PlaceWaits } from '../placeWaits'
 import { usePlaceUrl } from '../usePlaceUrl'
 import { PlaceOverview } from './PlaceOverview'
 import { PlaceToolView } from './PlaceToolView'
@@ -67,9 +68,11 @@ export function PlaceScreen({ place, breadcrumbs, mobileHeader, conversations, s
       >
         <main data-testid="place-canvas" data-section={current} className="flex min-h-0 flex-1 flex-col bg-surface-1">
           {place.notice}
-          {placeNav
-            ? <PlaceDrillContext.Provider value={slot}><Canvas place={place} section={current} conversations={conversations} /></PlaceDrillContext.Provider>
-            : <Canvas place={place} section={current} conversations={conversations} />}
+          <PlaceWaits.Provider value={place.waits ?? null}>
+            {placeNav
+              ? <PlaceDrillContext.Provider value={slot}><Canvas place={place} section={current} conversations={conversations} /></PlaceDrillContext.Provider>
+              : <Canvas place={place} section={current} conversations={conversations} />}
+          </PlaceWaits.Provider>
         </main>
       </AppShell>
     </CardPlaceContext.Provider>

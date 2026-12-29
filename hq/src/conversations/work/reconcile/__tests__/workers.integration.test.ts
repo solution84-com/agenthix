@@ -164,9 +164,9 @@ describe('a brief hq stopped while starting @SC-966', () => {
 })
 
 describe('a brief being continued after an approval answer when hq stopped @SC-966', () => {
-  async function answered(manifestStatus: 'APPROVED' | 'REJECTED' | 'PENDING_APPROVAL') {
+  async function answered(manifestStatus: 'APPROVED' | 'REJECTED' | 'PENDING_APPROVAL', tool = 'Bash') {
     const op = await running()
-    siteStore.addRun(SITE, { id: 'run-1', sessionId: op.workerSessionId!, status: 'COMPLETED', manifestStatus, pendingManifest: { tools: [{ name: 'Bash' }], bashPatterns: [] } })
+    siteStore.addRun(SITE, { id: 'run-1', sessionId: op.workerSessionId!, status: 'COMPLETED', manifestStatus, pendingManifest: { tools: [{ name: tool }], bashPatterns: [] }, manifestDecidedById: op.authorisedById, manifestDecidedAt: '2026-12-25T10:00:00.000Z' })
     await appendMessage({ conversationId: w.conversation.id, role: 'PLATFORM', kind: 'APPROVAL_REQUEST', body: { title: 'x', reason: 'y', askedBy: 'Developer' }, operationId: op.id, clientMessageId: `approval:${op.id}:run-1` })
     await prisma.operation.update({ where: { id: op.id }, data: { state: 'ACCEPTED', runId: null } })
     return op
@@ -177,6 +177,12 @@ describe('a brief being continued after an approval answer when hq stopped @SC-9
     await reconcileWorkersOn(SITE, restarted())
     expect(dispatch.dispatchedChatRuns.at(-1)).toMatchObject({ inputText: `${CONTINUE_AFTER_APPROVAL}\n\n${RESTATE_RESULT}` })
     expect((await reload(op.id)).state).toBe('RUNNING')
+  })
+
+  it('keeps the approval of a Computer that hq stopped before keeping', async () => {
+    const op = await answered('APPROVED', 'start_computer')
+    await reconcileWorkersOn(SITE, restarted())
+    expect((await prisma.agentSession.findUniqueOrThrow({ where: { id: op.workerSessionId! } })).computerApprovedAt).toEqual(new Date('2026-12-25T10:00:00.000Z'))
   })
 
   it('continues told of the decline when the site recorded one, asked for its whole result too', async () => {

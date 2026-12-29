@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { fakeMachine, type FakeMachine } from '../../__tests__/fakeMachine'
 import { install } from '../../install/install'
 import { ownerHandler } from '../../owner/dispatch'
+import { giveItsAddress, olderText, withoutFilesText } from '../backups'
 import { backupLines } from '../backupWords'
 import { parseCommand } from '../commands'
 import { runCommand, type Io, type Send } from '../run'
@@ -89,6 +90,11 @@ describe('agenthix restore --from @SC-833', () => {
     fresh.cleanup()
   })
 
+  it('says how HQ gets the new machine’s address, where it had a number and not a name', () => {
+    expect(giveItsAddress('http://192.168.1.20:7800')).toContain('agenthix hq address <address>')
+    for (const other of ['https://hq.acme.example', 'http://localhost:7800', 'http://127.0.0.1:7800']) expect(giveItsAddress(other)).toBeNull()
+  })
+
   it('refuses where HQ already runs', async () => {
     expect(await cli('restore', '--from', '/mnt/nas/agenthix')).toBe(1)
     expect(flat(err)).toContain('Not restored: HQ already runs on hq-box.')
@@ -116,4 +122,23 @@ describe('the backup lines in status @SC-832', () => {
       No backup location is set. If this machine is lost, so is this backup. The last export was 23 days ago. To choose a
       folder for copies: agenthix backup location <path>`))
   })
+})
+
+it('tells the one who restores of the projects that come back older @SC-2678', async () => {
+  const older = [{ id: 'p1', at: new Date(2026, 11, 24, 9, 0).toISOString() }]
+  answers = ['1', 'a key', 'n']
+  const answersTo: Record<string, object> = {
+    'machine.status': { machine: { name: 'hq-box-2' } },
+    'restore.list': { dir: '/mnt/copied', backups: [{ name: 'hourly-backup.json', sizeBytes: 1, header: { holds: ['hq', 'site'], machine: 'hq-box', siteName: 'hq-box', night: '2026-12-24', takenAt: older[0]!.at } }] },
+    'restore.check': { machine: 'hq-box', siteName: 'hq-box', hqAddress: null, night: '2026-12-24', takenAt: older[0]!.at, holds: ['hq', 'site'], older },
+  }
+  const send: Send = async (request) => { const { op } = request as { op: string }; return { ok: true, op, result: answersTo[op] } }
+  await runCommand(parseCommand(['restore', '--from', '/mnt/copied']), send, io, '0.2.0')
+  expect(flat(out)).toContain(flat(olderText(older)))
+})
+
+it('says before a person decides which projects would come back without files @SC-2678', () => {
+  expect(withoutFilesText(['p1'])).toMatch(/^One of its projects comes back without its files, .*: p1\. /)
+  expect(withoutFilesText(['p1', 'p2'])).toMatch(/^2 of its projects come back without their files, .*: p1, p2\. /)
+  expect(olderText([{ id: 'p1', at: new Date(2026, 11, 24, 9, 0).toISOString() }])).toMatch(/^One of its projects comes back as of an earlier backup, .*: p1 from 09:00 on 24 December\. /)
 })

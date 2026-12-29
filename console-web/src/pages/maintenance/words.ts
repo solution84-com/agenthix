@@ -38,9 +38,9 @@ export function changeLists(hosts: FleetHost[], now: Date): { planned: ChangeEnt
 
 const version = (detail: string | null) => (detail ? detail.replace(/^to\s+/i, '') : null)
 
-/** What the change does, in a sentence a person reads: "Upgrade HQ to 0.3.0". A site goes by its machine's name. */
+/** What the change does, in a sentence a person reads: "Upgrade HQ to 0.3.0". */
 export function changeTitle(c: ScheduledChange): string {
-  const what = c.target === 'hq' ? 'HQ' : c.machine.name
+  const what = c.target === 'hq' ? 'HQ' : c.siteName
   switch (c.kind) {
     case 'upgrade': return `Upgrade ${what}${version(c.detail) ? ` to ${version(c.detail)}` : ''}`
     case 'resize': return `Change ${possessive(what)} capacity${c.detail ? `: ${c.detail}` : ''}`

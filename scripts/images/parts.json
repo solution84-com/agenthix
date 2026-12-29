@@ -7,6 +7,7 @@
     "site-server": { "dockerfile": "site/docker/Dockerfile", "target": "server", "inputs": ["core/", "site/", "demo/"] },
     "agent": { "dockerfile": "site/docker/agent.Dockerfile", "target": null, "inputs": ["core/src/", "site/docker/", "site/opencode-plugin/"] },
     "executor": { "dockerfile": "site/docker/executor.Dockerfile", "target": null, "inputs": ["site/docker/"] },
+    "computer": { "dockerfile": "computer/docker/Dockerfile", "target": null, "inputs": ["computer/"] },
     "host": { "dockerfile": "host/docker/Dockerfile", "target": "host", "inputs": ["core/", "host/"] },
     "console": {
       "dockerfile": "console/docker/Dockerfile",

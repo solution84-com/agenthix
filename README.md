@@ -79,6 +79,7 @@ Each picture opens at full size, and each title opens its page in the [user guid
 | `relay/` | The relay — carries the bytes of files and live apps from a site to the browser. | Node.js |
 | `front-door/` | An optional HTTPS front door for a machine that has none. | Caddy |
 | `tests/cross-app/` | The cross-app suite — hq and a site booted and tested together. | Vitest |
+| `tests/cluster/` | The isolation suite — what a run can't reach, proved on a two-machine K3s cluster. | Vitest |
 
 All are plain directories in this one repository — **not submodules**.
 
@@ -114,7 +115,7 @@ Copy the env templates before the first run:
 
 ## Deployment
 
-Only Docker is needed. On a machine, start the host service, the one authority over that machine, then ask it to install; [`host/AGENTS.md`](host/AGENTS.md) has the `docker run` that starts it, and `docker exec -it agenthix-host agenthix install` installs HQ and its site.
+Only Docker is needed on the machine beforehand. On Linux, which is where teams run it, the install adds K3s for the site and its agents; on a Mac everything runs in Docker, for one person. Start the host service, the one authority over that machine, then ask it to install; [`host/AGENTS.md`](host/AGENTS.md) has the `docker run` that starts it, and `docker exec -it agenthix-host agenthix install` installs HQ and its site.
 
 A further site, on another machine, joins through the Fleet Console: it shows a one-time code to give to that machine's admin, who starts the host service there and runs one command with HQ's address and the code ([Add, move or remove a site](docs/guide/running-agenthix/add-a-site.md)). An optional HTTPS front door for a machine that has none is in `front-door/`.
 

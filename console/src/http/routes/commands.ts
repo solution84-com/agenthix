@@ -12,6 +12,8 @@ import { listedAs } from '../../state/hosts'
 import { actorOf } from './fleet'
 
 const INLINE_WAIT_MS = 20_000
+/** What changes nothing on the machine, so is not in the record of what fleet admins did. */
+const READS = new Set<HostRequest['op']>(['figures.read', 'logs.read', 'backup.list', 'computers.read'])
 
 export function commandRoutes(ctx: ConsoleContext): Router {
   const r = Router()
@@ -25,7 +27,7 @@ export function commandRoutes(ctx: ConsoleContext): Router {
     const by = actorOf(res)
     const started = ctx.runs.start(by.userId, fingerprint, request.op, ctx.commands.send(fingerprint, request, by))
     // Recorded when asked, whatever the machine answers: what a fleet admin asked of a machine is the record.
-    if (request.op !== 'figures.read' && request.op !== 'logs.read' && request.op !== 'backup.list') {
+    if (!READS.has(request.op)) {
       const scheduled = request.op === 'schedule' ? request.change.op : undefined
       const subject = request.op === 'schedule' ? plannedSubject(listedAs(host), request) : listedAs(host)
       await ctx.activity.command(by.userId, request.op, subject, scheduled)
@@ -54,6 +56,11 @@ export function commandRoutes(ctx: ConsoleContext): Router {
 
   r.get('/hosts/:fingerprint/figures', async (req, res) => {
     await run(res, req.params.fingerprint, { op: 'figures.read' })
+  })
+
+  /** The Computers that run on a machine's site, which an erase or a move would end. */
+  r.get('/hosts/:fingerprint/computers', async (req, res) => {
+    await run(res, req.params.fingerprint, { op: 'computers.read' })
   })
 
   r.get('/hosts/:fingerprint/logs', async (req, res) => {

@@ -28,6 +28,15 @@ const AGENT_NOTES = /^\.(agents|claude)\/.*\.md$/
 // runs it, so it reaches only the dependency rules, which read every workflow, and the workflow lint, which is its own
 // workflow. A change to checks.yml can change any job, so it still selects everything.
 const OTHER_WORKFLOW = /^\.github\/workflows\/(?!checks(-[a-z-]+)?\.yml$)[^/]+$/
+// The test cluster and its suite, which need nested virtualisation: run by hand on a dev machine (the testing-a-change
+// skill), by no job of Checks. The site's job checks its types, so a change to the site's or core's shows there.
+const CLUSTER_SUITE = /^(scripts|tests)\/cluster\//
+// The Mac's helper for Computers, an internal alpha that no installation has: its tests (`swift test` in mac/) need a Mac and
+// are run by hand, and so is the script that starts it.
+const MAC_HELPER = /^mac\/|^scripts\/dev\/computers\.sh$/
+// The Computer's image and the programs inside it: no module, tested by the site's suites, which run those programs
+// against its own side of them, and by starting the image. Nothing an installation fetches at its install is in it.
+const COMPUTER = 'computer/'
 // Checks and the workflows it calls: a change to them can change any job, the called suites included.
 const CHECKS_WORKFLOW = /^\.github\/workflows\/checks(-[a-z-]+)?\.yml$/
 
@@ -123,6 +132,11 @@ export function select({ deps, paths, all = false, allReason = 'a full run was a
     const top = p.split('/')[0]
     if (DEPENDENCY_FILES.test(p)) reasons.dependencies.push(`${p}: the dependency rules read it`)
     if (CHECKS_WORKFLOW.test(p)) everySuite = `${p}: the Checks workflow or one it calls changed`
+    if (p.startsWith(COMPUTER)) {
+      reachModule('site', `${p}: the site's suites run what is in a Computer`)
+      reasons['start-test'].push(`${p}: the Computer's image is built from it`)
+      continue
+    }
     const imageParts = imagePartsReached(parts, p)
     if (imageParts.length) {
       const why = `${p}: ${IMAGE_MACHINERY.test(p) ? "the images' own scripts" : `how the ${imageParts.join(', ')} image${imageParts.length > 1 ? 's are' : ' is'} built`}`
@@ -136,6 +150,8 @@ export function select({ deps, paths, all = false, allReason = 'a full run was a
       for (const m of GUIDE_MODULES.filter(m => modules.includes(m))) reachModule(m, `${p}: the guide is checked by ${m}`)
     } else if (DOCUMENTATION.test(p) || AGENT_NOTES.test(p)) {
       // documentation alone selects nothing
+    } else if (CLUSTER_SUITE.test(p) || MAC_HELPER.test(p)) {
+      // no job runs it
     } else if (OTHER_WORKFLOW.test(p)) {
       // the dependency rules, selected above, are all the Checks workflow runs for it
     } else if (modules.includes(top) && p.includes('/')) {

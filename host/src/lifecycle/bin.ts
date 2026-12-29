@@ -18,7 +18,9 @@ import type { Progress } from '../sockets/lineServer'
 import { Refusal } from '../owner/results'
 import { cmd } from '../cli/words'
 import { BackupStore } from '../backups/store'
-import { restoreOnNewMachine, type RestoreResult } from '../backups/restore'
+import { restoreHere } from '../backups/restore'
+import { restoreOnNewMachine, type RestoreResult } from '../backups/restoreEmpty'
+import { changeText, mayRestore, readLock, refuseWhileLocked } from './lock'
 
 /** How long an erase can be undone (spec §15). */
 export const GRACE_DAYS = 30
@@ -121,10 +123,19 @@ export function startBinPurge(ctx: Context, intervalMs = 60 * 60_000, log: (line
 }
 
 /**
- * Brings back what was erased from the bin, as a restore onto a machine where nothing runs. The backups go back
- * to the nightly folder first, where a restore reads them, and return to the bin if the restore does not finish.
+ * Brings back how the machine was before an upgrade or a restore that can't end, or another backup of it (`backupId`), else
+ * what was erased from the bin, as a restore onto a machine where nothing runs. The backups go back to the nightly folder
+ * first, where a restore reads them, and return to the bin if the restore does not finish.
  */
-export async function restoreFromBin(ctx: Context, target: HostTarget, progress: (p: Progress) => void): Promise<RestoreResult> {
+export async function restoreFromBin(ctx: Context, target: HostTarget, progress: (p: Progress) => void, backupId?: string): Promise<RestoreResult> {
+  const l = readLock(ctx)
+  if (l) {
+    const id = backupId ?? l.backup?.id
+    if (!mayRestore(l) || !id || l.target !== target) refuseWhileLocked(ctx)
+    const found = await new BackupStore(ctx.state).find(id!)
+    if (!found) throw new Refusal('not_found', `That backup is not on ${ctx.machine.name}. Nothing was changed. To choose another: ${cmd(`${target} restore`)}`)
+    return restoreHere(ctx, { kind: 'machine', name: found.name }, undefined, progress)
+  }
   const entry = binEntries(ctx).filter(e => e.target === target).at(-1)
   if (!entry) {
     throw new Refusal('not_found', target === 'hq'
@@ -134,7 +145,8 @@ export async function restoreFromBin(ctx: Context, target: HostTarget, progress:
   const store = new BackupStore(ctx.state)
   const dir = dirOf(ctx)
   const back = () => { for (const n of entry.backups) if (fs.existsSync(store.path(n))) fs.renameSync(store.path(n), `${dir}/${n}`) }
-  fs.renameSync(`${dir}/${entry.finalBackup}`, store.path(entry.finalBackup))
+  // Already there when the host service ended in the middle of the last try.
+  if (fs.existsSync(`${dir}/${entry.finalBackup}`)) fs.renameSync(`${dir}/${entry.finalBackup}`, store.path(entry.finalBackup))
   let result: RestoreResult
   try {
     // The bin's backup is sealed to this machine's own key, so no key is asked for.

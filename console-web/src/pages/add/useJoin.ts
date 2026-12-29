@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useBackgroundRead } from '@agenthix/ui/attention'
 import { api, ApiError } from '../../api/client'
+import { pressFailure, type PressFailure } from '../../api/pressFailure'
 import { apiRead, backgroundQuery, becauseOf } from '../../api/quietRead'
 import { joinPhase, type JoinPhase, type JoinView } from './joinWords'
 
@@ -12,13 +13,13 @@ const OPENED = {}
  * Follows a join: read every `pollMs` until it ends, with a clock each second for the time left. A 404 means the Fleet
  * Console no longer knows the code. `refused` and `confirm` are the fleet admin's two answers.
  */
-export function useJoin(joinId: string | null, pollMs = 2000) {
+export function useJoin(joinId: string | null, pollMs = 2000, labels?: string[]) {
   const [view, setView] = useState<JoinView | null>(null)
   const [gone, setGone] = useState(false)
   const [refused, setRefused] = useState(false)
   const [busy, setBusy] = useState(false)
   /** A press (Confirm, Refuse) that failed. */
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<PressFailure | null>(null)
   /** The poll's own failure, after its retries: said quietly, never as the press's. */
   const [readError, setReadError] = useState<unknown>(null)
   const [readAt, setReadAt] = useState<Date | null>(null)
@@ -56,26 +57,27 @@ export function useJoin(joinId: string | null, pollMs = 2000) {
     return () => { window.clearInterval(poll); window.clearInterval(tick) }
   }, [joinId, ended, read, pollMs])
 
-  const act = (path: string, then: (answer: JoinView | undefined) => void) => {
+  const act = (path: string, title: string, then: (answer: JoinView | undefined) => void, body: object = {}) => {
     if (!joinId) return
     setBusy(true)
     setError(null)
-    api<JoinView | undefined>(`/joins/${joinId}/${path}`, { method: 'POST', body: {} })
+    api<JoinView | undefined>(`/joins/${joinId}/${path}`, { method: 'POST', body })
       .then(then)
       .catch((err: unknown) => {
         if (err instanceof ApiError && err.status === 404) setGone(true)
-        setError(err instanceof Error ? err.message : String(err))
+        setError(pressFailure(title, err, () => act(path, title, then, body)))
       })
       .finally(() => setBusy(false))
   }
 
-  const phase: JoinPhase | null = view || gone || refused ? joinPhase(gone ? null : view, now, refused) : null
+  const phase: JoinPhase | null = view || gone || refused ? joinPhase(gone ? null : view, now, refused, labels) : null
   const quiet = useBackgroundRead(backgroundQuery({ data: view ?? (joinId ? OPENED : undefined), error: readError, readAt: readAt ?? openedAt, refetch: () => { void read() } }), { what: 'The join', pollMs, because: becauseOf })
   return {
     view, phase, busy, error,
     /** The quiet nudge for the poll, for the meta line (the code and the steps stay on screen). */
     nudge: quiet.nudge,
-    confirm: () => act('confirm', answer => { if (answer) setView(answer) }),
-    refuse: () => act('refuse', () => setRefused(true)),
+    /** `siteName`: the site's own name, where the join brings a new one. */
+    confirm: (siteName?: string) => act('confirm', 'The machine was not confirmed', answer => { if (answer) setView(answer) }, siteName === undefined ? {} : { siteName }),
+    refuse: () => act('refuse', 'The machine was not refused', () => setRefused(true)),
   }
 }

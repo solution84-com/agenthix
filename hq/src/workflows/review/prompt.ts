@@ -4,7 +4,7 @@
  * the version alone — names of secrets and variables, never a value, since a version holds none and nothing here
  * reads the secret store — and the instruction says the data may address the model, and that it only advises.
  */
-import type { WorkflowCheckFlag, WorkflowVersionContent } from '@agenthix/core'
+import { environmentOfWorkflow, type WorkflowCheckFlag, type WorkflowVersionContent } from '@agenthix/core'
 import { textOf } from '../checks/code'
 import { diffVersions } from '../versionDiff'
 import { REVIEW_POINTS_MAX } from './types'
@@ -79,6 +79,7 @@ export function reviewRequest(input: ReviewInput): { system: string; prompt: str
     settings: {
       description: d.description,
       steps: d.steps.map((s, i) => ({ number: i + 1, name: s.name, run: s.run, secrets: s.secrets, timeoutSeconds: s.timeoutSeconds })),
+      environment: environmentOfWorkflow(d),
       variables: d.variables,
       parameters: d.parameters,
       hosts: d.hosts.map((h) => `${h.host}:${h.port}`),

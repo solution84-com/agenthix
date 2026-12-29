@@ -39,6 +39,9 @@ const logger = new Logger('HqConnection')
 
 type ConnectionState = 'disconnected' | 'connecting' | 'connected'
 
+/** The line to hq of a process for another machine of this Site (server/homes/): through the Site's own process. */
+export type HqCarrier = { state(): ConnectionState; sendEvent(event: SiteEventName, data: SiteEvents[SiteEventName]): void }
+
 class HqConnectionManager {
   private ws: WebSocket | null = null
   private content: ContentConnection | null = null
@@ -63,8 +66,30 @@ class HqConnectionManager {
   // The site's health, and the scheduled changes' notices from the host service, go to hq while the channel is open.
   private stopHealth: (() => void) | null = null
   private healthReporter: HealthReporter = send => startHealthReports(send)
+  private carrier: HqCarrier | null = null
+  // While an upgrade is on trial (server/trial.ts): hq is reached once, and the line is not kept.
+  private checking = false
+  private reachedHq = false
+
+  /** From here on hq is only reached once, to show that it can be: what it sends is not taken, and the line ends at once. */
+  onlyCheck(): void {
+    this.checking = true
+  }
+
+  /** From here on nothing is dialled: hq is reached through `carrier`, which says with `opened` when its line opens. */
+  carryBy(carrier: HqCarrier): { opened: () => void } {
+    this.carrier = carrier
+    return { opened: () => this.tellOpened() }
+  }
+
+  private tellOpened(): void {
+    for (const listener of this.openListeners) {
+      try { listener() } catch (err) { logger.error('open listener failed', err) }
+    }
+  }
 
   async start(): Promise<void> {
+    if (this.carrier || this.reachedHq) return
     this.terminated = false
     const record = await prisma.hqConnection.findFirst({
       where: { status: { in: ['ACTIVE', 'DEGRADED', 'PENDING', 'VERSION_MISMATCH'] } },
@@ -100,7 +125,7 @@ class HqConnectionManager {
     // the same check; this only slows the content connection (which it does
     // itself) and says so once.
     const contentUrl = resolveContentUrl(record.hqWsUrl)
-    if (contentUrl && !this.content) {
+    if (contentUrl && !this.content && !this.checking) {
       let lastContentStated: string | undefined | null = null
       this.content = new ContentConnection({
         url: contentUrl,
@@ -176,6 +201,12 @@ class HqConnectionManager {
       this.requiredProtocolVersion = null
       this.lastError = null
       this.problem = null
+      if (this.checking) {
+        this.reachedHq = true
+        logger.info(`Reached ${hqWsUrl}`)
+        this.stop()
+        return
+      }
       this.state = 'connected'
       this.reconnectDelay = RECONNECT_DELAY_MS
       this.armSilenceTimer(ws)
@@ -185,14 +216,13 @@ class HqConnectionManager {
       const stopHealth = this.healthReporter(health => this.sendEvent(SITE_HEALTH_EVENT, health))
       const stopRelay = startScheduledRelay(hostFigures, notice => this.sendEvent(SCHEDULED_CHANGE_EVENT, notice))
       this.stopHealth = () => { stopHealth(); stopRelay() }
-      for (const listener of this.openListeners) {
-        try { listener() } catch (err) { logger.error('open listener failed', err) }
-      }
+      this.tellOpened()
     })
 
     // hq pings on a schedule, so hearing nothing at all means the path is dead
     // even though this socket still reads as open.
     ws.on('message', (raw) => {
+      if (this.checking) return
       this.armSilenceTimer(ws)
       // A frame that is not a well-formed message of a type this protocol knows is dropped.
       const msg = parseConnectionMessage(raw.toString())
@@ -358,7 +388,8 @@ class HqConnectionManager {
   }
 
   connectionState(): ConnectionState {
-    return this.state
+    if (this.reachedHq) return 'connected'
+    return this.carrier?.state() ?? this.state
   }
 
   sendDetach(): void {
@@ -385,6 +416,7 @@ class HqConnectionManager {
    * best-effort posture just below.
    */
   sendEvent<E extends SiteEventName>(event: E, data: SiteEvents[E]): void {
+    if (this.carrier) return this.carrier.sendEvent(event, data)
     if (this.ws?.readyState !== WebSocket.OPEN || !this.siteId) {
       // Once per closed-channel period, not once per frame: a run
       // in progress while hq is unreachable can produce tens of thousands of

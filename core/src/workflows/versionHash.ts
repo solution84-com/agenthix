@@ -15,7 +15,9 @@
  * | list | `l`, the count as 8 bytes big-endian, each item |
  * | record | `r`, the count as 8 bytes big-endian, then each key (as text) and its value, keys in ascending order |
  *
- * The whole content is one record whose `format` is `workflow-version/1`. Sets — a step's secrets, the variables,
+ * The whole content is one record whose `format` is `workflow-version/1`, or `workflow-version/2` for a definition that
+ * names an environment, which is then in the record too: every version approved before there were environments keeps its
+ * hash, and a site that knows only the first form refuses the second. Sets — a step's secrets, the variables,
  * the hosts, the files, the GitHub secret names — are sorted; steps, parameters and a parameter's values keep their
  * order. Changing any of this changes every hash, so it is pinned by the test vectors beside it: a change to the
  * encoding is a new `format`, never an edit.
@@ -24,10 +26,11 @@ import { subtle } from '../host/crypto/webCrypto.js'
 import type { WorkflowDefinition, WorkflowParameter } from './definition.js'
 import { WORKFLOW_LIMITS as L } from './definition.js'
 import { formatWorkflowHost } from './hosts.js'
-import { validateStoredSecretName } from './names.js'
+import { DEFAULT_ENVIRONMENT, validateEnvironmentName, validateStoredSecretName } from './names.js'
 import { normaliseWorkflowPath } from './paths.js'
 
 export const WORKFLOW_VERSION_FORMAT = 'workflow-version/1'
+export const WORKFLOW_VERSION_FORMAT_ENVIRONMENT = 'workflow-version/2'
 export const EXECUTOR_IMAGE_DIGEST_RE = /^sha256:[0-9a-f]{64}$/
 
 export type WorkflowVersionFile = { path: string; bytes: Uint8Array; executable: boolean }
@@ -47,6 +50,13 @@ type Value = string | Uint8Array | number | boolean | null | Value[] | { [key: s
 export function checkVersionContent(c: WorkflowVersionContent): string[] {
   const problems: string[] = []
   if (!EXECUTOR_IMAGE_DIGEST_RE.test(c.executorImageDigest)) problems.push('The executor image digest is not sha256: and 64 hex digits.')
+  const environment = c.definition.environment
+  if (environment !== undefined) {
+    const v = validateEnvironmentName(environment)
+    if (!v.ok) problems.push(v.reason!)
+    // It would be the same workflow under two hashes.
+    else if (environment === DEFAULT_ENVIRONMENT) problems.push(`${DEFAULT_ENVIRONMENT} is what a workflow uses that names none.`)
+  }
   const paths = new Set<string>()
   let total = 0
   for (const f of c.files) {
@@ -83,7 +93,7 @@ export function encodeWorkflowVersion(c: WorkflowVersionContent): Uint8Array {
   const d = c.definition
   const sorted = (xs: string[]) => [...xs].sort(ascending)
   const value: Value = {
-    format: WORKFLOW_VERSION_FORMAT,
+    ...(d.environment === undefined ? { format: WORKFLOW_VERSION_FORMAT } : { format: WORKFLOW_VERSION_FORMAT_ENVIRONMENT, environment: d.environment }),
     name: d.name,
     description: d.description,
     steps: d.steps.map(s => ({ name: s.name, run: s.run, secrets: sorted(s.secrets), timeoutSeconds: s.timeoutSeconds })),

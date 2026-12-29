@@ -56,6 +56,25 @@ beforeEach(() => { sessionStorage.setItem('csrfToken', 'tok') })
 afterEach(() => { cleanup(); forgetStartedMoves(); vi.unstubAllGlobals(); forgetCsrfToken(); sessionStorage.clear(); window.history.replaceState(null, '', '/') })
 
 describe('Move site… to a machine already connected @SC-912', () => {
+  it('while a Computer runs there is refused until losing its work is ticked, and says which', async () => {
+    const requests = fakeServer({
+      [`GET /hosts/${FP}`]: { status: 200, body: { host: office } },
+      'GET /fleet': { status: 200, body: fleet },
+      [`GET /hosts/${FP}/computers`]: { status: 200, body: { command: { id: 'c1', state: 'done', problem: null, result: { ok: true, op: 'computers.read', result: { computers: [{ id: 'c1', project: 'Shop' }] } } } } },
+      [`POST /hosts/${FP}/move`]: { status: 201, body: arranging },
+      'GET /moves/m1': { status: 200, body: { move: arranging } },
+    })
+    openAt(`/sites/${FP}${panelAddress(FP, 'move')}`, 5)
+    fireEvent.click(await screen.findByRole('radio', { name: /^machine-b/ }))
+    fireEvent.click(screen.getByRole('radio', { name: /^Now/ }))
+    expect(await screen.findByText('Shop')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Do it now' }))
+    expect(requests.some(r => r.method === 'POST')).toBe(false)
+    fireEvent.click(await screen.findByRole('checkbox', { name: 'Move all the same, and lose that work', hidden: true }))
+    fireEvent.click(screen.getByRole('button', { name: 'Do it now', hidden: true }))
+    await waitFor(() => expect(requests.find(r => r.method === 'POST' && r.path === `/hosts/${FP}/move`)?.body).toEqual({ to: B, loseComputers: ['c1'] }))
+  })
+
   it('offers only connected machines with no site and no move, and sends the one chosen as `to`, with no code to show', async () => {
     const requests = fakeServer({
       [`GET /hosts/${FP}`]: { status: 200, body: { host: office } },

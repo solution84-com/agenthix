@@ -3,7 +3,7 @@
  * runner (@SC-325). The scaffold is AgentEngine.workspaceMounts.test.ts's,
  * shared through agentEngineMountsHarness.ts.
  */
-import { DEFAULT_RUN_LIMITS } from '@agenthix/core'
+import { CLUSTER_ENV, DEFAULT_RUN_LIMITS } from '@agenthix/core'
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 
 // assembleRunLaunch (runLaunch.ts) is real in this file — only AgentContainerManager
@@ -103,6 +103,7 @@ vi.mock('../../../server/storage/primaryLocationService', () => ({
 }))
 
 import { agentEngine } from '../AgentEngine'
+import { setHereForTests, type Here } from '../../cluster/here'
 import {
   AGENT_FIXTURE, CHAT_NO_WORKSPACE_SESSION_FIXTURE, DEFAULT_CLAIMS, TASK_SESSION_FIXTURE,
   chatDispatchContext, mockAgentRun, resetMountMocks, taskDispatchContext,
@@ -153,6 +154,22 @@ describe('AgentEngine — container mounts fail closed on the store @SC-322', ()
         }),
         expect.anything(),
       )
+    })
+
+    it('a run in a cluster is recorded with the machine it worked on', async () => {
+      vi.stubEnv(CLUSTER_ENV.machine, 'machine-1')
+      setHereForTests({ api: { call: async () => ({ spec: { nodeName: 'machine-2' } }) }, site: { machine: 'machine-1' } } as unknown as Here)
+      try {
+        primaryLocRef.current = { ownerType: 'user', ownerId: 'u1', workspaceId: null, taskId: null }
+        h.resolveAgentContext.mockResolvedValue({ agent: AGENT_FIXTURE, session: CHAT_NO_WORKSPACE_SESSION_FIXTURE })
+        h.mockPrisma.agentSession.findUnique.mockResolvedValue(CHAT_NO_WORKSPACE_SESSION_FIXTURE)
+        mockAgentRun({ taskId: null })
+        await agentEngine.run('run-1', { dispatchContext: chatDispatchContext(), capabilityJwt: 'jwt', runLimits: DEFAULT_RUN_LIMITS })
+        expect(h.mockPrisma.agentRun.update).toHaveBeenCalledWith({ where: { id: 'run-1' }, data: { machine: 'machine-2', awayFromHome: true } })
+      } finally {
+        setHereForTests(undefined)
+        vi.unstubAllEnvs()
+      }
     })
 
     it('a chat turn and a task run in one project mount the same set, in different containers (ADR-0074)', async () => {

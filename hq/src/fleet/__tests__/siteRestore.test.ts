@@ -27,7 +27,7 @@ function deps(): SiteRestoreDeps {
     commit: async p => {
       committed.push(p)
       if (p.expectedHash !== site.credentialHash) return { ok: false, reason: 'changed' }
-      site = { ...site, credentialHash: p.newHash, relayHostId: p.hostId, label: p.label }
+      site = { ...site, credentialHash: p.newHash, relayHostId: p.hostId }
       joins.delete(p.hostId)
       return { ok: true }
     },
@@ -51,11 +51,11 @@ beforeEach(() => {
 })
 
 describe('renewing a restored site’s credential @SC-928', () => {
-  it('renews from the backup’s credential on the machine confirmed to restore it, and moves the site there, named after it', async () => {
+  it('renews from the backup’s credential on the machine confirmed to restore it, and moves the site there, its name kept', async () => {
     expect(await renew(BACKUP, 'hmc_new', { check: true })).toEqual({ status: 200, body: { executionSiteId: 'es-1', siteName: 'office-server' } })
     expect(committed).toEqual([])
-    expect(await renew(BACKUP, 'hmc_new', { credentialHash: hash(NEW) })).toEqual({ status: 200, body: { executionSiteId: 'es-1', siteName: 'new-server' } })
-    expect(site).toMatchObject({ credentialHash: hash(NEW), relayHostId: 'h-new', label: 'new-server' })
+    expect(await renew(BACKUP, 'hmc_new', { credentialHash: hash(NEW) })).toEqual({ status: 200, body: { executionSiteId: 'es-1', siteName: 'office-server' } })
+    expect(site).toMatchObject({ credentialHash: hash(NEW), relayHostId: 'h-new', label: 'office-server' })
     expect(closed).toEqual(['site-uuid'])
     expect(announced).toEqual([{ label: 'office-server', machine: 'new-server' }])
   })
@@ -100,7 +100,7 @@ describe('renewing a restored site’s credential @SC-928', () => {
 
   it('answers again, changing nothing, to the new credential after a lost answer', async () => {
     await renew(BACKUP, 'hmc_new', { credentialHash: hash(NEW) })
-    expect(await renew(NEW, 'hmc_new', { credentialHash: hash(NEW) })).toEqual({ status: 200, body: { executionSiteId: 'es-1', siteName: 'new-server' } })
+    expect(await renew(NEW, 'hmc_new', { credentialHash: hash(NEW) })).toEqual({ status: 200, body: { executionSiteId: 'es-1', siteName: 'office-server' } })
     expect(await renew(NEW, 'hmc_old', { credentialHash: hash(NEW) })).toMatchObject({ status: 409 })
     expect(committed).toHaveLength(1)
     expect(announced).toHaveLength(1)

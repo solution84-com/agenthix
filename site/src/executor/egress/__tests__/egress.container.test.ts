@@ -19,6 +19,7 @@ const IMAGE = process.env.EXECUTOR_TEST_IMAGE ?? 'imgtest/executor:dev'
 process.env.EXECUTOR_IMAGE = IMAGE
 const HAVE_IMAGE = spawnSync('docker', ['image', 'inspect', IMAGE], { encoding: 'utf8' }).status === 0
 
+import { onceNetworkArgs } from '../../../agents/runtime/containers/dockerOnceArgs'
 import type { RunNetwork } from '../../seams'
 import { startRunNetwork, sweepEgress } from '../runNetwork'
 
@@ -54,7 +55,7 @@ function step(network: RunNetwork, script: string, extra: string[] = []): string
   const r = sh('docker', [
     'run', '--rm', '--name', 'wf-lane-2c-step', '--memory', '512m', '--cpus', '1',
     '--user', '1001:1001', '--cap-drop', 'ALL', '--security-opt', 'no-new-privileges', ...extra,
-    ...network.dockerArgs, IMAGE, 'bash', '-c', script,
+    ...onceNetworkArgs(network.reach, 'wf-lane-2c-step'), IMAGE, 'bash', '-c', script,
   ])
   return r.stdout + r.stderr
 }
@@ -128,7 +129,8 @@ describe.skipIf(!HAVE_IMAGE)('the egress proxy, in containers @SC-1349', () => {
   it('is out of reach of a container on any other network, an agent\'s for one', async () => {
     const network = await startRunNetwork('c2', [{ host: 'app.test', port: 8080 }], { egressNetwork: UPSTREAM_NET, upstreamDns: [FIXTURE_IP] })
     try {
-      const internalIp = network.dockerArgs[network.dockerArgs.indexOf('--dns') + 1]!
+      if (network.reach.kind !== 'proxied') throw new Error('no proxy')
+      const internalIp = network.reach.proxy
       const egressIp = sh('docker', ['inspect', '--format', `{{(index .NetworkSettings.Networks "${UPSTREAM_NET}").IPAddress}}`, proxyName('c2')]).stdout.trim()
       expect(egressIp).toMatch(/^10\.211\.250\./)
       const probe = (net: string) => sh('docker', ['run', '--rm', '--name', 'wf-lane-2c-agent', '--memory', '512m', '--cpus', '1', '--network', net, IMAGE,
@@ -147,7 +149,7 @@ describe.skipIf(!HAVE_IMAGE)('the egress proxy, in containers @SC-1349', () => {
 
   it('gives a step without hosts no network at all', async () => {
     const network = await startRunNetwork('c3', [])
-    expect(network.dockerArgs).toEqual(['--network', 'none'])
+    expect(onceNetworkArgs(network.reach, 'step')).toEqual(['--network', 'none'])
     const out = step(network, `ip route; echo "routes-end"; curl -sS --max-time 5 http://${FIXTURE_IP}:8080/; echo "curl=$?"; nslookup app.test; echo "dns=$?"`)
     expect(out).toMatch(/^routes-end$/m)
     expect(out.split('routes-end')[0]!.trim()).toBe('')

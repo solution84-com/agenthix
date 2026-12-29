@@ -50,7 +50,7 @@ async function openedProject(project: OpenedRow, seesWork: boolean, readerId: st
   return { ...readsItsWork(seesWork), ...projectDetail(project, {
     tasks: seesWork ? await withLatestResults(await withDisplayReasons(project.tasks)) : project.tasks,
     pointers: await shownPointers(project.tasks, readerId),
-    executionSite: seesWork ? projectSiteAsShown(project.executionSite) : null,
+    executionSite: seesWork ? await projectSiteAsShown(project.executionSite, project.id, readerId) : null,
     lead: await projectLeadOf(project),
   }, seesWork) }
 }

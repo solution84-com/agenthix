@@ -19,6 +19,7 @@ const placeFor = vi.hoisted(() => vi.fn(async (_c: unknown, asker: string | null
 vi.mock('../turnPlace', () => ({ turnPlaceFor: placeFor }))
 vi.mock('../../../agents/overrides/agentOverrideService', () => ({ runPermissions: async () => ({}) }))
 vi.mock('../../../agents/permissions/effectivePermissions', () => ({ capabilityPermissions: () => ({ tools: [] }) }))
+vi.mock('../../../computers/settings', () => ({ withheldComputerTools: async () => [] }))
 vi.mock('../../../projects/membership', () => ({ projectStanding: async () => 'member' }))
 
 import { mintTurnCapability } from '../mintTurnCapability'

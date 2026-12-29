@@ -80,14 +80,15 @@ export type CopyCommit =
 
 /**
  * Commits everything changed in a copy onto its branch. Not made when nothing had changed, or when a merge from
- * `main` under way still has files with conflict markers (`clashesLeft`).
+ * `main` under way still has files with conflict markers (`clashesLeft`). `alone`: no run
+ * works in the copy now, so a lock file there is one a killed Git command left.
  */
 export async function commitInCopy(
-  p: Placed, copyId: string, branch: string, message: string, author: GitPerson, method: string,
+  p: Placed, copyId: string, branch: string, message: string, author: GitPerson, method: string, alone = false,
 ): Promise<CopyCommit> {
   const answer = await helperCall(
     { workspaceId: p.ref.workspaceId, ws: { dir: p.ws, readOnly: true }, copy: copyOf(p, copyId, false), network: false, timeoutMs: budget },
-    { op: 'commit', branch, message, author, at: new Date().toISOString() }, method, p.ref,
+    { op: 'commit', alone, branch, message, author, at: new Date().toISOString() }, method, p.ref,
   )
   if (Array.isArray(answer.clashesLeft)) return { made: false, clashesLeft: answer.clashesLeft.map(String) }
   return answer.nothing ? { made: false, clashesLeft: null } : { made: true, commit: String(answer.commit), files: Number(answer.files) }

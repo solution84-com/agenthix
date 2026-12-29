@@ -48,9 +48,9 @@ your account yet: ask whoever gave it.
 
 ## Your first visit
 
-![The Fleet Console's Dashboard, with HQ at the centre and each site by its machine's name, with its state](https://github.com/solution84-com/agenthix/releases/download/v0.2.0-rc.1/console-dashboard.png)
+![The Fleet Console's Dashboard, with HQ at the centre and each site by its name, with its state](https://github.com/solution84-com/agenthix/releases/download/v0.2.0-rc.1/console-dashboard.png)
 
-1. **Read the Dashboard.** It opens with HQ, then **The fleet**: each site by its machine's name, with its state in
+1. **Read the Dashboard.** It opens with HQ, then **The fleet**: each site by its name, with its state in
    words, such as **Healthy**, **Needs attention** or **Not answering**. Its first line says how many sites there are,
    and whether anything needs you. Anything that does is listed under it, in **Needs you**, each with a button to open
    it. Below are the totals: **Agents running**, **Next maintenance**, **Backups**, and how many machines keep

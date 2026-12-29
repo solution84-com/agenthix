@@ -21,7 +21,7 @@ afterEach(() => m.cleanup())
 describe('a nightly backup that finds the machine held', () => {
   it.each(['move', 'erase', 'version upgrade', 'restore'])('by the %s, backs up as soon as it is free, the same night', async holder => {
     const change = gate()
-    const held = hold(holder, change)
+    const held = hold(m.ctx, holder, change)
     at(new Date(2026, 9, 13, 2, 0))
     expect(await nightlyTick(m.ctx)).toBe(false)
     // Not tried yet, and nothing logged as failed: it waits for the machine.
@@ -39,7 +39,7 @@ describe('a nightly backup that finds the machine held', () => {
 
   it('records the night as skipped, with why, in the backup log when it is still held once the night is lost', async () => {
     const change = gate()
-    const held = hold('move', change)
+    const held = hold(m.ctx, 'move', change)
     at(new Date(2026, 9, 13, 2, 0))
     expect(await nightlyTick(m.ctx)).toBe(false)
     // The next night is due within six hours: this one is not caught up any more.

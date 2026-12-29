@@ -1,0 +1,8 @@
+#!/bin/bash
+# Says on the console that the system is up, and what work finds there: the Site keeps the console, so a Computer that
+# never says it can be looked into.
+for _ in $(seq 60); do
+  address=$(ip -4 -o route show default) && [ -n "$address" ] && network=yes && break
+  sleep 1
+done
+echo "The Computer is ready: git $(git --version | cut -d' ' -f3), node $(node --version), network ${network:-no}"

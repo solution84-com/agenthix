@@ -29,6 +29,8 @@ export type JoinPurpose =
   | { kind: 'moveSite'; siteId: string }
   | { kind: 'moveHq' }
   | { kind: 'restoreSite'; siteId: string }
+  /** Another machine for a site that runs on several (cluster.ts). `first`: the fingerprint of the site's first one. */
+  | { kind: 'addMachine'; first: string }
 
 /** The backup a machine that joins to restore a lost site says it restores: under its binding, so hq cannot alter it. */
 export type JoinRestoreClaim = { siteName: string; takenAt: string }
@@ -173,7 +175,15 @@ export type HandedOverHost = {
   hqMachine?: boolean
   /** Whether the fleet admins are told when it stops answering; absent is yes. */
   notifyIfSilent?: boolean
+  /** A further machine of a site: the fingerprint of the site's first one, the id it was let in with, and its own name in the cluster, null while the site has not said it. */
+  memberOf?: SiteMembership
+  /** On a site's first machine: the addresses of all the site's machines. */
+  machines?: string[]
+  /** The fleet admin whose word last changed `machines`. */
+  machinesBy?: { userId: string; name: string }
 }
+
+export type SiteMembership = { first: string; id: string; node: string | null }
 
 const B64URL_KEY = /^[A-Za-z0-9_-]{43}$/
 const SIG = /^[A-Za-z0-9_-]{86}$/

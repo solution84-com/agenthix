@@ -8,7 +8,7 @@ import { installed, type Context } from '../service/context'
 import { Refusal } from '../owner/results'
 import { cmd } from '../cli/words'
 import { installationOf } from '../state/installation'
-import { composeFiles } from './rollback'
+import { composeFiles } from '../compose/running'
 import type { Target } from './rules'
 
 const NOTHING = 'Nothing was changed.'

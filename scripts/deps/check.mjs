@@ -35,7 +35,7 @@ const EXACT = /^v?\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/
 const readJson = file => JSON.parse(fs.readFileSync(file, 'utf8'))
 const rel = (root, file) => path.relative(root, file) || '.'
 
-/** Every directory with a package.json: the root, each top-level module, the cross-app suite and site's OpenCode plugin. */
+/** Every directory with a package.json: the root, each top-level module, the cross-app and cluster suites and site's OpenCode plugin. */
 function modulesOf(root) {
   const dirs = [root]
   for (const d of fs.readdirSync(root, { withFileTypes: true })) {
@@ -43,7 +43,7 @@ function modulesOf(root) {
       dirs.push(path.join(root, d.name))
     }
   }
-  for (const nested of [['tests', 'cross-app'], ['site', 'opencode-plugin']]) {
+  for (const nested of [['tests', 'cross-app'], ['tests', 'cluster'], ['site', 'opencode-plugin']]) {
     const dir = path.join(root, ...nested)
     if (fs.existsSync(path.join(dir, 'package.json'))) dirs.push(dir)
   }

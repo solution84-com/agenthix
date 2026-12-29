@@ -5,6 +5,7 @@
  * or it is deleted. One sweep works out the whole state each hour, so a missed change never leaves a notice stuck.
  */
 import { prisma } from 'wasp/server'
+import { DEFAULT_ENVIRONMENT } from '@agenthix/core'
 import { clearPersistentNotification, raisePersistentNotification } from '../notifications/persistent'
 import { SECRET_ROTATION_NOTIFICATION } from '../notifications/notificationKinds'
 import { Logger } from '../server/utils/logger'
@@ -43,12 +44,14 @@ async function secretsPageUrl(s: DueRotation): Promise<string> {
   return project.personalSpace ? '/space/secrets' : `/projects/${project.key}/secrets`
 }
 
-export function rotationNotice(s: Pick<DueRotation, 'name' | 'rotateBy'>, state: Exclude<RotationState, 'none'>, url: string) {
+export function rotationNotice(s: Pick<DueRotation, 'name' | 'rotateBy'> & { place?: DueRotation['place'] }, state: Exclude<RotationState, 'none'>, url: string) {
+  // Default goes without saying: it is all that most places have.
+  const named = s.place?.environment && s.place.environment !== DEFAULT_ENVIRONMENT ? `${s.name} (${s.place.environment})` : s.name
   return {
     type: SECRET_ROTATION_NOTIFICATION,
     title: state === 'overdue'
-      ? `${s.name} is overdue to be replaced`
-      : `${s.name} is due to be replaced by ${dateWords(s.rotateBy)}`,
+      ? `${named} is overdue to be replaced`
+      : `${named} is due to be replaced by ${dateWords(s.rotateBy)}`,
     body: 'Get a new value from where it is issued, then replace the secret here. Runs use the new value from the next one.',
     actionLabel: 'Open secrets',
     actionUrl: url,

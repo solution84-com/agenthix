@@ -6,8 +6,8 @@ export const OWN_RUN: ReadonlySet<string> = new Set([
   'artefact_copy', 'artefact_delete', 'artefact_list', 'artefact_new', 'artefact_open', 'artefact_show',
   'list_artefacts', 'read_artefact', 'publish_artefact', 'read_status', 'write_status',
   'comments_list', 'comments_reply', 'commit', 'delete_knowledge', 'edit_knowledge', 'list_apps',
-  'list_workflows', 'merge_into_main', 'propose_skill', 'propose_workflow', 'read_knowledge',
-  'reload_view', 'run_workflow', 'search_knowledge', 'set_auto_reload', 'start_app', 'stop_app',
+  'computer_in_use', 'list_computers', 'list_workflows', 'merge_into_main', 'propose_skill', 'preview_computer_app', 'propose_workflow', 'read_knowledge',
+  'release_computer', 'reload_view', 'run_workflow', 'search_knowledge', 'set_auto_reload', 'start_app', 'start_computer', 'stop_app',
   'update_from_main', 'workflow_run', 'write_knowledge',
 ])
 

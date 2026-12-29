@@ -109,7 +109,7 @@ async function namedPlaces(conversationId: string, own: Place | null, others: Pl
 /** The conversation's open branches in its places, with their workspaces' names; one whose workspace cannot be found is left out. */
 async function conversationBranches(conversationId: string, places: readonly Place[]): Promise<ConversationBranch[]> {
   const rows = await prisma.workspaceBranch.findMany({
-    where: { conversationId, state: 'OPEN' }, select: { name: true, workspaceId: true }, orderBy: { createdAt: 'asc' },
+    where: { conversationId, state: 'OPEN', fromComputer: false }, select: { name: true, workspaceId: true }, orderBy: { createdAt: 'asc' },
   })
   const found = await Promise.all(rows.map(async r => {
     const ws = await locateWorkspace(r.workspaceId).catch(() => null)

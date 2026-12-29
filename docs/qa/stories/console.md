@@ -1,7 +1,7 @@
 ---
 name: User Stories — Fleet Console
 description: Business-level requirements for the Fleet Console (console/ and console-web/) — what a fleet admin needs to look after the machines Agenthix runs on. Written for business readers.
-updated: 2026-11-03
+updated: 2026-12-24
 ---
 
 # User Stories — the Fleet Console (`console/`, `console-web/`)
@@ -253,3 +253,30 @@ As a fleet admin, I want the Fleet Console to show a feature's section only whil
 **Acceptance criteria:**
 - AC-429a: a flagged feature's section is drawn only once HQ says its feature is on, and left out when HQ is not asked, does not answer or refuses.
 - AC-429b: the Fleet Console refuses that section's routes while the feature is off, saying it is not available and that nothing was changed, and does nothing for them.
+
+## A site on several machines (added 2026-12-24)
+
+Written on 2026-12-24 at the close of the unit *a site on several machines, and Computers*, from the finished code.
+
+### US-556 — Give a site more machines
+
+As a fleet admin, I want to add a Linux machine to a site I already have, so that its agents have more room while everyone else still sees one site.
+
+**Acceptance criteria:**
+- AC-556a: I add a machine from the site's page with a one-time code and a fingerprint I compare; when it can't join I am told why and the site is as it was.
+- AC-556b: the site's page lists its machines with their health, what each has left and whether it can run Computers, and the site needs attention when any of them does.
+- AC-556c: I take a machine out; its projects move first, and it stays, with the reason, when they can't.
+- AC-556d: I give a site a name of its own, and it keeps that name when it moves or is restored.
+- AC-556e: a site that runs in Docker, as on a Mac, is offered no other machine, and says why.
+- AC-556f: the work on a machine's Computers is saved before the machine goes; when it can't be, the machine stays and says whose it is, and I choose whether to lose it.
+- AC-556g: a project is locked only for the last part of its move, with a new backup taken first, and its members see why its runs wait and that they start again by themselves.
+
+### US-557 — Get back what a lost machine kept
+
+As a fleet admin, I want each machine of a site backed up every hour on another one, so that losing a machine costs an hour's work at most and I can bring its projects back without it.
+
+**Acceptance criteria:**
+- AC-557a: the site's page says when each machine was last backed up and on which machine, and why one was not.
+- AC-557b: when a machine is lost, its projects are listed with their last backup and where they would go; I restore them all or one, or wait for the machine.
+- AC-557c: a project that could not be restored says why, and the others are restored all the same.
+- AC-557d: a project whose hourly backups keep failing is named, with the file that can't be read.

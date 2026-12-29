@@ -21,8 +21,12 @@ import { frontDoorOff, frontDoorSettings } from '../frontDoor/frontDoor'
 import { frontDoorProject } from '../frontDoor/config'
 import { EndedPartway, endChangesOfWhatIsGone } from '../scheduled/scheduler'
 import { eraseCompleted, purgeAfterOf, putInBin, unfinishedErase, type BinEntry } from './bin'
-import { forgetSuspended } from './suspend'
+import { forgetSuspended, suspended } from './suspend'
 import { waitForSiteToTellHq } from './siteTold'
+import { endComputers, refuseWhileComputersRun } from './runningComputers'
+import { deleteSiteFolder } from './siteFolder'
+import { readPin } from '../link/pin'
+import { installationOf } from '../state/installation'
 
 export type EraseOutcome = {
   entry: BinEntry
@@ -39,6 +43,11 @@ export function addressProblem(typed: string, address: string): string | null {
 
 export function eraseCheck(ctx: Context, request: EraseRequest): void {
   const { hq, site } = installed(ctx)
+  // The others would be left in a cluster with no site. Only a Fleet Console can take them out, so without one it goes on.
+  const others = installationOf(ctx.state).cluster?.others?.length ?? 0
+  if (others && readPin(ctx.state)) {
+    throw new Refusal('conflict', `Not erased: ${others === 1 ? 'another machine is' : `${others} other machines are`} part of the site on ${ctx.machine.name}. Remove ${others === 1 ? 'it' : 'them'} from the site first, in the Fleet Console. Nothing changed.`)
+  }
   if (request.target === 'hq') {
     if (!hq) throw new Refusal('not_installed', `No HQ here: ${ctx.machine.name} runs no HQ, so there is no HQ to erase.`)
     const problem = addressProblem(request.confirmAddress, hq.settings.address)
@@ -78,15 +87,25 @@ async function finalBackup(ctx: Context): Promise<{ name: string; inLocation: bo
   }
 }
 
-/** Removes the running data, adding to `gone` what is removed as each step ends. */
-async function removeRunningData(ctx: Context, gone: string[]): Promise<void> {
+/** As it was before the erase, which did not happen; what was suspended stays so. */
+async function startAgain(ctx: Context): Promise<void> {
   const { hq, site } = installed(ctx)
+  const off = suspended(ctx)
+  if (hq && !off.hq) await ctx.docker.composeUp(hq.project, hq.file).catch(() => {})
+  if (site && !off.site && !off.hq) await ctx.docker.composeUp(site.project, site.file).catch(() => {})
+}
+
+/** Removes the running data, adding to `gone` what is removed as each step ends. */
+async function removeRunningData(ctx: Context, gone: string[]): Promise<string | null> {
+  const { hq, site } = installed(ctx)
+  let computersLeft: string | null = null
   if (site) {
     await ctx.docker.composeDownWithVolumes(site.project, site.file)
     gone.push("the site's containers and database")
     // The agents are a group of their own, which the site's project never removes.
     await ctx.docker.removeGroup(ctx.names.agentsProject)
     gone.push("the agents' containers")
+    computersLeft = await endComputers(ctx)
   }
   if (hq) {
     // The front door serves HQ's address only, so it goes with HQ; its certificates are not kept.
@@ -100,9 +119,14 @@ async function removeRunningData(ctx: Context, gone: string[]): Promise<void> {
     gone.push("HQ's containers and database")
   }
   // The site's workspaces are a folder in the state folder; the settings and secrets go with them.
-  for (const part of hq ? ['site', 'hq', 'front-door'] : ['site']) fs.rmSync(ctx.state.path(part), { recursive: true, force: true })
+  deleteSiteFolder(ctx)
+  if (hq) {
+    fs.rmSync(ctx.state.path('hq'), { recursive: true, force: true })
+    fs.rmSync(ctx.state.path('front-door'), { recursive: true, force: true })
+  }
   fs.rmSync(ctx.state.path('secrets.json'), { force: true })
   forgetSuspended(ctx)
+  return computersLeft
 }
 
 function stoppedPartway(target: EraseRequest['target'], entry: BinEntry, gone: string[], err: unknown): EndedPartway {
@@ -133,15 +157,25 @@ export function eraseRun(
     progress(holder ? { event: 'step', step: `Waiting for the ${holder} to finish` } : { event: 'stepDone', outcome: 'done' })
     return waiting(holder)
   }
+  const stop = () => step(progress, request.target === 'hq' ? 'Stopping HQ and its site' : 'Stopping the site', async () => {
+    const { hq, site } = installed(ctx)
+    if (site) await ctx.docker.composeStop(site.project, site.file)
+    if (hq) await ctx.docker.composeStop(hq.project, hq.file)
+  })
   return exclusiveWhenFree(ctx, 'erase', async () => {
     eraseCheck(ctx, request)
+    await refuseWhileComputersRun(ctx, request, 'erased')
     const since = ctx.now()
     const { hq, site } = installed(ctx)
     const installedAt = installed(ctx)[request.target]?.settings.installedAt
     // An erase of this install that stopped partway already took the final backup, before anything was removed; one
     // taken now would hold what is left.
     let entry = unfinishedErase(ctx, request.target, installedAt)
+    const finishing = entry !== null
+    let hqTold: boolean | null = null
+    const tellHq = async () => { if (request.target === 'site') hqTold = await waitForSiteToTellHq(ctx, since) }
     if (entry) {
+      await tellHq()
       progress({ event: 'step', step: 'Finishing the erase that stopped partway' })
       progress({ event: 'stepDone', outcome: 'its final backup is kept' })
     } else {
@@ -150,6 +184,15 @@ export function eraseRun(
       const final = await step(progress, 'Taking the final sealed backup', () => finalBackup(ctx), f => `done (${size(f.sizeBytes)})`)
       const onMachine = (await store.list()).map(b => b.name)
       const copies = location ? await locationCopies(ctx, location.path, onMachine) : null
+      await tellHq()
+      try {
+        await stop()
+        // Stopped, the site starts no Computer: one that began since the first look is found here, with nothing removed yet.
+        await refuseWhileComputersRun(ctx, request, 'erased')
+      } catch (err) {
+        await startAgain(ctx)
+        throw err instanceof Refusal ? err : new Refusal('failed', `Not erased: ${err instanceof Error ? err.message : String(err)} Nothing was removed.`)
+      }
       const erasedAt = ctx.now()
       entry = putInBin(ctx, {
         target: request.target,
@@ -163,14 +206,10 @@ export function eraseRun(
         complete: false,
       }, onMachine)
     }
-    const hqTold = request.target === 'site' ? await waitForSiteToTellHq(ctx, since) : null
     const gone: string[] = []
     try {
-      await step(progress, request.target === 'hq' ? 'Stopping HQ and its site' : 'Stopping the site', async () => {
-        if (site) await ctx.docker.composeStop(site.project, site.file)
-        if (hq) await ctx.docker.composeStop(hq.project, hq.file)
-      })
-      await step(progress, 'Removing the running data', () => removeRunningData(ctx, gone))
+      if (finishing) await stop()
+      await step(progress, 'Removing the running data', () => removeRunningData(ctx, gone), left => (left ? `done, but ${left}` : 'done'))
     } catch (err) {
       throw stoppedPartway(request.target, entry, gone, err)
     }

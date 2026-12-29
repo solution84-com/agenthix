@@ -4,19 +4,22 @@
  * - **Written once, never shown.** A value is typed or uploaded, encrypted at once (AES-256-GCM under
  *   `SECRETS_MASTER_KEY`, bound to the secret's id and its place, S1) and never returned: not to a page, an operation,
  *   a log or a refusal. It can only be replaced.
- * - **Read only for a run.** `valuesForRun` is the one reader, for the run of an approved version that names the
- *   secrets; nothing else here decrypts.
+ * - **Read only for a run.** `valuesForRun` reads for the run of an approved version that names the secrets, from the
+ *   one environment that version uses. `valuesToMask` reads all of the place's, to hide them in that run's output.
+ *   `environmentForComputer` reads a whole one, only where a project admin said Computers may have it. Nothing else here
+ *   decrypts.
  * - **Every use is recorded** (S8): set, replaced, deleted, and each run given it or that printed it, with who and
  *   when, never the value.
  *
  * Variables live beside it in `variables.ts`, re-exported here so the library has one module to ask.
  */
 import { randomUUID } from 'node:crypto'
-import { INTEGRATION_SECRET_NAMES } from '@agenthix/core'
+import { INTEGRATION_SECRET_NAMES, type ComputerEnvironment } from '@agenthix/core'
 import { decryptBytesBound, encryptBytesBound } from '../server/crypto/secretCrypto'
 import { requireAdministerPlace } from './access'
 import { secretsDb, type SecretMeta, type SecretRecordRow } from './db'
-import { secretAssociatedData, type Place } from './place'
+import { environmentOf, ofLabel, secretAssociatedData, type Place, type Shelf } from './place'
+import { environmentsForComputers, requireEnvironment } from './environments'
 import { refuse } from './refusal'
 import { clearRotationNotice } from './rotation'
 import { checkDescription, checkSecretName, secretValueBytes, type SecretDescription, type SecretValueInput } from './rules'
@@ -36,15 +39,16 @@ function record(name: string, secretId: string | null, action: SecretRecordRow['
   return { secretName: name, secretId, action, byUserId, runId, at }
 }
 
-async function existing(place: Place, name: string): Promise<SecretMeta> {
+async function existing(place: Shelf, name: string): Promise<SecretMeta> {
   const row = await secretsDb().secretByName(place, name)
-  if (!row) refuse('not_found', `This place has no secret ${name}: it may have been deleted. Reload the page.`)
+  if (!row) refuse('not_found', `The environment ${environmentOf(place)} has no secret ${name}: it may have been deleted. Reload the page.`)
   return row
 }
 
-export async function addSecret(place: Place, byUserId: string, input: NewSecretInput): Promise<SecretMeta> {
+export async function addSecret(place: Shelf, byUserId: string, input: NewSecretInput): Promise<SecretMeta> {
   await requireAdministerPlace(place, byUserId, 'Adding a secret')
   checkSecretName(input.name)
+  await requireEnvironment(place)
   const desc = checkDescription(input)
   const now = new Date()
   checkRotateBy(desc.rotateBy, now)
@@ -54,13 +58,13 @@ export async function addSecret(place: Place, byUserId: string, input: NewSecret
   bytes.fill(0)
   const created = await secretsDb().createSecret(place, { id, name: input.name, kind, ...desc, createdById: byUserId, ciphertext },
     record(input.name, id, 'SET', byUserId, now))
-  if (!created) refuse('exists', `This place already has a secret ${input.name}: replace it, or choose another name.`)
+  if (!created) refuse('exists', `The environment ${environmentOf(place)} already has a secret ${input.name}: replace it, or choose another name.`)
   return existing(place, input.name)
 }
 
 /** A new value under the same name, description and record; the next run uses it. Its rotate-by date starts again. */
 export async function replaceSecret(
-  place: Place, byUserId: string, name: string, value: SecretValueInput, rotateBy: Date | null = null,
+  place: Shelf, byUserId: string, name: string, value: SecretValueInput, rotateBy: Date | null = null,
 ): Promise<SecretMeta> {
   await requireAdministerPlace(place, byUserId, 'Replacing a secret')
   const row = await existing(place, name)
@@ -81,7 +85,7 @@ export async function replaceSecret(
  * What it is, who issues it, where to renew it and when to rotate it: the value is untouched. A field left out keeps
  * what the secret has; only one sent empty (or a `rotateBy` of null) clears it.
  */
-export async function describeSecret(place: Place, byUserId: string, name: string, d: Partial<SecretDescription>): Promise<SecretMeta> {
+export async function describeSecret(place: Shelf, byUserId: string, name: string, d: Partial<SecretDescription>): Promise<SecretMeta> {
   await requireAdministerPlace(place, byUserId, 'Changing a secret’s description')
   const row = await existing(place, name)
   const desc = checkDescription({
@@ -97,7 +101,7 @@ export async function describeSecret(place: Place, byUserId: string, name: strin
 }
 
 /** Refused while a switched-on workflow's approved version names it; the refusal names those workflows. */
-export async function deleteSecret(place: Place, byUserId: string, name: string): Promise<void> {
+export async function deleteSecret(place: Shelf, byUserId: string, name: string): Promise<void> {
   await requireAdministerPlace(place, byUserId, 'Deleting a secret')
   const row = await existing(place, name)
   await refuseDeleteWhileUsed(place, 'secret', name)
@@ -106,16 +110,16 @@ export async function deleteSecret(place: Place, byUserId: string, name: string)
 }
 
 /** The place's secrets as people see them: never a value. Callers check who may read. */
-export function listSecrets(place: Place): Promise<SecretMeta[]> {
+export function listSecrets(place: Shelf): Promise<SecretMeta[]> {
   return secretsDb().secrets(place)
 }
 
-export function secretHistory(place: Place, name: string): Promise<SecretRecordRow[]> {
+export function secretHistory(place: Shelf, name: string): Promise<SecretRecordRow[]> {
   return secretsDb().records(place, name)
 }
 
 /** For the library: the names a proposal may give a step (3b). */
-export function listPlaceSecretNames(place: Place): Promise<string[]> {
+export function listPlaceSecretNames(place: Shelf): Promise<string[]> {
   return secretsDb().secretNames(place)
 }
 
@@ -125,13 +129,13 @@ export function listPlaceSecretNames(place: Place): Promise<string[]> {
  * and is skipped: the run mints it. A stored name the place lacks, or a value that will not decrypt under its own
  * row and place, refuses the run without saying anything about the value.
  */
-export async function valuesForRun(place: Place, names: readonly string[]): Promise<Map<string, Buffer>> {
+export async function valuesForRun(place: Shelf, names: readonly string[]): Promise<Map<string, Buffer>> {
   const wanted = [...new Set(names)].filter(n => !isIntegrationName(n))
   if (wanted.length === 0) return new Map()
   const rows = await secretsDb().sealed(place, wanted)
   const missing = wanted.filter(n => !rows.some(r => r.name === n))
   if (missing.length) {
-    refuse('not_found', `This place has no secret ${missing.join(', ')}: an administrator of the place adds it, then the run is started again.`)
+    refuse('not_found', `The environment ${environmentOf(place)} has no secret ${missing.join(', ')}: an administrator of the place adds it, then the run is started again.`)
   }
   const out = new Map<string, Buffer>()
   for (const r of rows) {
@@ -145,19 +149,59 @@ export async function valuesForRun(place: Place, names: readonly string[]): Prom
   return out
 }
 
+/**
+ * Every value of the place, of all its environments, so that a run's output shows none of them: the other reader, for
+ * masking alone. Names repeat across environments. One that can't be read is left out: nothing was given it.
+ */
+export async function valuesToMask(place: Place): Promise<{ name: string; environment: string; value: Buffer }[]> {
+  return (await secretsDb().allSealed(place)).flatMap((r) => {
+    try {
+      return [{ name: r.name, environment: r.environment, value: decryptBytesBound(r.ciphertext, secretAssociatedData(r.id, { ...place, environment: r.environment })) }]
+    } catch {
+      return []
+    }
+  })
+}
+
+/**
+ * All that a project's Computer is given: the third reader. Whether that environment is one its Computers may have is
+ * asked here, as it is read, so that nothing which starts a Computer can get another. Null when it is not, or no more.
+ */
+export async function environmentForComputer(projectId: string, environment: string, forUserId: string): Promise<ComputerEnvironment | null> {
+  const shelf: Shelf = { type: 'project', id: projectId, environment }
+  if (!(await environmentsForComputers(shelf)).includes(environment)) return null
+  const [rows, metas, variables] = await Promise.all([
+    secretsDb().allSealed(shelf).then(all => all.filter(r => r.environment === environment)), secretsDb().secrets(shelf), secretsDb().variables(shelf),
+  ])
+  const secrets = rows.flatMap((r) => {
+    try {
+      const value = decryptBytesBound(r.ciphertext, secretAssociatedData(r.id, shelf))
+      return [{ name: r.name, base64: value.toString('base64'), file: metas.find(m => m.id === r.id)?.kind === 'FILE' }]
+    } catch {
+      // The rest is of use without it, and the Vault says it can't be read once it is replaced or used.
+      return []
+    }
+  })
+  const at = new Date()
+  await secretsDb().addRecords(shelf, secrets.map(s => record(s.name, metas.find(m => m.name === s.name)?.id ?? null, 'TO_COMPUTER', forUserId, at)))
+  return { name: environment, variables: Object.fromEntries(variables.map(v => [v.name, v.value])), secrets }
+}
+
 const isIntegrationName = (n: string) => (INTEGRATION_SECRET_NAMES as readonly string[]).includes(n)
 
 /** The record that a run was given these secrets (3d calls it once the run is sent). Integration names included. */
-export async function recordUse(place: Place, runId: string, names: readonly string[], byUserId: string | null = null): Promise<void> {
+export async function recordUse(place: Shelf, runId: string, names: readonly string[], byUserId: string | null = null): Promise<void> {
   await recordRun(place, runId, names, 'USED', byUserId)
 }
 
 /** The record that masking found these secrets in a run's output: the run is flagged *printed a secret*. */
-export async function recordPrinted(place: Place, runId: string, names: readonly string[]): Promise<void> {
-  await recordRun(place, runId, names, 'PRINTED', null)
+export async function recordPrinted(place: Place, runId: string, labels: readonly string[]): Promise<void> {
+  const byEnvironment = new Map<string, string[]>()
+  for (const { name, environment } of labels.map(ofLabel)) byEnvironment.set(environment, [...(byEnvironment.get(environment) ?? []), name])
+  for (const [environment, names] of byEnvironment) await recordRun({ type: place.type, id: place.id, environment }, runId, names, 'PRINTED', null)
 }
 
-async function recordRun(place: Place, runId: string, names: readonly string[], action: 'USED' | 'PRINTED', byUserId: string | null) {
+async function recordRun(place: Shelf, runId: string, names: readonly string[], action: 'USED' | 'PRINTED', byUserId: string | null) {
   const unique = [...new Set(names)]
   if (unique.length === 0) return
   const stored = await secretsDb().secrets(place)

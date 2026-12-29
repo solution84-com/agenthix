@@ -64,7 +64,7 @@ describe('the rules, once an address is known @SC-1758', () => {
     const unknown = new AgentProtections(firewall, async () => ({ ...set, livePreview: { part, publicAddresses: [] } }), () => now)
     expect(await unknown.check()).toMatchObject({ publicAddressKnown: false })
     const known = new AgentProtections(firewall, async () => ({ ...set, livePreview: { part, publicAddresses: ['203.0.113.7'] } }), () => now)
-    expect(await known.check()).toMatchObject({ publicAddressKnown: true, holding: false })
+    expect(await known.check()).toMatchObject({ publicAddressKnown: true, publicAddresses: ['203.0.113.7'], holding: false })
   })
 })
 

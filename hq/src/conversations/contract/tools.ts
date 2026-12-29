@@ -89,6 +89,8 @@ export interface ToolAdapter {
       waitLimitMs: number; signal: AbortSignal; mailbox: MailboxSink
       /** The tools the part the turn answers in is not offered (coordinator/partTools.ts): the tool search finds and runs none of them. */
       notOffered?: (name: string) => boolean
+      /** Of its background work's tools, those the search does not name to a turn in this part. */
+      notNamed?: (name: string) => boolean
     },
   ): Promise<ToolCallOutcome>
   /**

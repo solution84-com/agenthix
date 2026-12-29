@@ -3,6 +3,7 @@ import { NOTIFY_HINT, NotifyChoice, parseWhen } from '../../../components'
 import { api } from '../../../api/client'
 import { apiRead } from '../../../api/quietRead'
 import { useDraft } from '../../../forms/drafts'
+import { useRunningComputers } from '../../../forms/RunningComputers'
 import { MaintenanceEnding } from '../../../forms/MaintenanceEnding'
 import { useWhenChoice } from '../../../forms/useChangeCommand'
 import type { FleetHost, FleetResponse } from '../../dashboard/types'
@@ -20,7 +21,7 @@ function useConnectedTargets(from: string): FleetHost[] {
   useEffect(() => {
     let live = true
     apiRead<FleetResponse>('/fleet')
-      .then(f => { if (live) setHosts(f.hosts.filter(h => h.fingerprint !== from && h.online && !h.leftByItself && !h.move && !runsSite(h))) })
+      .then(f => { if (live) setHosts(f.hosts.filter(h => h.fingerprint !== from && h.online && !h.leftByItself && !h.move && !h.memberOf && !runsSite(h))) })
       .catch(() => {})
     return () => { live = false }
   }, [from])
@@ -58,11 +59,14 @@ export function MoveForm({ host, onStarted }: { host: FleetHost; onStarted: (mov
   // Asked only of a new machine, which joins with the code; one already connected keeps its own setting.
   const [notify, setNotify] = useDraft('notify', true)
 
+  const computers = useRunningComputers({ fingerprint: host.fingerprint, does: 'move', later: when.mode === 'later', refused: error !== null })
+
   const start = (e: React.FormEvent) => {
     e.preventDefault()
+    if (computers.refusal) return
     const t = parseWhen(when, new Date())
     if (!t.ok) return setAtError(t.error)
-    const body = { ...(t.at ? { at: t.at } : {}), ...(to ? { to } : { notify }) }
+    const body = { ...(t.at ? { at: t.at } : {}), ...(to ? { to } : { notify }), ...computers.lose }
     setAtError(undefined)
     setBusy(true)
     setError(null)
@@ -77,7 +81,7 @@ export function MoveForm({ host, onStarted }: { host: FleetHost; onStarted: (mov
       <Section title="What moves">
         <div className="rounded-xl border border-border bg-card px-4 py-3 text-small text-text-primary">
           <p><b className="font-semibold">Everything the site holds.</b> Its workspaces, its runs' records and its credential, as a sealed backup passed straight to the new machine.</p>
-          <p className="mt-1.5 text-text-secondary">It keeps its workspaces and its place in HQ, and takes the new machine's name.</p>
+          <p className="mt-1.5 text-text-secondary">It keeps its name, its workspaces and its place in HQ.</p>
           <p className="mt-1.5 text-text-secondary">The site is read-only while it moves. Its runs pause a few minutes before; members whose work runs here see a notice from the moment it is scheduled.</p>
         </div>
       </Section>
@@ -95,10 +99,11 @@ export function MoveForm({ host, onStarted }: { host: FleetHost; onStarted: (mov
         )}
         {to === null && <div className={targets.length > 0 ? 'mt-2' : ''}><NotifyChoice checked={notify} onChange={setNotify} hint={NOTIFY_HINT} /></div>}
       </Section>
+      {computers.view}
       <MaintenanceEnding idPrefix="move-when" machineName={host.machineName} when={when} onWhen={setWhen} whenError={atError}
         run={busy ? { phase: 'working' } : error ? { phase: 'refused', message: error } : { phase: 'idle' }}
         refusedTitle="The move was not started" nowHint="Now: it starts once the new machine has connected."
-        done={{ title: 'Started.', text: '' }} />
+        done={{ title: 'Started.', text: '' }} refusal={computers.refusal} />
     </form>
   )
 }

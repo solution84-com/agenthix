@@ -3,16 +3,16 @@
  * Console records them. The action's name is for the record, never for people: one with no sentence here gets a
  * plain one. Pure, so each wording is tested.
  *
- * A site and its machine are one thing, called by the machine's name, so a subject names one of them ("office-server
- * (2111 3B95)"); a move or restore says the name the site takes ("office-server now runs on lab-02, and is named
- * lab-02").
+ * A subject starts with the name of the site or the machine it is about ("office-server (2111 3B95)"); a move or restore
+ * says where the site runs now ("office-server now runs on lab-02").
  */
 export type ActivityNotice = { title: string; body: string }
 
 const MOVE_ASKED = /^(.+?) to (.+?)(?:, now|, at .+)$/
+/** An earlier Fleet Console also says that the site is named after the machine. */
 const MOVED = /^(.+?) now runs on (.+?)(?:, and (?:its site )?is named .+?)?(?:;.*)?$/
 const FAILED = /^(.+?): (.+)$/
-const RESTORED = /^(.+?) now runs on (.+?)(?:, and is named (.+))?$/
+const RESTORED = /^(.+?) now runs on (.+)$/
 /** What maintenance a `schedule` was, as the Fleet Console records it: "office-server: upgrade to 0.3.0, at …". */
 const PLANNED = /^.+?: (.+?), at .+$/
 const JOINED_TO_RECEIVE = /^(.+?) joined to receive (.+?)(?: \((.+)\))?$/
@@ -66,18 +66,31 @@ export function activityNotice(who: string, action: string, subject: string): Ac
       if (!m) return { title: 'A site was restored from a backup', body }
       return {
         title: `${m[1]} was restored on ${m[2]} from a backup`,
-        body: `${m[3] ? `It is named ${m[3]} now. ` : ''}It takes the place of the machine it ran on, which HQ refuses if it comes back. Anything ${m[1]} did after its backup was taken is lost.`,
+        body: `It takes the place of the machine it ran on, which HQ refuses if it comes back. Anything ${m[1]} did after its backup was taken is lost.`,
       }
     }
     case 'signedIn': return { title: `${who} signed in to the Fleet Console`, body }
     case 'signedOut': return { title: `${who} signed out of the Fleet Console`, body }
     case 'site.addStarted': return { title: `${who} made a one-time code to add a site`, body }
     case 'site.addRefused': return { title: `${who} turned away a machine that asked to join`, body }
+    case 'site.renamed': return { title: `${who} renamed a site`, body }
     case 'site.registered': return { title: `${who} connected the site ${siteNamed(subject)} to HQ`, body }
     case 'site.moveStarted': return { title: `${who} made a one-time code to move a site`, body }
     case 'hq.moveStarted': return { title: `${who} made a one-time code to move HQ`, body }
     case 'console.moveStarted': return { title: `${who} made a one-time code to move the Fleet Console`, body }
     case 'console.handedOver': return { title: `${who} moved the Fleet Console to another machine`, body }
+    case 'machine.addStarted': return { title: `${who} made a one-time code to add a machine to a site`, body }
+    case 'machine.added': return { title: `${who} confirmed a machine for a site`, body }
+    case 'machine.joined': return { title: `${who} added a machine to a site`, body }
+    case 'machine.leaving': return { title: `${who} began to remove a machine from its site`, body }
+    case 'machine.leavingAnyway': return { title: `${who} chose to remove a machine and lose what its Computers had not saved`, body }
+    case 'machine.kept': return { title: `${who} kept a machine in its site after all`, body }
+    case 'machine.couldNotLeave': return { title: 'A machine could not be removed from its site', body }
+    case 'machine.projectsRestored': return { title: `${who} restored the projects of a machine that stopped answering`, body }
+    case 'machine.projectGivenUp': return { title: `${who} gave up the files of a project on a machine that stopped answering`, body }
+    case 'machine.computersOn': return { title: `${who} switched Computers on for a machine`, body }
+    case 'machine.computersOff': return { title: `${who} switched Computers off for a machine`, body }
+    case 'machine.removed': return { title: `${who} removed a machine from its site`, body }
     case 'machine.notifySet': return { title: `${who} changed whether the fleet admins are told when a machine stops answering`, body }
     case 'fleetAdmin.granted': return { title: `${who} made ${subject} a fleet admin`, body: '' }
     case 'fleetAdmin.removed': return { title: `${who} removed ${subject} as a fleet admin`, body: '' }

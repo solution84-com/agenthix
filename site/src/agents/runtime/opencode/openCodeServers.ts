@@ -17,11 +17,12 @@
  * (`/global/event`, every project folder's events) is fanned out to the turn
  * that owns each session. When the server stops, every running turn is told.
  */
+import { COMPUTER_LONGEST_WAIT } from '@agenthix/core'
 import { randomBytes } from 'node:crypto'
 import { Logger } from '../../../server/utils/logger'
 import { getAgentFacingSiteUrl } from '../../../server/siteConfig'
 import { requireLandlock } from '../landlockCheck'
-import { dockerRelaySpawn, ProcessRelay, type Relay, type RelayHandlers, type RelayResponse } from './openCodeRelay'
+import { containerRelaySpawn, ProcessRelay, type Relay, type RelayHandlers, type RelayResponse } from './openCodeRelay'
 import { OPENCODE_SERVE_ARGV, OPENCODE_SERVER_PORT, renderServerEnv, type ConfiguredModels, type ConfiguredProvider } from './openCodeConfig'
 import { OPENCODE_HARNESS, PLATFORM_TOOLS_HARNESS_HEADER } from '../../../server/mcp/siteTools'
 import { forgetConversationSessions, forgetServer, registerServerKey } from './openCodeTurns'
@@ -37,7 +38,7 @@ export interface ServerDeps {
 }
 
 const defaultDeps: ServerDeps = {
-  spawnRelay: (containerName, handlers) => new ProcessRelay(dockerRelaySpawn(containerName), handlers),
+  spawnRelay: (containerName, handlers) => new ProcessRelay(containerRelaySpawn(containerName), handlers),
   checkLandlock: containerName => requireLandlock(containerName),
   siteUrl: getAgentFacingSiteUrl,
   readyDeadlineMs: 60_000,
@@ -71,6 +72,8 @@ function satisfies(current: ConfiguredModels, need: ServerNeed | null): boolean 
 
 /** A healthy server answers in 10-24 ms; a probe that connects as the port opens can otherwise hang. */
 const HEALTH_PROBE_TIMEOUT_MS = 250
+/** Longer than any platform tool takes: OpenCode gives up on a call after half a minute by itself. */
+const TOOL_CALL_MS = (COMPUTER_LONGEST_WAIT + 240) * 1000
 
 export class OpenCodeServers {
   private servers = new Map<string, ServerState>()
@@ -117,7 +120,7 @@ export class OpenCodeServers {
     if (current && current.generation === state.generation && current.token === c.token && current.directory === c.directory && current.toolSet === toolSet) return
     const res = await this.request(containerName, 'POST', `/mcp?directory=${encodeURIComponent(c.directory)}`, {
       name: c.name,
-      config: { type: 'remote', url: c.url, headers: { Authorization: `Bearer ${c.token}`, [PLATFORM_TOOLS_HARNESS_HEADER]: OPENCODE_HARNESS }, oauth: false, enabled: true },
+      config: { type: 'remote', url: c.url, headers: { Authorization: `Bearer ${c.token}`, [PLATFORM_TOOLS_HARNESS_HEADER]: OPENCODE_HARNESS }, oauth: false, enabled: true, timeout: TOOL_CALL_MS },
     })
     const status = res.status === 200 ? (JSON.parse(res.body) as Record<string, { status?: string; error?: string }>)[c.name] : undefined
     if (status?.status !== 'connected') {

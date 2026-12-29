@@ -22,8 +22,8 @@ const DAY = 24 * 60 * 60 * 1000
 const DECIDE_WITHIN_DAYS = 7
 const URGENT = new Set(['critical', 'high'])
 const RANK = { critical: 0, high: 1, medium: 2, low: 3 }
-// Lockfiles no image installs: the root's tools and the cross-app suite.
-const NOT_SHIPPED = new Set(['root', 'tests/cross-app'])
+// Lockfiles no image installs: the root's tools, and the cross-app and cluster suites.
+const NOT_SHIPPED = new Set(['root', 'tests/cross-app', 'tests/cluster'])
 
 export function moduleOf(manifest) {
   const dir = path.posix.dirname(manifest)

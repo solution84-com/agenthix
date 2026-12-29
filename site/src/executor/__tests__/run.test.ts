@@ -21,12 +21,11 @@ vi.mock('#db', () => ({
     executorSnapshot: { create: async () => {}, updateMany: async () => {} },
   },
 }))
-vi.mock('../../agents/runtime/containerLifecycle', async importOriginal => ({
-  ...(await importOriginal<typeof import('../../agents/runtime/containerLifecycle')>()),
-  dockerWithin: async () => ({ stdout: '', stderr: '' }),
-}))
+vi.mock('node:child_process', async importOriginal =>
+  (await import('./fakeDocker')).answeringDocker(await importOriginal<typeof import('node:child_process')>()))
 vi.mock('../runEvents', () => ({ sendStepEvent: () => {}, sendResult: () => {} }))
 
+import { onceArgs } from '../../agents/runtime/containers/dockerOnceArgs'
 import { executorDeps, getRun, resetExecutorForTests, startRun, stopRun } from '../run'
 import type { StepRunInput, StepOutcome } from '../stepRunner'
 import { CANARY, definition, instruction, tempDir, writeTree } from './fixtures'
@@ -41,7 +40,7 @@ const savedRoot = process.env.SITE_ROOT
 /** A step container stand-in: does `act` to the snapshot, prints the canary, and exits with `code`. */
 function step(act: (snapshot: string) => Promise<void>, code = 0) {
   return async (input: StepRunInput): Promise<StepOutcome> => {
-    const snapshot = input.command.args.find(a => a.includes('/snapshot:'))!.split(':')[0]!
+    const snapshot = onceArgs(input.ask).args.find(a => a.includes('/snapshot:'))!.split(':')[0]!
     await act(snapshot)
     const out = Buffer.concat([await input.maskers.stdout.push(Buffer.from(`printing ${CANARY}\n`)), await input.maskers.stdout.end()])
     return { end: 'exited', exitCode: code, output: out.toString(), outputTruncated: false, printed: input.maskers.stdout.printed() }
@@ -148,7 +147,7 @@ describe('a run, end to end on this site', () => {
   it('writes nothing back after a stop (attack A18) @SC-1346', async () => {
     executorDeps.scanRunChanges = async () => ({ leaks: [] })
     executorDeps.runStep = async (input: StepRunInput) => {
-      const snapshot = input.command.args.find(a => a.includes('/snapshot:'))!.split(':')[0]!
+      const snapshot = onceArgs(input.ask).args.find(a => a.includes('/snapshot:'))!.split(':')[0]!
       await fs.writeFile(path.join(snapshot, 'half.txt'), 'half done')
       await stopRun({ runId: 'run-1', reason: 'turned_off' })
       return { end: 'stopped', exitCode: null, output: '', outputTruncated: false, printed: [] }

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { updateAskText } from '../bringUpToDate'
 import { clashAskText } from '../clashAsk'
 
 describe('what the agent is asked after a clash @SC-1680', () => {
@@ -18,5 +19,12 @@ describe('what the agent is asked after a clash @SC-1680', () => {
   it('counts the clashes past twenty', () => {
     const many = Array.from({ length: 23 }, (_, i) => ({ path: `f${i}`, version: null }))
     expect(clashAskText('b', 'main', many)).toContain('- and 3 more')
+  })
+})
+
+describe("a Computer's branch", () => {
+  it.each([updateAskText('computer/chat-1', 'main', true), clashAskText('computer/chat-1', 'main', [], true)])('is brought up to date on a Computer, never by the site\'s own tool', (text) => {
+    expect(text).toContain('git push agenthix HEAD:computer/chat-1')
+    expect(text).not.toContain('update_from_main')
   })
 })

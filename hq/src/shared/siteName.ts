@@ -1,6 +1,6 @@
 /**
- * A site's name as people read it, in the client and on the server. Every site
- * is named after its machine; HQ's own is tagged, "hq-box · HQ's site", so it
+ * A site's name as people read it, in the client and on the server: its own name,
+ * which a fleet admin gives it. HQ's own is tagged, "hq-box · HQ's site", so it
  * is not read as HQ itself.
  */
 export const HQ_SITE_TAG = "HQ's site"
@@ -9,7 +9,7 @@ export function displaySiteName(site: { label: string; isDefault: boolean }): st
   return site.isDefault ? `${site.label} · ${HQ_SITE_TAG}` : site.label
 }
 
-/** hq's relay is named after its machine too, and tagged as its site is: "hq-box · HQ's relay". */
+/** hq's relay is named after hq's machine, and tagged as its site is: "hq-box · HQ's relay". */
 export const HQ_RELAY_TAG = "HQ's relay"
 
 export function displayRelayName(relay: { name: string; isHq: boolean }): string {

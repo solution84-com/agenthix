@@ -26,8 +26,10 @@ vi.mock('../../sites/activeRunTracker', () => ({ registerActiveRunTracker: vi.fn
 vi.mock('../../sites/channel/siteEventHandler', () => ({ onRunStatus: vi.fn() }))
 
 import { TaskRunner } from '../TaskRunner'
+import { withDisplayReason } from '../../projects/taskReasonDisplay'
+import { HELD_FOR_FILES_DISPLAY } from '../taskDisplayReason'
 import { failTasksForRevokedSite } from '../revokedSiteSweep'
-import { HELD_FOR_RECONNECT_REASON, SITE_REVOKED_REASON, UNPLACEABLE_REASON } from '../taskExecutionReasons'
+import { HELD_FOR_MOVE_REASON, HELD_FOR_RECONNECT_REASON, SITE_REVOKED_REASON, UNPLACEABLE_REASON } from '../taskExecutionReasons'
 import * as dispatchFake from '../../test/fakes/dispatchService'
 import * as siteStore from '../../test/fakes/siteRuntimeStore'
 
@@ -102,6 +104,56 @@ describe('drainHeldTasks @SC-340', () => {
     expect(await stateOf(task.id)).toMatchObject({ runState: 'RUN_NONE', runStartedBy: null })
   })
 
+  it("leaves a task held while the machine that keeps its project's files is away, and starts it once it answers @SC-2646", async () => {
+    const { here, onHere } = await twoSites()
+    const away = await addTask(onHere, { ...HELD, runStartedBy: 'person' })
+    const report = (machinesAway: object[]) => prisma.executionSite.update({ where: { id: here.id }, data: { status: 'ONLINE', health: {
+      takenAt: new Date().toISOString(), runs: { running: 0, maxAtOnce: 4 }, disk: null, docker: { running: true, version: null },
+      agentImage: { name: 'agent', present: true, version: null }, ceilings: null, memoryNearlyFull: false, machinesAway,
+    } } })
+    await report([{ machine: 'office-2', since: new Date().toISOString(), projectIds: [onHere.project.id] }])
+
+    const runner = new TaskRunner()
+    expect(await runner.hasHeldTasks(here.siteId)).toBe(false)
+    await runner.drainHeldTasks(here.siteId)
+    await settle()
+    expect(await stateOf(away.id)).toMatchObject(HELD)
+    expect(await withDisplayReason({ ...(await stateOf(away.id)), id: away.id, projectId: onHere.project.id }))
+      .toMatchObject({ runStateReason: HELD_FOR_FILES_DISPLAY })
+
+    await report([])
+    expect(await runner.hasHeldTasks(here.siteId)).toBe(true)
+    await runner.drainHeldTasks(here.siteId)
+    await eventually(async () => { expect(await stateOf(away.id)).toMatchObject(DISPATCHED) })
+  })
+
+  it('leaves a paused task to the change that holds its site, and starts one that nothing holds any more', async () => {
+    const { here, onHere } = await twoSites()
+    const paused = await addTask(onHere, { runStateReason: 'Paused for the upgrade of Home. It carries on by itself.', runStartedBy: 'person' })
+    const change = await prisma.scheduledChange.create({ data: {
+      source: `site:${here.siteId}`, changeId: 'going', siteId: here.siteId, kind: 'upgrade', at: new Date(), state: 'running', lastUpdate: 'started',
+      machineName: 'home', sentAt: new Date(), pausedAt: new Date(),
+    } })
+    const runner = new TaskRunner()
+    expect(await runner.hasHeldTasks(here.siteId)).toBe(false)
+
+    await prisma.scheduledChange.update({ where: { id: change.id }, data: { state: 'done', resumedAt: new Date() } })
+    await runner.drainHeldTasks(here.siteId)
+    await eventually(async () => { expect(await stateOf(paused.id)).toMatchObject(DISPATCHED) })
+  })
+
+  it('says of a task held as its site went away for a change that it waits for the change', async () => {
+    const { here, onHere } = await twoSites()
+    const held = await addTask(onHere, { ...HELD, runStartedBy: 'person' })
+    await prisma.executionSite.update({ where: { id: here.id }, data: { status: 'OFFLINE', label: 'Home' } })
+    await prisma.scheduledChange.create({ data: {
+      source: `site:${here.siteId}`, changeId: 'away', siteId: here.siteId, kind: 'upgrade', at: new Date(), state: 'running', lastUpdate: 'started',
+      machineName: 'home', sentAt: new Date(), pausedAt: new Date(),
+    } })
+    expect(await withDisplayReason({ ...(await stateOf(held.id)), id: held.id, projectId: onHere.project.id }))
+      .toMatchObject({ runStateReason: 'Paused for the upgrade of Home. It carries on by itself when that is done.' })
+  })
+
   it('skips a held task with no agent', async () => {
     const { here, onHere } = await twoSites()
     const task = await addTask({ ...onHere, agent: null }, HELD)
@@ -116,17 +168,19 @@ describe('the revoked-site sweep', () => {
     const { here, onHere, onThere } = await twoSites()
     const running = await addTask(onHere, { runState: 'RUN_ACTIVE' })
     const held = await addTask(onHere, HELD)
+    const paused = await addTask(onHere, { runStateReason: HELD_FOR_MOVE_REASON })
     const elsewhere = await addTask(onThere, { runState: 'RUN_ACTIVE' })
     const heldElsewhere = await addTask(onThere, HELD)
     const unplaced = await addTask(await agentInProject({ executionSiteId: null }), { runState: 'RUN_ACTIVE' })
     const queued = await addTask(onHere)
-    await placeOnTheirSites(running, held, elsewhere, heldElsewhere, unplaced, queued)
+    await placeOnTheirSites(running, held, paused, elsewhere, heldElsewhere, unplaced, queued)
 
     const triggerNext = vi.fn().mockResolvedValue(undefined)
     await failTasksForRevokedSite(here.siteId, triggerNext)
 
     expect(await stateOf(running.id)).toMatchObject({ runState: 'RUN_FAILED', runStateReason: SITE_REVOKED_REASON })
     expect(await stateOf(held.id)).toMatchObject({ runState: 'RUN_FAILED', runStateReason: SITE_REVOKED_REASON })
+    expect(await stateOf(paused.id)).toMatchObject({ runState: 'RUN_FAILED', runStateReason: SITE_REVOKED_REASON })
     expect(await stateOf(unplaced.id)).toMatchObject({ runState: 'RUN_FAILED', runStateReason: UNPLACEABLE_REASON })
     expect((await stateOf(elsewhere.id)).runState).toBe('RUN_ACTIVE')
     expect(await stateOf(heldElsewhere.id)).toMatchObject(HELD)

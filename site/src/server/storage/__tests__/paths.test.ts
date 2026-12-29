@@ -64,9 +64,9 @@ describe('a place is one folder, with its container/ half and its protected half
     }
   })
 
-  it("keeps the organisation's knowledge and the site's work folder outside every place", () => {
+  it("keeps the organisation's knowledge outside every place, and builds a repository in its own", () => {
     expect(getKnowledgeDir('org', 'org')).toBe('/site/knowledge/org/org')
-    expect(getCodeWorkDir()).toBe('/site/code/.work')
+    expect(getCodeWorkDir('project', 'p1')).toBe('/site/projects/p1/code/.work')
   })
 
   it('keeps pages and versions apart under the knowledge root', () => {

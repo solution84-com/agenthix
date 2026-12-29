@@ -1,0 +1,13 @@
+[Unit]
+Description=Say that the Computer is ready
+Wants=computer-enter.service
+After=systemd-networkd.service computer-enter.service
+
+[Service]
+Type=oneshot
+User=work
+ExecStart=/usr/local/lib/agenthix/computer-ready
+StandardOutput=journal+console
+
+[Install]
+WantedBy=multi-user.target

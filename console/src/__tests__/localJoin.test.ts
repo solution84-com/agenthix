@@ -51,6 +51,21 @@ describe("joining hq's own machine from the command line @SC-871", () => {
     expect(h.link.callsOf('activity.record').find(c => c.action === 'site.added')).toMatchObject({ byUserId: null })
   })
 
+  it("takes the place of the machine hq was lost on, of the same name too, and that one's further machines with it", async () => {
+    const [lost, further] = [await FakeHost.create(), await FakeHost.create()]
+    for (const [f, more] of [[lost, { hqMachine: true }], [further, { memberOf: { first: lost.fingerprint, id: 'member-2', node: 'agenthix-2' } }]] as const) {
+      await h.ctx.hosts.pin({ fingerprint: f.fingerprint, hostId: `h-${f.fingerprint}`, identity: f.keys.identity, machineName: f === lost ? 'hq-box' : 'box', siteName: '', executionSiteId: null, connectedAt: new Date().toISOString(), connectedBy: null, ...more })
+    }
+    h.link.handle('host.disconnect', () => ({ disconnected: true }))
+    const raw = normalizeJoinCode((await requestLocalJoin(socketPath)).code)!
+    h.link.emit('joinRequest', await host.joinRequest('j-1', raw, 'hq-box'))
+    await until(() => h.ctx.joins.get('j-1')?.state === 'done')
+    expect(h.link.callsOf('host.disconnect')).toEqual([{ hostId: `h-${lost.fingerprint}` }])
+    expect(h.ctx.hosts.byFingerprint(lost.fingerprint)).toBeNull()
+    expect(h.ctx.hosts.list().filter(x => x.hqMachine).map(x => x.fingerprint)).toEqual([host.fingerprint])
+    expect(h.ctx.hosts.byFingerprint(further.fingerprint)?.memberOf).toEqual({ first: host.fingerprint, id: 'member-2', node: 'agenthix-2' })
+  })
+
   it('ends as failed at once when hq cannot accept it, instead of waiting out its ten minutes', async () => {
     h.link.handle('join.accept', () => { throw new Error('hq dropped') })
     h.link.handle('join.refuse', () => ({ refused: true }))

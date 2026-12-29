@@ -35,6 +35,14 @@ export function executorImageName(): string {
   return process.env.EXECUTOR_IMAGE?.trim() || LOCAL_EXECUTOR_IMAGE
 }
 
+/** The Computers' image when nothing names another: a local build (`computer/docker/Dockerfile`). */
+export const LOCAL_COMPUTER_IMAGE = 'agenthix-computer'
+
+/** The image a Computer starts from: `COMPUTER_IMAGE` where a host service runs the site, pinned like `AGENT_IMAGE`. */
+export function computerImageName(): string {
+  return process.env.COMPUTER_IMAGE?.trim() || LOCAL_COMPUTER_IMAGE
+}
+
 /** The OpenCode release the image installs (`opencode-ai`). */
 export const OPENCODE_VERSION = '1.18.32'
 

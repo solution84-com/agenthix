@@ -31,7 +31,8 @@ export type ScheduledRunner<R extends ChangeRequest = ChangeRequest> = {
    * holds the machine, such as the nightly backup, and says so through `waiting`.
    */
   holdsMachine?: boolean
-  run: (ctx: Context, request: R, waiting: OnWait) => Promise<void>
+  /** `id`: the change's own. Run again after a restart, it may find that it has ended or holds the lock. */
+  run: (ctx: Context, request: R, waiting: OnWait, id: string) => Promise<void>
 }
 
 type Runners = { [O in ChangeRequest['op']]?: ScheduledRunner<Extract<ChangeRequest, { op: O }>> }

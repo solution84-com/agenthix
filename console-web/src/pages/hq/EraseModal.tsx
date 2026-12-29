@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { BRANDING, type HostRequest } from '@agenthix/core'
 import { Button, FormField, Input, Modal } from '@agenthix/ui/primitives'
 import { NOW_CHOICE, Notice, parseWhen, Say, ScheduleWhen, type WhenChoice } from '../../components'
+import { useRunningComputers } from '../../forms/RunningComputers'
 import { navigate } from '../../router'
 import { Steps } from '../add/JoinParts'
 import { whenIs } from '../dashboard/words'
@@ -11,8 +12,10 @@ import { commandWords, erasedAddress, GRACE_DAYS, hostOf, type CommandRun } from
  * *Erase HQ on hq-box?* (board *Suspend, resume and erase*, spec §15): the final export offered, at once or on a date
  * with notice, what happens and what is kept for how long, and HQ's address typed in.
  */
-export function EraseModal({ open, machineName, address, locationSet, run, onErase, onClose }: {
+export function EraseModal({ open, fingerprint, machineName, address, locationSet, run, onErase, onClose }: {
   open: boolean
+  /** The machine HQ runs on, asked which Computers run there. */
+  fingerprint: string
   machineName: string
   /** HQ's address as HQ gave it; without it the erase cannot be confirmed here. */
   address: string | null
@@ -27,15 +30,16 @@ export function EraseModal({ open, machineName, address, locationSet, run, onEra
   const confirmed = address ? erasedAddress(typed, address) : null
   const said = run.run.phase === 'refused' ? commandWords(run.action, run.run) : null
   const later = when.mode === 'later'
+  const computers = useRunningComputers({ fingerprint: open ? fingerprint : null, does: 'erase', later, refused: said !== null })
   const shownAt = later && when.at && !Number.isNaN(new Date(when.at).getTime()) ? whenIs(new Date(when.at).toISOString(), new Date()) : 'the date you choose'
 
   const erase = () => {
-    if (!confirmed) return
+    if (!confirmed || computers.refusal) return
     const t = parseWhen(when, new Date())
     if (!t.ok) return setAtError(t.error)
     setAtError(undefined)
     const change = { op: 'erase', target: 'hq', confirmAddress: confirmed } as const
-    onErase(t.at ? { op: 'schedule', at: t.at, change } : change, t.at !== null)
+    onErase(t.at ? { op: 'schedule', at: t.at, change } : { ...change, ...computers.lose }, t.at !== null)
   }
 
   return (
@@ -55,14 +59,15 @@ export function EraseModal({ open, machineName, address, locationSet, run, onEra
 
         <Steps steps={[
           { label: 'A final sealed backup is taken', state: 'todo' },
-          { label: `HQ's running data is removed from ${machineName}`, detail: 'Nobody can sign in. Sites lose their HQ; their workspaces stay on their own machines.', state: 'todo' },
+          { label: `HQ's running data is removed from ${machineName}`, detail: `Nobody can sign in. HQ's own site on ${machineName} goes with it, and so do its projects' files. Other sites lose their HQ; their projects' files stay on their own machines.`, state: 'todo' },
           {
             label: `For ${GRACE_DAYS} days from then, it can come back`,
-            detail: `The final backup${locationSet ? ' and its copy in the backup location are' : ' is'} kept; restoring brings HQ back. Every fleet admin and organisation admin is told.`,
+            detail: `The final backup${locationSet ? ' and its copy in the backup location are' : ' is'} kept; restoring brings back HQ, its own site and their files. Every fleet admin and organisation admin is told.`,
             state: 'todo',
           },
         ]} />
 
+        {computers.view}
         {address ? (
           <FormField label="Type HQ's address to confirm" htmlFor="erase-confirm">
             <Input id="erase-confirm" value={typed} placeholder={`Type ${hostOf(address)}`} autoComplete="off" onChange={e => setTyped(e.target.value)} />
@@ -73,7 +78,7 @@ export function EraseModal({ open, machineName, address, locationSet, run, onEra
       <div className="mt-5 flex justify-end gap-2">
         <Button variant="secondary" type="button" onClick={onClose}>Cancel</Button>
         <Button variant="danger" type="button" disabled={address ? !confirmed || run.run.phase === 'working' : undefined} onClick={erase}
-          refusal={address ? undefined : {
+          refusal={address ? (confirmed ? computers.refusal : undefined) : {
             reason: 'HQ has not said its address, so the erase cannot be confirmed here.',
             detail: <>HQ has not said its address, so the erase cannot be confirmed here. On {machineName}, run <code className="font-mono">{BRANDING.cliCommand} hq erase</code>.</>,
           }}>

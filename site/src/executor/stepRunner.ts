@@ -2,16 +2,16 @@
  * Running one step's container to its end (workflows spec part 2, *Steps and progress*): the values written to its
  * standard input, its output read through a masker — one per stream, so a secret split between standard output and
  * standard error chunks is still found whole in each — and the container removed before the step is reported done.
- * A stop or a time limit removes the container at once (`docker rm -f`), which ends the attached `docker run`.
+ * A stop or a time limit removes the container at once, which ends the process attached to it.
  */
-import { spawn, type ChildProcess } from 'node:child_process'
 import { WORKFLOW_STEP_OUTPUT_MAX } from '@agenthix/core'
-import { refuseContainerInDemo } from '../demo/runtime/noContainers'
-import { dockerWithin } from '../agents/runtime/containerLifecycle'
+import { containers } from '../agents/runtime/containers'
+import { openOnce, type OnceAsk, type OpenOnce } from '../agents/runtime/containers/openOnce'
 import type { Masker } from './seams'
-import type { StepRunCommand } from './stepContainer'
 
 const REMOVE_TIMEOUT_MS = 30_000
+/** What it wrote before its removal is still on its way. */
+const LET_GO_AFTER_MS = 2_000
 
 export type StepEnd = 'exited' | 'timeout' | 'stopped'
 
@@ -24,32 +24,28 @@ export type StepOutcome = {
 }
 
 export type StepRunInput = {
-  command: StepRunCommand
-  containerName: string
+  ask: OnceAsk
   stdin: Buffer
   maskers: { stdout: Masker; stderr: Masker }
   /** Milliseconds this step may run; it is removed when they are up. */
   timeoutMs: number
   signal: AbortSignal
   onOutput: (output: string, truncated: boolean) => void
-  spawnDocker?: (args: string[], env: NodeJS.ProcessEnv) => ChildProcess
+  open?: OpenOnce
 }
-
-const defaultSpawn = (args: string[], env: NodeJS.ProcessEnv) => (refuseContainerInDemo(), spawn('docker', args, { env, stdio: ['pipe', 'pipe', 'pipe'] }))
 
 /** Removes a container and returns once it is gone, also when another removal of it is already under way. */
 export async function removeContainer(name: string): Promise<void> {
   try {
-    await dockerWithin(['rm', '-f', name], REMOVE_TIMEOUT_MS)
+    await containers().remove(name, REMOVE_TIMEOUT_MS)
     return
   } catch (err) {
-    const message = err instanceof Error ? err.message : String(err)
-    if (/no such container/i.test(message)) return
-    if (!/already in progress/i.test(message)) throw err
+    if (!/already in progress/i.test(err instanceof Error ? err.message : String(err))) throw err
   }
   const until = Date.now() + REMOVE_TIMEOUT_MS
   while (Date.now() < until) {
-    const gone = await dockerWithin(['container', 'inspect', '--format', '{{.Id}}', name], REMOVE_TIMEOUT_MS).then(() => false, () => true)
+    // One that is there answers, running or not.
+    const gone = await containers().isRunning(name, REMOVE_TIMEOUT_MS).then(() => false, () => true)
     if (gone) return
     await new Promise(r => setTimeout(r, 200))
   }
@@ -57,7 +53,7 @@ export async function removeContainer(name: string): Promise<void> {
 }
 
 export function runStepContainer(input: StepRunInput): Promise<StepOutcome> {
-  const spawnDocker = input.spawnDocker ?? defaultSpawn
+  const open = input.open ?? openOnce
   return new Promise<StepOutcome>((resolve, reject) => {
     let output = ''
     let truncated = false
@@ -75,21 +71,21 @@ export function runStepContainer(input: StepRunInput): Promise<StepOutcome> {
     const take = (stream: 'stdout' | 'stderr', masked: Uint8Array, last = false) =>
       append(decoders[stream].decode(masked, { stream: !last }))
 
-    // The site's own environment reaches only the docker client; the container gets only what `-e` names.
-    const child = spawnDocker(input.command.args, { ...process.env, ...input.command.clientEnv })
+    const child = open(input.ask)
     let removal: Promise<void> | null = null
     const kill = (why: StepEnd) => {
       if (end !== 'exited') return
       end = why
-      removal = removeContainer(input.containerName)
-      removal.catch(() => child.kill('SIGKILL'))
+      removal = removeContainer(input.ask.name)
+      // One that was not there yet, or can't be removed, is let go of from this end.
+      removal.catch(() => {}).then(() => setTimeout(() => child.kill('SIGKILL'), LET_GO_AFTER_MS).unref())
     }
     const timer = setTimeout(() => kill('timeout'), input.timeoutMs)
     const onAbort = () => kill('stopped')
     if (input.signal.aborted) onAbort()
     else input.signal.addEventListener('abort', onAbort, { once: true })
 
-    // Each stream is paused while its chunk is masked, so docker's pipe, not the site, holds what the step prints
+    // Each stream is paused while its chunk is masked, so its pipe, not the site, holds what the step prints
     // meanwhile; each stream's chunks are masked and let out in order.
     let failed: unknown = null
     const masking = { stdout: Promise.resolve(), stderr: Promise.resolve() }
@@ -109,7 +105,9 @@ export function runStepContainer(input: StepRunInput): Promise<StepOutcome> {
     child.on('error', err => {
       clearTimeout(timer)
       input.signal.removeEventListener('abort', onAbort)
-      reject(new Error(`docker could not be started: ${err.message}`))
+      // It may have started, and only the way to it been lost.
+      const failure = new Error(`The step's container could not be started, or was lost: ${err.message}`)
+      void removeContainer(input.ask.name).catch(() => {}).then(() => reject(failure))
     })
     child.on('close', code => {
       clearTimeout(timer)
@@ -119,9 +117,9 @@ export function runStepContainer(input: StepRunInput): Promise<StepOutcome> {
       ended.then(() => {
         if (failed) throw failed
         const printed = [...new Set([...input.maskers.stdout.printed(), ...input.maskers.stderr.printed()])].sort()
-        return (removal ?? removeContainer(input.containerName)).then(
+        return (removal ?? removeContainer(input.ask.name)).then(
           () => resolve({ end, exitCode: end === 'exited' ? code : null, output, outputTruncated: truncated, printed }))
-      }).catch(err => (removal ?? removeContainer(input.containerName)).finally(() => reject(err)))
+      }).catch(err => (removal ?? removeContainer(input.ask.name)).finally(() => reject(err)))
     })
   })
 }

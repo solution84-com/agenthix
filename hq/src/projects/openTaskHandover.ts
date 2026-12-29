@@ -1,8 +1,9 @@
 /**
  * Applies where a departing person's open tasks go in one project (every
  * screen reviewed spec §3, People; adr-0089): handed to another member, or
- * left waiting, blocked until someone takes them on. A run in progress
- * finishes first either way. Their routines there pause, as on any loss of
+ * left waiting, blocked until someone takes them on. A run in progress is not
+ * stopped either way; it keeps its person, so what it asks of hq from then on
+ * is refused as theirs. Their routines there pause, as on any loss of
  * access, until a project admin takes them over.
  *
  * `checkOpenTasksDestination` runs before the person leaves, so a refused

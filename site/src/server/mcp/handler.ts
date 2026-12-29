@@ -19,7 +19,7 @@
  */
 import type { ApiHandler } from '../http/apiHandler'
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js'
-import { parseCapabilityLivePreview, parseCapabilityPackageScopes, type CapabilityClaims } from '@agenthix/core'
+import { COMPUTER_TOOL_NAMES, parseCapabilityLivePreview, parseCapabilityPackageScopes, type CapabilityClaims } from '@agenthix/core'
 import { resolvePlatformToken } from '../runtime/runTokens'
 import { gateRunContext } from '../../agents/runtime/toolGateRuns'
 import { verifyHqToken } from '../identity/verifyHqToken'
@@ -63,10 +63,11 @@ export const mcpHandler: ApiHandler = async (req, res) => {
 
   // A run that may change no files changes no knowledge either: its change tools are not offered (agent knowledge
   // spec, part 3). hq refuses them for it as well. Nor is it offered the tools of a working copy or of a copy into its
-  // place, which it has no folder for and may not write (forwardedArtefactSchemas.ts).
+  // place, which it has no folder for and may not write (forwardedArtefactSchemas.ts). Nor a Computer, from which it
+  // could push.
   const withheld = [
     ...claims.permissions.neverTools,
-    ...(runHasWriteTools(claims.permissions) ? [] : [...KNOWLEDGE_CHANGE_TOOLS, ...WITHHELD_FROM_READ_ONLY_RUNS]),
+    ...(runHasWriteTools(claims.permissions) ? [] : [...KNOWLEDGE_CHANGE_TOOLS, ...WITHHELD_FROM_READ_ONLY_RUNS, COMPUTER_TOOL_NAMES.start]),
   ]
   // An answering run is shown only the tools core names for it (answeringRun.ts); the gate refuses the rest too.
   const disabledTools = claimsAnswering(claims as unknown as Record<string, unknown>) ? new AnsweringWithheld(withheld)

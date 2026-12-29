@@ -4,6 +4,7 @@
  * the fleet says the move to it did not happen until another starts. Also the words for how a move ended.
  */
 import { randomUUID } from 'node:crypto'
+import { membersOf } from '../join/siteMachines'
 import type { PinnedHost, PinnedHosts } from '../state/hosts'
 import type { Presence } from '../hosts/presence'
 import { MoveError, type FleetAdmin, type Move, type Where } from './types'
@@ -22,6 +23,8 @@ export function moveToConnected(
   const name = target.machineName
   if (target.fingerprint === host.fingerprint) throw new MoveError(409, `The site is already on ${name}.`)
   if (target.hqMachine) throw new MoveError(409, `${name} runs HQ; a site moves only to a machine with no site.`)
+  if (target.memberOf) throw new MoveError(409, `${name} is one of another site's machines; a site moves only to a machine with no site.`)
+  if (target.leftBehind) throw new MoveError(409, `${name} has not cleared what its last site put on it yet. Try again once its page no longer says so.`)
   const seen = deps.presence.of(to)
   if (target.executionSiteId || (seen.figures?.installs.length ?? 0) > 0) {
     throw new MoveError(409, `${name} already carries a site; a site moves only to a machine with no site.`)
@@ -36,6 +39,12 @@ export function moveToConnected(
     transferId: null, at, by: admin, confirmedBy: admin, changeId: null,
     state: 'arranging', reports: { from: null, to: null }, problem: null, createdAt: new Date().toISOString(),
   }
+}
+
+/** A move takes a site from one machine to another, so one that runs on several gives up the others first. */
+export function onOneMachine(hosts: PinnedHosts, host: PinnedHost): void {
+  if (!membersOf(hosts, host.fingerprint).length) return
+  throw new MoveError(409, `${host.siteName || host.machineName} runs on several machines. Remove the others from it first, then move it.`)
 }
 
 /** The newest move to a machine, only when it ended without happening: the machine stays connected with no site. */

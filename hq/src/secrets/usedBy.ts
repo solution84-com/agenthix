@@ -3,8 +3,9 @@
  * step's `secrets`, or by the names `set-github-secrets` was approved for; a variable by the definition's
  * `variables`. Read from the stored definition defensively: a shape it does not know names nothing.
  */
+import { environmentOfWorkflow } from '@agenthix/core'
 import { secretsDb, type ApprovedVersion } from './db'
-import type { Place } from './place'
+import { environmentOf, type Shelf } from './place'
 import { refuse } from './refusal'
 
 import type { UsingWorkflowView, ValueKind } from './views'
@@ -24,6 +25,10 @@ export function namesIn(version: Pick<ApprovedVersion, 'definition' | 'githubSec
   ])
 }
 
+/** Those that take their secrets and variables from this environment. */
+export const versionsUsing = (versions: ApprovedVersion[], shelf: Shelf): ApprovedVersion[] =>
+  versions.filter(v => environmentOfWorkflow((v.definition ?? {}) as { environment?: string }) === environmentOf(shelf))
+
 /** For each name, the workflows that use it, by name. */
 export function usedByMap(versions: ApprovedVersion[], kind: ValueKind): Map<string, UsingWorkflow[]> {
   const out = new Map<string, UsingWorkflow[]>()
@@ -39,15 +44,15 @@ export function usedByMap(versions: ApprovedVersion[], kind: ValueKind): Map<str
 }
 
 /** The workflows of the place whose approved version uses this secret or variable. */
-export async function workflowsUsing(place: Place, kind: ValueKind, name: string): Promise<UsingWorkflow[]> {
-  return usedByMap(await secretsDb().approvedVersions(place), kind).get(name) ?? []
+export async function workflowsUsing(place: Shelf, kind: ValueKind, name: string): Promise<UsingWorkflow[]> {
+  return usedByMap(versionsUsing(await secretsDb().approvedVersions(place), place), kind).get(name) ?? []
 }
 
 /**
  * Deleting one a switched-on workflow's approved version names is refused, naming those workflows, so the person can
  * turn them off first (spec part 3, *Deleting and replacing*).
  */
-export async function refuseDeleteWhileUsed(place: Place, kind: ValueKind, name: string): Promise<void> {
+export async function refuseDeleteWhileUsed(place: Shelf, kind: ValueKind, name: string): Promise<void> {
   const on = (await workflowsUsing(place, kind, name)).filter(w => w.enabled)
   if (on.length === 0) return
   const names = on.map(w => w.name)

@@ -24,13 +24,13 @@ vi.mock('../../../coordinator/mailbox', async () => {
   return { ...actual, mailbox, settleOperation: createSettleOperation(() => mailbox) }
 })
 
-import type { RunStatusEvent } from '@agenthix/core'
+import type { PendingManifest, RunStatusEvent } from '@agenthix/core'
 import * as siteStore from '../../../../test/fakes/siteRuntimeStore'
 import { claimNextTurn } from '../../../coordinator/claim'
 import { releaseLock } from '../../../coordinator/lock'
 import { conversationEvents } from '../../../coordinator/events'
 import { openJson } from '../../../sealing'
-import { answerConversationApproval } from '../../answerAndStop'
+import { answerConversationApproval, cancelConversationOperation } from '../../answerAndStop'
 import { createStartWorkTool } from '../startWork'
 import { pump } from '../queue'
 import { handleWorkerRunStatus } from '../runEvents'
@@ -38,7 +38,7 @@ import { NEVER_ABORTED, world, type World } from './workerFixtures'
 
 let w: World
 const tool = createStartWorkTool({ moveOn: () => {} })
-const REQUEST = { tools: [], bashPatterns: [{ pattern: 'ls', reason: 'ls -la /workspace' }] }
+const LS = { tools: [], bashPatterns: [{ pattern: 'ls', reason: 'ls -la /workspace' }] }
 /** A run that went on to its whole result after the tool was refused, as the owner saw. */
 const RESULT_THEN_ASK = [
   '## Part 1', '', '**The personal space is empty.** There are no files yet.', '',
@@ -67,7 +67,7 @@ async function nextTurn(): Promise<{ trigger: string; kinds: string[] } | null> 
 }
 
 /** A brief that ran, gave its result, and asked for `ls`: its card asks, and no turn is taken for it. */
-async function asked() {
+async function asked(REQUEST: PendingManifest = LS) {
   const outcome = await tool.run(w.capability, { boundary: w.project.key, title: 'Check my space', brief: 'Check my space' }, NEVER_ABORTED)
   if (outcome.status !== 'accepted') throw new Error('not admitted')
   const op = await prisma.operation.findUniqueOrThrow({ where: { id: outcome.operationId } })
@@ -122,6 +122,22 @@ describe('a worker that asks for approval after giving its result @SC-964', () =
     await finish(op, 'Your space is empty, hidden files included.')
     expect(await nextTurn()).toEqual({ trigger: 'REPORT', kinds: ['RESULT'] })
     expect(await prisma.inferenceTurn.count({ where: { conversationId: w.conversation.id } })).toBe(1)
+  })
+
+  it('keeps nothing about Computers when another tool was asked for', async () => {
+    const answers = (id: string) => prisma.agentSession.findUniqueOrThrow({ where: { id }, select: { computerApprovedAt: true, computerDeniedAt: true } })
+    const ls = await asked()
+    await answerConversationApproval({ conversationId: w.conversation.id, operationId: ls.id, answer: 'approve', clientMessageId: 'c-1' }, { user: { id: w.person.id } })
+    expect(await answers(ls.workerSessionId!)).toEqual({ computerApprovedAt: null, computerDeniedAt: null })
+  })
+
+  it.each(['approve', 'decline', 'stop'] as const)('keeps a Computer\'s answer on the session that asked: %s', async (how) => {
+    const op = await asked({ tools: [{ name: 'start_computer' }], bashPatterns: [] })
+    const as = { user: { id: w.person.id } }
+    if (how === 'stop') await cancelConversationOperation({ conversationId: w.conversation.id, operationId: op.id }, as)
+    else await answerConversationApproval({ conversationId: w.conversation.id, operationId: op.id, answer: how, clientMessageId: 'c-1' }, as)
+    const kept = await prisma.agentSession.findUniqueOrThrow({ where: { id: op.workerSessionId! }, select: { computerApprovedAt: true, computerDeniedAt: true } })
+    expect(kept).toEqual(how === 'approve' ? { computerApprovedAt: expect.any(Date), computerDeniedAt: null } : { computerApprovedAt: null, computerDeniedAt: expect.any(Date) })
   })
 
   it('keeps the answer in the record the lead reads: filed under the turn that started the work', async () => {

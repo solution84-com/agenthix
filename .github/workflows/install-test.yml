@@ -29,9 +29,14 @@ permissions: {}
 
 jobs:
   install:
-    name: "Installed at a network address over plain http"
+    name: "Installed at a network address over plain http, agents in: ${{ matrix.agents }}"
     runs-on: ubuntu-latest
     timeout-minutes: 120
+    strategy:
+      # Both ways a site runs its agents: K3s on Linux, and Docker on a Mac.
+      fail-fast: false
+      matrix:
+        agents: [cluster, docker]
     permissions:
       contents: read
       packages: read
@@ -77,8 +82,13 @@ jobs:
             docker tag "$image" "imgtest/$part:dev"
           done
 
+      - name: A machine like Docker's own on a Mac
+        if: matrix.agents == 'docker'
+        run: scripts/install-test/dockers-own-machine.sh
+
       - name: Install and walk through
         env:
+          INSTALL_TEST_AGENTS: ${{ matrix.agents }}
           # run.sh builds no image: a missing one is an error.
           INSTALL_TEST_NO_BUILD: '1'
           INSTALL_TEST_LOGS: ${{ runner.temp }}/install-test
@@ -88,7 +98,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: install-test-logs
+          name: install-test-logs-${{ matrix.agents }}
           path: ${{ runner.temp }}/install-test
           if-no-files-found: ignore
           retention-days: 14

@@ -31,7 +31,7 @@ export const storageSpec: Spec = [
     query(getRepoState),
     query(getGitStatus),
     query(getMyStorage, { entities: ["Project", "Product", "Program"] }),
-    query(getWorkspacesAcrossPlaces, { entities: ["Project"] }),
+    query(getWorkspacesAcrossPlaces, { entities: ["Project", "UserStoragePlacement", "ExecutionSite"] }),
     query(getWorkspace, { entities: ["Project", "Product", "Program"] }),
     query(listLocationFiles),
     // Search files: a name at any depth of a Files tool or a workspace, found by the site.

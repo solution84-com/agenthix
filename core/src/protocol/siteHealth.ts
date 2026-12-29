@@ -28,6 +28,8 @@
  */
 
 import { parseEffectiveCeilings, type EffectiveCeilings } from '../host/figures.js'
+import { parseMachinesAway, parseOlderCopiesReport, type MachineAway, type OlderCopiesReport } from './filesUnreached.js'
+import { parseProjectLocks, type ProjectLock } from './projectLocks.js'
 import { parseLivePreviewsCapacity, type LivePreviewsCapacity } from '../livePreview/capacity.js'
 
 export const SITE_HEALTH_EVENT = 'site.health'
@@ -71,6 +73,12 @@ export type SiteHealth = {
   branchCopies?: { usedBytes: number } | null
   /** What the site's live previews use (`LivePreviewsCapacity`). */
   livePreviews?: LivePreviewsCapacity
+  /** The machines of a site of several that don't answer, with the projects they keep; absent when all do. */
+  machinesAway?: MachineAway[]
+  /** Absent when a site has none, and no machine that doesn't answer. */
+  olderCopies?: OlderCopiesReport
+  /** Absent while no project is locked. */
+  projectLocks?: ProjectLock[]
 }
 
 export type ExecutorImageReport = {
@@ -172,6 +180,9 @@ export function parseSiteHealth(data: unknown): SiteHealth | null {
   if (typeof d.memoryNearlyFull !== 'boolean') return null
   const copies = bytes(record(d.branchCopies)?.usedBytes)
   const livePreviews = d.livePreviews === undefined ? null : parseLivePreviewsCapacity(d.livePreviews)
+  const machinesAway = parseMachinesAway(d.machinesAway)
+  const olderCopies = parseOlderCopiesReport(d.olderCopies)
+  const projectLocks = parseProjectLocks(d.projectLocks)
   return {
     takenAt,
     runs: { running, maxAtOnce },
@@ -184,5 +195,8 @@ export function parseSiteHealth(data: unknown): SiteHealth | null {
     memoryNearlyFull: d.memoryNearlyFull,
     ...(copies !== null ? { branchCopies: { usedBytes: copies } } : {}),
     ...(livePreviews ? { livePreviews } : {}),
+    ...(machinesAway.length ? { machinesAway } : {}),
+    ...(olderCopies ? { olderCopies } : {}),
+    ...(projectLocks.length ? { projectLocks } : {}),
   }
 }

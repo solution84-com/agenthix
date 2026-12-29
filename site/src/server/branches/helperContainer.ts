@@ -3,7 +3,7 @@
  * repository and its branches' copies, so nothing the site does follows a path an agent can write, and no setting,
  * hook or filter an agent planted runs on the site.
  *
- * One container per operation, removed when it ends. It has no Docker socket, none of the site's environment or
+ * One container per operation, removed when it ends. It has no way to the container runtime, none of the site's environment or
  * credentials, no capability, no new privileges, a read-only root, its own limits and IPv6 off. It has no network
  * unless it pushes to or fetches from GitHub, and then a network of its own like a run's, which the machine's
  * protections for agents cover; hq's token travels on standard input.
@@ -12,7 +12,7 @@
  * code space, at `/o/main`. A branch's copy lives in the place's `container/clones/`, so the helper is given the place's
  * `container/` whole at `/o/b` and finds the copy inside it (`/o/b/clones/<id>`): a symbolic link (symlink) a run put on
  * the way is then followed inside the helper, where it reaches only what every container of that place already has,
- * never by Docker on this machine. It is never given the place's folder itself, which holds `knowledge/` and `code/`
+ * never by the runtime on this machine. It is never given the place's folder itself, which holds `knowledge/` and `code/`
  * (adr-0199). A
  * copy that lives in the site's own data (a live preview's copy of `main`) is mounted as it is, at `/o/clones/<id>`.
  * Each is read-only unless the operation writes it.
@@ -27,11 +27,9 @@ import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { agentImageName } from '../../agents/runtime/agentImage'
-import { composeProjectLabelArgs, labelKey, siteNamespace } from '../../agents/runtime/containerLabels'
-import { ensureAgentNetwork, releaseAgentNetwork } from '../../agents/runtime/containerNetwork'
-import { refuseContainerInDemo } from '../../demo/runtime/noContainers'
-import { docker } from '../../agents/runtime/containerLifecycle'
-import { ipv6OffArgs } from '../../agents/runtime/ipv6Off'
+import { labelKey, siteNamespace } from '../../agents/runtime/containerLabels'
+import { containers } from '../../agents/runtime/containers'
+import { openOnce, outsideNetwork, type OnceAsk, type OnceFolder, type OpenOnce } from '../../agents/runtime/containers/openOnce'
 import { hostFigures } from '../host/hostFigures'
 import { boundaryCopyOf } from '../storage/paths'
 import { GIT_PROGRAM } from './program/program'
@@ -41,8 +39,7 @@ export const HELPER_UID = 1001
 const OUTPUT_LIMIT = 16 * 1024 * 1024
 /** Where the program stops its own git, ahead of the container's removal. */
 const PROGRAM_MARGIN_MS = 2_000
-
-export type HelperMount = { source: string; target: string; readOnly: boolean }
+const REMOVE_TIMEOUT_MS = 30_000
 
 /** One operation's container: what it mounts, whether it reaches GitHub, and how long it has. */
 export type HelperSpec = {
@@ -112,10 +109,10 @@ export function containerRoots(given: HelperSpec): { ws?: string; copy?: string;
   }
 }
 
-export function helperMounts(given: HelperSpec): HelperMount[] {
+export function helperMounts(given: HelperSpec): OnceFolder[] {
   const spec = asGiven(given)
   const roots = containerRoots(spec)
-  const mounts: HelperMount[] = []
+  const mounts: OnceFolder[] = []
   if (spec.ws && roots.ws) mounts.push({ source: spec.ws.dir, target: roots.ws, readOnly: spec.ws.readOnly })
   const copy = spec.copy
   if (inBoundary(copy) && roots.within) mounts.push({ source: copy.boundary, target: roots.within, readOnly: copy.readOnly })
@@ -125,43 +122,34 @@ export function helperMounts(given: HelperSpec): HelperMount[] {
   return mounts
 }
 
-export function buildHelperArgs(spec: HelperSpec, name: string, network: string): string[] {
-  const mounts = helperMounts(spec).flatMap(m => ['--mount', `type=bind,source=${m.source},target=${m.target}${m.readOnly ? ',readonly' : ''}`])
-  return [
-    'run', '--rm', '-i',
-    '--name', name,
-    '--label', `${helperLabel()}=${spec.workspaceId}`,
-    ...composeProjectLabelArgs('commit-helper'),
-    '--user', `${HELPER_UID}:${HELPER_UID}`,
-    '--cap-drop', 'ALL',
-    '--security-opt', 'no-new-privileges',
-    ...ipv6OffArgs(),
-    '--read-only',
-    '--tmpfs', '/tmp:rw,noexec,nosuid,nodev,size=512m,mode=1777',
-    '--memory', '1g', '--memory-swap', '1g',
-    '--pids-limit', '256',
-    '--cpus', '1',
-    '--log-driver', 'none',
-    '--restart', 'no',
-    '--init',
-    '--network', network,
-    '--workdir', '/tmp',
-    '--env', `TOOL_DEADLINE=${Date.now() + spec.timeoutMs - PROGRAM_MARGIN_MS}`,
-    ...(spec.program && containerRoots(spec).copy ? ['--env', `TOOL_ROOT=${containerRoots(spec).copy}`] : []),
-    ...mounts,
-    '--entrypoint', '/usr/local/bin/node',
-    agentImageName(),
-    '-e', spec.program ?? GIT_PROGRAM,
-  ]
+export function helperAsk(spec: HelperSpec, name: string): OnceAsk {
+  const { copy } = containerRoots(spec)
+  return {
+    kind: 'commit-helper',
+    name,
+    labels: { [helperLabel()]: spec.workspaceId },
+    image: agentImageName(),
+    command: ['/usr/local/bin/node', '-e', spec.program ?? GIT_PROGRAM],
+    user: HELPER_UID,
+    folder: '/tmp',
+    folders: helperMounts(spec),
+    memoryFolders: [{ target: '/tmp', bytes: 512 * 1024 ** 2, programs: false, owner: 'everyone' }],
+    limits: { memoryBytes: 1024 ** 3, processes: 256, cpus: 1 },
+    env: {
+      TOOL_DEADLINE: String(Date.now() + spec.timeoutMs - PROGRAM_MARGIN_MS),
+      ...(spec.program && copy ? { TOOL_ROOT: copy } : {}),
+    },
+    network: { kind: spec.network ? 'outside' : 'none' },
+  }
 }
 
 export type HelperDeps = {
   /** Whether Git runs in a container (agents do), or as a process of the site's own (development). */
   contained: () => boolean
-  spawnDocker: (args: string[]) => ChildProcess
+  open: OpenOnce
   spawnLocal: (env: Record<string, string>, program?: string) => ChildProcess
   removeContainer: (name: string) => Promise<unknown>
-  network: { ensure: (name: string) => Promise<string>; release: (name: string) => void }
+  network: { ensure: (name: string) => Promise<void>; release: (name: string) => void }
   nonce: () => string
   /** Null when the host service's network protections for agents hold now; otherwise what is wrong. */
   protectionsProblem: () => Promise<string | null>
@@ -173,11 +161,10 @@ export type HelperDeps = {
 
 export const helperDeps: HelperDeps = {
   contained: () => process.env.AGENT_CONTAINER_ISOLATION === 'true',
-  // The docker client's own environment; nothing of it reaches the container, which is given one `--env` only.
-  spawnDocker: args => (refuseContainerInDemo(), spawn('docker', args, { stdio: ['pipe', 'pipe', 'pipe'] })),
+  open: openOnce,
   spawnLocal: (env, program) => spawn(process.execPath, ['-e', program ?? GIT_PROGRAM], { stdio: ['pipe', 'pipe', 'pipe'], env, cwd: env.TOOL_TMP }),
-  removeContainer: name => docker(['rm', '-f', name]).catch(() => null),
-  network: { ensure: ensureAgentNetwork, release: releaseAgentNetwork },
+  removeContainer: name => containers().remove(name, REMOVE_TIMEOUT_MS).catch(() => null),
+  network: outsideNetwork,
   nonce: () => Math.random().toString(36).slice(2, 10),
   protectionsProblem: () => hostFigures.protectionsProblem(),
   slots: helperSlots,
@@ -211,9 +198,9 @@ async function runAdmitted(spec: HelperSpec, request: Record<string, unknown>, d
     if (problem) return { refused: 'protections', detail: problem }
   }
   const name = helperName(spec.workspaceId, deps.nonce())
-  const network = spec.network ? await deps.network.ensure(name) : 'none'
+  if (spec.network) await deps.network.ensure(name)
   try {
-    const child = deps.spawnDocker(buildHelperArgs(spec, name, network))
+    const child = deps.open(helperAsk(spec, name))
     return await collect(child, { ...request, roots: containerRoots(spec) }, spec.timeoutMs, () => {
       void deps.removeContainer(name)
     })

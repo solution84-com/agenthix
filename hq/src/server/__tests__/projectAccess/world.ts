@@ -3,6 +3,7 @@
  * someone outside it. All have the same standing in the organisation, so only their role in the project tells them
  * apart. `argsFor` names every one of those things under each name an operation may take it by.
  */
+import { newAppId } from '@agenthix/core'
 import { prisma } from '../../../test/db'
 import {
   createAgent, createProduct, createProject, createSession, createTeamSpace, createUserWithRole, ensureExecutionSite, joinProjectAs, joinSpaceAs, taskTypeOf, withOpener,
@@ -177,6 +178,8 @@ export async function projectWorld() {
   const reply = await prisma.commentReply.create({ data: { id: newCommentId(), commentId: fileComment.id, byUserId: member!.id, says: sealWords(SECRET) } as never })
   const { message } = await appendMessage({ conversationId: conversation.id, role: 'PERSON', kind: 'TEXT', authorId: admin!.id, body: { text: SECRET } } as never)
   await prisma.org.create({ data: { name: 'Fernhill' } })
+  const computer = await prisma.computer.create({ data: { projectId: project.id, executionSiteId: site.id, state: 'RUNNING', askedForUserId: admin!.id, startedAt: new Date(), lastUsedAt: new Date(), machine: 'world-machine' } })
+  const computerApp = await prisma.computerApp.create({ data: { id: newAppId(), computerId: computer.id, port: 3000, folder: 'work', branch: 'computer/work', sessionId: session.id } })
   const workflow = await prisma.workflow.create({ data: { placeType: 'project', placeId: project.id, name: 'deploy' } })
   const version = await prisma.workflowVersion.create({ data: { workflowId: workflow.id, number: 1, hash: 'h', definition: {}, executorImageDigest: 'd' } })
   const workflowRun = await prisma.workflowRun.create({ data: {
@@ -197,7 +200,7 @@ export async function projectWorld() {
   return {
     people: { admin: admin!, viewer: viewer!, planner: planner!, outsider: outsider! }, member: member!, space, agent, project, typeId, column, milestone, sprint, field,
     task, other, idle, taskComment, openComment, board, conversation, taskConversation, session, artefact, workspaceId, branch, livePreview, routine, placeSkill, proposal, fileComment, reply, message, workflow, version, workflowRun,
-    secret, variable, placeArtefact, question, event, site, team, product, program, orgViewer, orgOutsider,
+    secret, variable, placeArtefact, question, event, site, team, product, program, orgViewer, orgOutsider, computer, computerApp,
   }
 }
 

@@ -68,7 +68,7 @@ async function propose(definition: Record<string, unknown>) {
   }
   const read = await readProposal('site', { ownerType: place.type, ownerId: place.id, workspaceId: null }, 'workflow.yaml', {
     sites, readYaml: (t) => ({ ok: true, data: JSON.parse(t) }),
-    secretNames: async () => ['KEY'], variableNames: async () => [], executorImageDigest: DIGEST,
+    environment: async (name) => (name === 'Default' ? { secretNames: ['KEY'], variableNames: [] } : null), executorImageDigest: DIGEST,
   })
   if (!read.ok) throw new Error(read.message)
   const followed: string[] = []

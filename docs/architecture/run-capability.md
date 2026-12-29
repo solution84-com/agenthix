@@ -57,7 +57,8 @@ intersection, never a union.
   chat — is refused every operation but its boundary's own runtime support (its repository's credential).
 - **The agent's permissions never enter into it.** Bypassed widens nothing here.
 
-**Renewed while the run lasts.** The site renews a capability before it expires, through
+**Renewed while the run lasts**, from when it is dispatched, its waits for a turn or a machine included. The site renews a
+capability before it expires, through
 `POST /api/v1/capabilities/renew` with its machine credential (`site/src/server/hq/capabilityRenewClient.ts`).
 hq recomputes the claims from current data, so a permission change reaches a running run within one
 lifetime, and refuses if the runner or site would change.

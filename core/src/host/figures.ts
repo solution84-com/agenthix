@@ -7,6 +7,7 @@
  * machine runs. Type aliases, not interfaces, so hq can return them through Wasp operations.
  */
 
+import type { MachineLock } from './locked.js'
 import type { PreviewsFigures } from './previews.js'
 
 export type HostTarget = 'hq' | 'site'
@@ -78,6 +79,8 @@ export type ProtectionFigures = {
    * is one of the rules that must hold; absent or false while none is known.
    */
   publicAddressKnown?: boolean
+  /** Those addresses, for the site, which keeps its Computers off them. */
+  publicAddresses?: string[]
 }
 
 export type InstallState = 'running' | 'stopped' | 'suspended' | 'starting' | 'upgrading' | 'failed' | 'erased'
@@ -94,6 +97,16 @@ export type InstallFigures = {
   problem: string | null
 }
 
+export type HourlyFigures = {
+  /**
+   * Every machine of the site, this one first, by its name in the cluster: when its last whole backup was taken (ISO; null
+   * before the first), the machine that keeps it, and why the last try did not complete, when it didn't.
+   */
+  machines: { machine: string; at: string | null; keptOn: string | null; problem?: string }[]
+  /** Whether a person has the key that opens this machine's own, which another machine keeps. */
+  keyMade: boolean
+}
+
 export type BackupFigures = {
   /** When the last nightly backup finished (ISO); null before the first. */
   lastNightlyAt: string | null
@@ -104,6 +117,8 @@ export type BackupFigures = {
   lastExportAt: string | null
   /** The fleet's backup time, `HH:MM` in the machine's time zone. */
   nightlyAt: string
+  /** On the first machine of a site of several, whose backups are hourly too (ADR-0245); absent elsewhere. */
+  hourly?: HourlyFigures
 }
 
 export type FrontDoorFigures = {
@@ -127,10 +142,24 @@ export type HostFigures = {
   machine: {
     /** The machine's own name, as the host service reports it — separate from its site's (spec §6). */
     name: string
+    /** Its site's own name; absent where it carries none, and from a host service before. */
+    siteName?: string
     system: string
     dockerVersion: string | null
     hostServiceVersion: string
     upSince: string
+    /** Whether it can run virtual machines, which Computers need; absent while not known, and where it can't be asked. */
+    hardwareVirtualisation?: boolean
+    /** It is itself a virtual machine, so a Computer would run in a second one inside it, slowly: off unless switched on. */
+    virtualMachine?: true
+    /** Docker runs in a virtual machine made for it on somebody's computer, as on every Mac: it stays one machine, with no Computers (ADR-0244). */
+    dockersOwn?: true
+    /** Whether its site runs in a cluster, which other machines can join (ADR-0240); absent where it doesn't. */
+    takesMachines?: boolean
+    /** On such a site's first machine: its own name in the cluster, and the machines a person switched Computers off or on for. */
+    computers?: { node: string; off: string[]; on?: string[] }
+    /** What is wrong with the machine itself, in a sentence with what to do; absent while nothing is. */
+    problem?: string
   }
   resources: ResourceUse
   ceilings: HostCeilings
@@ -141,6 +170,8 @@ export type HostFigures = {
   /** From HQ's machine only: live apps' preview address and its last checks. */
   previews?: PreviewsFigures
   scheduledChanges: number
+  /** An upgrade or a restore that has not ended; absent while there is none, and from a host service before. */
+  lock?: MachineLock
 }
 
 function positive(v: unknown, integer: boolean): number | null {

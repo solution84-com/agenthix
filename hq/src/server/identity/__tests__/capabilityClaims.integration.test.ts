@@ -8,7 +8,7 @@
 process.env.SECRETS_MASTER_KEY = Buffer.alloc(32, 7).toString('base64')
 
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { ARTEFACT_TOOL_DECLARATIONS } from '@agenthix/core'
+import { ARTEFACT_TOOL_DECLARATIONS, COMPUTER_TOOL_NAMES, COMPUTER_WORK_TOOL_NAMES } from '@agenthix/core'
 import { prisma } from '../../../test/db'
 import { withFeature } from '../../../test/withFeature'
 
@@ -40,8 +40,9 @@ beforeEach(async () => {
 })
 
 /** As shipped, every flagged feature is off, so a run is withheld all their tools, in the flags' order (adr-0172). */
-// Every flagged feature is off as shipped, so each one's tools are withheld, in the list's order.
-const WITHHELD = Object.values(FLAGGED_TOOLS).flatMap(tools => tools ?? [])
+// Every flagged feature is off as shipped, so each one's tools are withheld, in the list's order; then the Computers'.
+const COMPUTER_TOOLS: string[] = [...Object.values(COMPUTER_TOOL_NAMES), ...COMPUTER_WORK_TOOL_NAMES]
+const WITHHELD = [...Object.values(FLAGGED_TOOLS).flatMap(tools => tools ?? []), ...COMPUTER_TOOLS]
 
 const mint = (overrides: Partial<Parameters<typeof resolveCapabilityClaims>[0]> = {}) =>
   resolveCapabilityClaims({ agent, session: chatSession, primaryLoc: chatLoc, taskId: null, startedBy: 'person', ...overrides })
@@ -70,6 +71,22 @@ describe('resolveCapabilityClaims @SC-272', () => {
 
   it.each(['person', 'pulse', 'schedule'] as const)('signs in that a run started by the %s says so (adr-0087)', async (startedBy) => {
     expect((await mint({ startedBy })).startedBy).toBe(startedBy)
+  })
+})
+
+describe("the Computers' tools in a run's capability", () => {
+  const inProject = { session: { ...chatSession, primaryOwnerType: 'project' as const, primaryOwnerId: 'p1', primaryWorkspaceId: null }, primaryLoc: { ownerType: 'project' as const, ownerId: 'p1' } }
+  const defaults = { ...agent, allowedTools: null }
+  const given = (c: Awaited<ReturnType<typeof mint>>) => COMPUTER_TOOLS.filter(t => !c.permissions.neverTools.includes(t))
+
+  it('are given in a project while the organisation has Computers on, starting and releasing only when a person allows it @SC-2650', async () => {
+    expect(given(await mint({ ...inProject, agent: defaults }))).toEqual([])
+    await prisma.org.create({ data: { name: 'Org', computersOn: true } })
+    const claims = await mint({ ...inProject, agent: defaults })
+    expect(given(claims)).toEqual(COMPUTER_TOOLS)
+    const states = Object.fromEntries(claims.permissions.allowedTools.map(t => [t.name, t.state]))
+    expect(states).toMatchObject({ list_computers: 'always', start_computer: 'ask', release_computer: 'ask' })
+    expect(given(await mint({ agent: defaults }))).toEqual([])
   })
 })
 

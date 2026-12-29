@@ -28,7 +28,7 @@ export function Totals({ overview, hosts, children }: { overview: Overview; host
         {next ? `${next.what} · ${next.sites.join(', ')}` : 'Nothing is planned'}
       </Tile>
       <Tile label="Backups" value={backups.total === 0 ? '—' : `${backups.off} of ${backups.total}`} small warn={backups.off < backups.total}>
-        {backups.total === 0 ? 'No figures yet' : 'kept off their machine, in a backup location'}
+        {backups.total === 0 ? 'No figures yet' : 'kept off their machine, in a backup location or on another machine'}
       </Tile>
       {children}
     </section>

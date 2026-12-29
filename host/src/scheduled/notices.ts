@@ -13,6 +13,8 @@
 import type { ScheduledChangeNotice } from '@agenthix/core'
 import { sealEnvelope } from '@agenthix/core/host-crypto'
 import { installed, type Context } from '../service/context'
+import { readLock } from '../lifecycle/lock'
+import { lockedNotices } from '../lifecycle/siteTold'
 import type { StateFolder } from '../state/folder'
 import { hostKeys } from '../identity/identity'
 import { readPin } from '../link/pin'
@@ -61,7 +63,8 @@ async function tellConsole(ctx: Context): Promise<void> {
 }
 
 async function tellHq(ctx: Context): Promise<void> {
-  if (!installed(ctx).hq) return
+  // While HQ is locked it may be one on trial, which is put back with all it was told.
+  if (!installed(ctx).hq || readLock(ctx)) return
   const pending = readStore(ctx.state).entries.filter(e => e.notice && !e.delivered).map(e => e.notice as ScheduledChangeNotice)
   for (const notice of pending) {
     const answer = await ctx.hqControl.run(HQ_NOTICE_COMMAND, [JSON.stringify(notice)])
@@ -85,7 +88,7 @@ export function heldNotices(state: StateFolder): ScheduledChangeNotice[] {
 /** What the site on this machine passes up to hq. None on hq's machine, where hq hears through its control socket. */
 export function noticesForSite(ctx: Context): ScheduledChangeNotice[] {
   if (installed(ctx).hq) return []
-  return readStore(ctx.state).entries.flatMap(e => (e.notice ? [e.notice] : []))
+  return [...readStore(ctx.state).entries.flatMap(e => (e.notice ? [e.notice] : [])), ...lockedNotices(ctx)]
 }
 
 /** How many changes are ahead or running, for the machine's figures. */

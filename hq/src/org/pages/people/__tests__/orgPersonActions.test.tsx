@@ -217,6 +217,20 @@ describe('Erase their data @SC-610', () => {
     delete data.getErasedProjectCount
   })
 
+  it('says before and after which machines keep older copies @SC-2681', async () => {
+    const [line, onClose] = ["Older copies of their projects' files stay on office-2.", vi.fn()]
+    data.getFilesThatStay = [line]
+    action('erasePerson').mockResolvedValueOnce({ ok: true, stays: [line] })
+    render(<ErasePersonDialog person={dana} open onClose={onClose} />)
+    expect(screen.getByText(line)).toBeTruthy()
+    fireEvent.change(screen.getByLabelText(/Type Dana Whitfield to confirm/), { target: { value: 'dana whitfield' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Erase their data' }))
+    expect(await screen.findByText('Their data is erased')).toBeTruthy()
+    expect(screen.getByText(line)).toBeTruthy()
+    expect(onClose).not.toHaveBeenCalled()
+    delete data.getFilesThatStay
+  })
+
   it('adds no line when they made none', () => {
     data.getErasedProjectCount = { count: 0 }
     render(<ErasePersonDialog person={dana} open onClose={vi.fn()} />)

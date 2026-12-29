@@ -10,6 +10,7 @@ import {
   type SiteMethodParams,
   type SiteMethodResult,
 } from '@agenthix/core'
+import { filesUnreachedOr } from '../filesUnreachedFailure'
 import { PendingRequests, ChannelRequestFailed, DEFAULT_REQUEST_TIMEOUT_MS } from './pendingRequests'
 import type { SiteStatusStore } from './siteStatusStore'
 import { METHOD_TOO_NEW_CODE, methodRefusal } from './methodSince'
@@ -178,6 +179,10 @@ export class SiteChannelRegistry {
       payload: { method, params, features } as ChannelRequestPayload,
     }
     conn.ws.send(JSON.stringify(msg))
-    return (await promise) as SiteMethodResult<M>
+    try {
+      return (await promise) as SiteMethodResult<M>
+    } catch (err) {
+      throw err instanceof Error ? filesUnreachedOr(err, siteId) : err
+    }
   }
 }

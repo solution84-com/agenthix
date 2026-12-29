@@ -34,6 +34,7 @@ import { notifyBoardsOfTasks } from '../projects/boardNotify'
 import { startedForAPerson, EXPLICIT_STARTERS, LINE_ORDER, explicitStarterOf, type ExplicitStarter } from './agentLineOrder'
 import { HELD_FOR_RECONNECT_REASON, NEW_OWNER_REASON, REWORDED_REASON, WAITING_FOR_AGENT_REASON } from './taskExecutionReasons'
 import { notifyTaskWaiting } from './taskWaitingNotification'
+import { startBegins } from './startsUnderWay'
 
 type Tx = Prisma.TransactionClient
 
@@ -143,6 +144,7 @@ export async function claimTask(
         lastWorkedAt: new Date(), ...depthReset(startedBy),
       },
     })
+    if (count === 1) startBegins(taskId)
     return count === 1 ? 'claimed' : 'skipped'
   })
   if (result !== 'skipped') await notifyBoardsOfTasks([taskId])
@@ -203,5 +205,6 @@ async function takeFirst(tx: Tx, agentId: string, projectId: string): Promise<Ne
       runOnBehalfOfUserId: startedForAPerson(startedBy) ? next.runOnBehalfOfUserId : null,
     },
   })
+  if (count === 1) startBegins(next.id)
   return count === 1 ? { id: next.id, title: next.title, startedBy } : null
 }

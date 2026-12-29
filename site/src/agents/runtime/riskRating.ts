@@ -97,7 +97,7 @@ export function computeRiskLevel(
   toolInput: unknown,
   customRules: RiskRule[],
 ): RiskLevel {
-  if (toolName === 'bash') {
+  if (toolName === 'bash' || toolName === 'computer_run') {
     const cmd = (toolInput as { command?: string } | null)?.command ?? ''
     // Custom rules first
     for (const rule of customRules) {

@@ -4,6 +4,7 @@ import { fakeMachine, type FakeMachine } from '../../__tests__/fakeMachine'
 import { install } from '../../install/install'
 import { ownerHandler } from '../../owner/dispatch'
 import { installed } from '../../service/context'
+import { changeLock, lock, readLock } from '../../lifecycle/lock'
 import { listScheduled } from '../../scheduled/scheduler'
 import { parseCommand } from '../commands'
 import { runCommand, type Io, type Send } from '../run'
@@ -130,5 +131,38 @@ describe('agenthix hq|site suspend and resume @SC-842', () => {
     expect(parseCommand(['site', 'erase', '--on', 'x'])).toMatchObject({ kind: 'usage' })
     expect(parseCommand(['site', 'schedule', 'erase', '--at', 'x'])).toMatchObject({ kind: 'usage' })
     expect(parseCommand(['hq', 'schedule', 'erase', '--at', 'Fri 16 Oct 18:00'])).toEqual({ kind: 'erase', target: 'hq', on: 'Fri 16 Oct 18:00' })
+  })
+})
+
+describe('agenthix hq restore while HQ is locked and can not be unlocked @SC-2632', () => {
+  beforeEach(async () => {
+    const take = async () => {
+      const { result } = await ownerHandler(m.ctx)({ op: 'backup.take' }, () => {}) as { result: { backup: { id: string; takenAt: string } } }
+      await m.ctx.sleep(3600_000)
+      return result.backup
+    }
+    m.backups.databases.set('agenthix_site', Buffer.from('first'))
+    await take()
+    m.backups.databases.set('agenthix_site', Buffer.from('second'))
+    const backup = await take()
+    m.backups.databases.set('agenthix_site', Buffer.from('third'))
+    await take()
+    const { id } = lock(m.ctx, { why: 'upgrade', target: 'hq', from: '0.2.0', to: '0.2.1' })
+    changeLock(m.ctx, id, l => { Object.assign(l, { backup, stage: 'changing', undone: 'It failed.', problem: 'So did going back.', againAt: m.ctx.now().toISOString() }) })
+  })
+  const site = () => m.backups.databases.get('agenthix_site')?.toString()
+
+  it('lists the backups here, first the one taken before the change, and restores the one chosen', async () => {
+    answers = ['3']
+    expect(await cli('hq', 'restore')).toBe(0)
+    expect(out).toMatch(/ 1 {2}.*, taken before the upgrade to 0\.2\.1\n {2} 2 {2}.*\n {2} 3 {2}/)
+    expect([site(), readLock(m.ctx)]).toEqual(['first', null])
+  })
+
+  it.each([['4', 'that is none of them'], ['', 'that is none of them']])('changes nothing for %j', async (typed, said) => {
+    answers = [typed]
+    expect(await cli('hq', 'restore')).toBe(1)
+    expect(flat(err)).toContain(said)
+    expect([site(), readLock(m.ctx)?.stage]).toEqual(['third', 'changing'])
   })
 })

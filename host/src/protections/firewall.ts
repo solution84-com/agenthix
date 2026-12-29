@@ -47,6 +47,11 @@ export class Firewall {
     return this.run(['-j', 'list', 'table', 'inet', table])
   }
 
+  /** Whether one of the chains iptables keeps is there, as Kubernetes' are. */
+  async hasIptablesChain(chain: string): Promise<boolean> {
+    return (await this.run(['list', 'chain', 'ip', 'filter', chain])).code === 0
+  }
+
   delete(table: string): Promise<RunResult> {
     return this.run(['delete', 'table', 'inet', table])
   }

@@ -138,7 +138,7 @@ describe('agenthix uninstall @SC-1161', () => {
   it('lists exactly what goes', async () => {
     expect(await plan()).toEqual({
       machine: 'hq-box', binned: [], fleetConsole: false, leavesFleet: false, agentContainers: 1,
-      firewallTable: 'agenthix_agents',
+      firewallTable: 'agenthix_agents', inSite: false, cluster: false, computers: 0, projectFiles: [],
       volumes: ['agenthix-console-state', 'agenthix-host-figures'],
       networks: ['agenthix-console', 'agenthix-hq-link', 'agenthix-agent-1-net'],
       images: [
@@ -151,6 +151,31 @@ describe('agenthix uninstall @SC-1161', () => {
       stateFolder: '/home/sam/.agenthix', backupsOnMachine: 0, exports: 0, backupLocation: null,
       hostImage: 'a'.repeat(12),
     })
+  })
+
+  it("names what is there of a site's cluster, also when the record of it was lost @SC-2615", async () => {
+    const script = (text: string) => Promise.resolve(text.includes('guest=') ? 'guest=agenthix-computer-c1\n' : text.includes('uname -m') ? 'k3s=ours\nagent=yes\n' : '')
+    Object.assign(m.ctx, { machineItself: { script } })
+    expect(await plan()).toMatchObject({ cluster: true, computers: 1 })
+  })
+
+  it("lets go of the other machines' files before it removes anything, and removes nothing when it can't", async () => {
+    let stuck = true
+    const script = async (text: string) => {
+      if (text.includes('uname -m')) return 'k3s=ours\nagent=no\n'
+      if (text.includes('for at in') && stuck) throw new Error('target is busy')
+      if (text.includes('k3s-uninstall')) steps.push('K3s goes')
+      if (text.includes('for at in')) steps.push('let go')
+      return ''
+    }
+    Object.assign(m.ctx, { machineItself: { script } })
+    const r = await uninstall()
+    expect(r.refusal?.message).toMatch(/^Not uninstalled: the files of the site's other machines are mounted on .+ could not be let go: target is busy\. Nothing was removed\./)
+    expect(steps).toEqual([])
+    stuck = false
+    expect((await uninstall()).ok).toBe(true)
+    expect(steps[0]).toBe('let go')
+    expect(steps).toContain('K3s goes')
   })
 
   it('removes each thing by its namespace name, in order, and the host service’s own container last', async () => {
@@ -176,7 +201,7 @@ describe('agenthix uninstall @SC-1161', () => {
   it('no longer keeps the agent protections once their table is removed', async () => {
     await uninstall()
     const applied = nft.filter(a => a[0] === '-f').length
-    expect(protectionFigures(m.ctx.now()).holding).toBe(false)
+    expect(protectionFigures().holding).toBe(false)
     expect(table).toBe(false)
     expect(nft.filter(a => a[0] === '-f').length).toBe(applied)
   })

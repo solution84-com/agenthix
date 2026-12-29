@@ -35,13 +35,12 @@ beforeEach(async () => {
 })
 
 describe('site.move @SC-927', () => {
-  it("records the new machine under the same site, its credential unchanged, named after the new machine", async () => {
+  it("records the new machine under the same site, its credential and its name unchanged", async () => {
     const { executionSiteId } = await registerSite({ hostId: oldHost, credentialHash: hashCredential('c'.repeat(64)) })
     const before = await prisma.executionSite.findUniqueOrThrow({ where: { id: executionSiteId } })
     expect(await moveSite({ executionSiteId, toHostId: newHost })).toEqual({ moved: true })
     const after = await prisma.executionSite.findUniqueOrThrow({ where: { id: executionSiteId } })
-    expect(after).toMatchObject({ relayHostId: newHost, siteId: before.siteId, credentialHash: before.credentialHash, label: 'machine-b' })
-    expect(before.label).toBe('machine-a')
+    expect(after).toMatchObject({ relayHostId: newHost, siteId: before.siteId, credentialHash: before.credentialHash, label: 'machine-a' })
     expect(await moveSite({ executionSiteId, toHostId: newHost })).toEqual({ moved: false })
   })
 

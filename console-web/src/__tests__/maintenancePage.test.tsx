@@ -33,8 +33,8 @@ const OK = { status: 200, body: { command: { id: 'k1', state: 'done', result: { 
 describe('Maintenance @SC-907', () => {
   it('lists what is planned and what was done recently, each named for what it does', async () => {
     const up = change()
-    const cloud = change({ id: 'c2', kind: 'upgrade', target: 'site', machine: { name: 'hel-2', fingerprint: FP2 }, scheduledBy: { kind: 'cloud' } })
-    const rolled = change({ id: 'c3', kind: 'upgrade', target: 'site', state: 'rolledBack', at: hours(-30), machine: { name: 'office-server', fingerprint: FP2 }, detail: '0.2.0' })
+    const cloud = change({ id: 'c2', kind: 'upgrade', target: 'site', siteName: 'hel-2', machine: { name: 'machine-b', fingerprint: FP2 }, scheduledBy: { kind: 'cloud' } })
+    const rolled = change({ id: 'c3', kind: 'upgrade', target: 'site', state: 'rolledBack', at: hours(-30), siteName: 'office-server', machine: { name: 'machine-c', fingerprint: FP2 }, detail: '0.2.0' })
     fakeServer({ 'GET /fleet': { status: 200, body: fleet([
       host([notice(up, 'scheduled')]),
       host([notice(cloud, 'scheduled'), notice(rolled, 'failed', hours(-29), 'the site did not come up healthy')], { fingerprint: FP2, hqMachine: false, machineName: 'hel-2' }),

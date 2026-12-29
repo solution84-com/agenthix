@@ -3,10 +3,12 @@ import React from 'react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent, cleanup, waitFor } from '@testing-library/react'
 
-const data = vi.hoisted(() => ({ secrets: null as unknown, variables: null as unknown, errors: {} as Record<string, unknown> }))
-const actions = vi.hoisted(() => ({ addPlaceVariable: vi.fn(), turnOffWhatUsesIt: vi.fn(), deletePlaceSecret: vi.fn() }))
+const data = vi.hoisted(() => ({ secrets: null as unknown, variables: null as unknown, environments: null as unknown, errors: {} as Record<string, unknown>, asked: [] as { op: string; args: unknown }[], url: vi.fn() }))
+const actions = vi.hoisted(() => ({ addPlaceVariable: vi.fn(), turnOffWhatUsesIt: vi.fn(), deletePlaceSecret: vi.fn(), addPlaceEnvironment: vi.fn(), deletePlaceEnvironment: vi.fn(), setEnvironmentForComputers: vi.fn(), proveMyself: vi.fn() }))
 vi.mock('wasp/client/operations', () => ({
-  useQuery: (op: string) => {
+  useQuery: (op: string, args: unknown) => {
+    data.asked.push({ op, args })
+    if (op === 'getPlaceEnvironments') return { data: data.environments, error: data.errors[op] ?? null, isLoading: false, refetch: vi.fn() }
     if (op === 'getPlaceSecrets') return { data: data.secrets, error: data.errors[op] ?? null, isLoading: false, refetch: vi.fn() }
     if (op === 'getPlaceVariables') return { data: data.variables, error: data.errors[op] ?? null, isLoading: false, refetch: vi.fn() }
     return { data: [], isLoading: false }
@@ -16,9 +18,11 @@ vi.mock('wasp/client/operations', () => ({
   getPlaceVariableHistory: 'getPlaceVariableHistory', addPlaceSecret: 'addPlaceSecret', replacePlaceSecret: 'replacePlaceSecret',
   addPlaceVariable: 'addPlaceVariable', editPlaceVariable: 'editPlaceVariable', deletePlaceSecret: 'deletePlaceSecret',
   deletePlaceVariable: 'deletePlaceVariable', turnOffWhatUsesIt: 'turnOffWhatUsesIt',
+  getPlaceEnvironments: 'getPlaceEnvironments', addPlaceEnvironment: 'addPlaceEnvironment', deletePlaceEnvironment: 'deletePlaceEnvironment',
+  setEnvironmentForComputers: 'setEnvironmentForComputers', proveMyself: 'proveMyself',
 }))
 vi.mock('../../../storage/pages/filesToolData', () => ({ useWorkspaces: () => ({ workspaces: [{ id: 'w', name: 'site', repoUrl: 'https://github.com/acme/site' }] }) }))
-vi.mock('react-router', () => ({ useSearchParams: () => [new URLSearchParams(window.location.search), vi.fn()] }))
+vi.mock('react-router', () => ({ useSearchParams: () => [new URLSearchParams(window.location.search), data.url] }))
 
 import { SecretsTool } from '../SecretsTool'
 import { READ_FAILURES } from '../../../shared/testing/readFailures'
@@ -30,12 +34,15 @@ const secret = (over: Record<string, unknown> = {}) => ({
   rotation: 'due_soon', changedAt: new Date('2026-10-03T00:00:00Z'), changedBy: sam, usedBy: [{ id: 'w1', name: 'deploy-staging', enabled: true }], ...over,
 })
 const variable = { name: 'STAGING_HOST', value: 'staging.example.com', changedAt: new Date('2026-10-14T00:00:00Z'), changedBy: sam, usedBy: [] }
+const environment = (name: string, over: Record<string, unknown> = {}) => ({ name, secrets: 0, variables: 0, overdue: 0, dueSoon: 0, forComputers: null, held: 0, ...over })
 
 beforeEach(() => {
   cleanup()
   vi.clearAllMocks()
   window.history.replaceState({}, '', '/')
   data.errors = {}
+  data.asked = []
+  data.environments = { mayChange: true, computersOn: true, environments: [environment('Default')] }
   data.secrets = { mayChange: true, secrets: [secret(), secret({ name: 'GITHUB_TOKEN', kind: 'from_github', description: 'per run', rotateBy: null, rotation: 'none', changedAt: null, changedBy: null, usedBy: [] })] }
   data.variables = { mayChange: true, variables: [variable] }
 })
@@ -181,5 +188,180 @@ describe('each tab is its own read @SC-1335 @SC-1929', () => {
     render(<SecretsTool place={place} />)
     expect(screen.getByText('Loading…')).toBeTruthy()
     expect(screen.queryByText('Only the administrators change these.')).toBeNull()
+  })
+})
+
+describe('its environments', () => {
+  const several = (mayChange = true, development: Record<string, unknown> = {}) => {
+    data.environments = { mayChange, computersOn: true, environments: [environment('Default', { secrets: 1 }), environment('Development', development)] }
+  }
+  /** What a change of the address would make of it. */
+  const addressAfter = () => (data.url.mock.lastCall![0] as (p: URLSearchParams) => URLSearchParams)(new URLSearchParams(window.location.search)).toString()
+
+  it('shows the one in the address, and everything done there names it @SC-2652', async () => {
+    several()
+    window.history.replaceState({}, '', '/?env=Development')
+    actions.deletePlaceSecret.mockResolvedValue({ ok: true })
+    render(<SecretsTool place={place} />)
+    expect((screen.getByLabelText('Environment') as HTMLSelectElement).value).toBe('Development')
+    expect(data.asked).toContainEqual({ op: 'getPlaceSecrets', args: { place: { ...place, environment: 'Development' } } })
+    fireEvent.click(screen.getByRole('button', { name: 'More for STAGING_DEPLOY_KEY' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Delete' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }))
+    await waitFor(() => expect(actions.deletePlaceSecret).toHaveBeenCalledWith({ place: { ...place, environment: 'Development' }, name: 'STAGING_DEPLOY_KEY' }))
+  })
+
+  it('keeps the one chosen in the address, and shows Default for one that is gone @SC-2652', () => {
+    several()
+    window.history.replaceState({}, '', '/?env=Gone')
+    render(<SecretsTool place={place} />)
+    expect(data.asked).toContainEqual({ op: 'getPlaceSecrets', args: { place } })
+    fireEvent.change(screen.getByLabelText('Environment'), { target: { value: 'Development' } })
+    expect(addressAfter()).toBe('env=Development')
+  })
+
+  it('adds one, refusing a name that is no name or is taken, and shows it @SC-2652', async () => {
+    several()
+    actions.addPlaceEnvironment.mockResolvedValue({ name: 'Staging' })
+    render(<SecretsTool place={place} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Add an environment' }))
+    const form = screen.getByTestId('add-environment-dialog')
+    const type = (value: string) => { fireEvent.change(screen.getByLabelText('Name'), { target: { value } }); fireEvent.click(screen.getByRole('button', { name: 'Add' })) }
+    type('development')
+    expect(form.textContent).toContain('There is already an environment Development.')
+    type('a b  c!')
+    expect(form.textContent).toContain("is not an environment's name")
+    expect(actions.addPlaceEnvironment).not.toHaveBeenCalled()
+    type('Staging')
+    await waitFor(() => expect(actions.addPlaceEnvironment).toHaveBeenCalledWith({ place, name: 'Staging' }))
+    await waitFor(() => expect(addressAfter()).toBe('env=Staging'))
+  })
+
+  it('offers to delete an empty one only, and never Default @SC-2652', async () => {
+    several()
+    window.history.replaceState({}, '', '/?env=Development')
+    actions.deletePlaceEnvironment.mockResolvedValue({ ok: true })
+    const { unmount } = render(<SecretsTool place={place} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Delete Development' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }))
+    await waitFor(() => expect(actions.deletePlaceEnvironment).toHaveBeenCalledWith({ place, name: 'Development' }))
+    await waitFor(() => expect(addressAfter()).toBe(''))
+    unmount()
+    several(true, { variables: 1 })
+    render(<SecretsTool place={place} />)
+    expect(screen.queryByRole('button', { name: 'Delete Development' })).toBeNull()
+  })
+
+  it('someone who may not change it chooses among several, and sees no choice where there is one @SC-2652', () => {
+    several(false)
+    const { unmount } = render(<SecretsTool place={place} />)
+    expect(screen.getByLabelText('Environment')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Add an environment' })).toBeNull()
+    unmount()
+    data.environments = { mayChange: false, computersOn: true, environments: [environment('Default')] }
+    render(<SecretsTool place={place} />)
+    expect(screen.queryByLabelText('Environment')).toBeNull()
+  })
+
+  it("sets a secret on GitHub from Default's form only @SC-2652", () => {
+    several()
+    window.history.replaceState({}, '', '/?env=Development')
+    render(<SecretsTool place={place} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Add a secret' }))
+    expect(screen.getByTestId('add-secret-dialog').textContent).not.toContain('Also set it on GitHub')
+  })
+
+  it('nothing is shown, or added, before it is known which environment it is of @SC-2652', () => {
+    data.environments = undefined
+    const { unmount } = render(<SecretsTool place={place} />)
+    expect(screen.getByText('Loading…')).toBeTruthy()
+    unmount()
+    data.errors = { getPlaceEnvironments: new TypeError('Failed to fetch') }
+    render(<SecretsTool place={place} />)
+    expect(screen.getByText(/The environments could not be read/)).toBeTruthy()
+    expect(screen.queryByTestId('secret-row')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Add a secret' })).toBeNull()
+  })
+})
+
+describe('what Computers may use', () => {
+  const LABEL = 'Computers may use this environment'
+  const turnOn = (password: string) => {
+    fireEvent.click(screen.getByRole('switch', { name: LABEL }))
+    fireEvent.change(screen.getByLabelText('Your password'), { target: { value: password } })
+    fireEvent.click(screen.getByRole('button', { name: 'Let Computers use it' }))
+  }
+
+  it('is turned on with the password, after saying who can then read it @SC-2653', async () => {
+    actions.proveMyself.mockResolvedValue({ proof: 'proof-1', until: new Date() })
+    actions.setEnvironmentForComputers.mockResolvedValue({ on: true })
+    render(<SecretsTool place={place} />)
+    turnOn('right')
+    const dialog = screen.getByTestId('let-computers-dialog')
+    for (const words of ['Agents, and code they write or install', 'everyone who works in the project', 'their model provider', "doesn't take back what a Computer or an agent has already read", 'agenthix hq reset-password']) expect(dialog.textContent).toContain(words)
+    await waitFor(() => expect(actions.setEnvironmentForComputers).toHaveBeenCalledWith({ place, name: 'Default', on: true, proof: 'proof-1' }))
+    expect(actions.proveMyself).toHaveBeenCalledWith({ password: 'right' })
+    await waitFor(() => expect(screen.queryByTestId('let-computers-dialog')).toBeNull())
+  })
+
+  it('a wrong password is said under the field, and nothing is turned on @SC-2653', async () => {
+    actions.proveMyself.mockRejectedValue(Object.assign(new Error('Your password is not right.'), { statusCode: 400 }))
+    render(<SecretsTool place={place} />)
+    turnOn('wrong')
+    expect(await screen.findByText('Your password is not right.')).toBeTruthy()
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(actions.setEnvironmentForComputers).not.toHaveBeenCalled()
+  })
+
+  it('any other failure is said in a dialog @SC-2653', async () => {
+    actions.proveMyself.mockRejectedValue(Object.assign(new Error('Too many wrong passwords. Try again in 15 minutes.'), { statusCode: 429 }))
+    render(<SecretsTool place={place} />)
+    turnOn('x')
+    expect((await screen.findByRole('alert')).textContent).toContain('Too many wrong passwords')
+  })
+
+  it('says who turned it on, and is turned off without a password @SC-2653', async () => {
+    data.environments = { mayChange: true, computersOn: true, environments: [environment('Default', { forComputers: { by: { id: 'u2', name: 'Ana' }, at: new Date('2026-12-24T00:00:00Z') } })] }
+    actions.setEnvironmentForComputers.mockResolvedValue({ on: false })
+    render(<SecretsTool place={place} />)
+    expect(screen.getByTestId('for-computers').textContent).toContain('Turned on by Ana, 24 Dec.')
+    expect(document.body.textContent).toContain("Agents on this project's Computers can read them.")
+    expect(document.body.textContent).not.toContain('Agents see their names only')
+    expect(screen.getByRole('option', { name: 'Default · Computers may use it' })).toBeTruthy()
+    fireEvent.click(screen.getByRole('switch', { name: LABEL }))
+    await waitFor(() => expect(actions.setEnvironmentForComputers).toHaveBeenCalledWith({ place, name: 'Default', on: false }))
+  })
+
+  it('off, it says who still has the values only when a Computer does @SC-2653', () => {
+    render(<SecretsTool place={place} />)
+    expect(screen.getByTestId('for-computers').textContent).toContain("New ones don't get its secrets and variables.")
+    expect(screen.getByTestId('for-computers').textContent).not.toContain('still')
+    cleanup()
+    data.environments = { mayChange: true, computersOn: true, environments: [environment('Default', { held: 1 })] }
+    render(<SecretsTool place={place} />)
+    expect(screen.getByTestId('for-computers').textContent).toContain('One that was given them earlier still has them, until it is released.')
+    expect(document.body.textContent).not.toContain('Agents see their names only')
+  })
+
+  it('is left out where the organisation has no Computers, unless it is on @SC-2653', () => {
+    data.environments = { mayChange: true, computersOn: false, environments: [environment('Default')] }
+    render(<SecretsTool place={place} />)
+    expect(screen.queryByRole('switch', { name: LABEL })).toBeNull()
+    cleanup()
+    data.environments = { mayChange: true, computersOn: false, environments: [environment('Default', { forComputers: { by: null, at: new Date('2026-12-24T00:00:00Z') } })] }
+    render(<SecretsTool place={place} />)
+    expect(screen.getByTestId('for-computers').textContent).toContain('Computers are off in this organisation.')
+    expect(document.body.textContent).toContain('Agents see their names only')
+  })
+
+  it('is refused to others with the reason, and is not in a person’s own storage @SC-2653', () => {
+    data.environments = { mayChange: false, computersOn: true, environments: [environment('Default')] }
+    const { unmount } = render(<SecretsTool place={place} />)
+    fireEvent.click(screen.getByRole('switch', { name: LABEL }))
+    expect(screen.queryByTestId('let-computers-dialog')).toBeNull()
+    expect(screen.getByRole('dialog').textContent).toContain("Only this project's administrators")
+    unmount()
+    render(<SecretsTool place={{ type: 'user', id: 'u1' }} />)
+    expect(screen.queryByRole('switch', { name: LABEL })).toBeNull()
   })
 })

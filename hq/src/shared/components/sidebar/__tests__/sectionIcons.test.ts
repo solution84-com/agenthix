@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { Circle, GitBranch, KeyRound, Sparkles, Workflow } from 'lucide-react'
+import { Circle, Cpu, GitBranch, KeyRound, Sparkles, Workflow } from 'lucide-react'
 import { sectionIcon } from '../sectionIcons'
 import { PLACE_ICONS } from '../placeIcons'
 
@@ -9,6 +9,7 @@ describe('a project section’s icon in the project menu', () => {
     ['skills', Sparkles],
     ['github', GitBranch],
     ['secrets', KeyRound],
+    ['computers', Cpu],
   ])('draws %s with its own icon, not the fallback circle', (id, icon) => {
     expect(sectionIcon('project', id)).toBe(icon)
     expect(sectionIcon('project', id)).not.toBe(Circle)

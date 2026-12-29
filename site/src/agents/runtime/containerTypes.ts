@@ -5,7 +5,7 @@
  * behavior — importers (containerPrep.ts, locationResolver.ts, tests) reach for
  * this module directly rather than through AgentContainerManager.ts.
  */
-import type { CapabilityRunner } from '@agenthix/core'
+import type { CapabilityRunner, RunWaitReason } from '@agenthix/core'
 import type { SiteRunCredential } from '../../server/modelRelay/runAccess'
 
 /**
@@ -144,8 +144,13 @@ export interface ContainerContext {
   codeWork?: boolean
   /** Told when this run starts and stops waiting for that (`run.waiting`, reason `branch`). */
   onWaitForBinds?: (waiting: boolean) => void
+  /** Told when this run starts and stops waiting for a machine with room for its container (`run.waiting`): for a place, or
+   *  for space on its disk; or until its last container is known to have ended. */
+  onWaitForRoom?(waiting: boolean, what?: Exclude<RunWaitReason, 'branch'>): void
   /** Asked while it waits: false once the run was stopped, and it waits no more. */
   stillWanted?: () => Promise<boolean>
+  /** The one machine of the Site it may start on, by its name in the cluster: another run has the branch's copy there. */
+  onlyOn?: string
 }
 
 /**
@@ -164,6 +169,8 @@ export interface ContainerState {
    *  before trusting anything about this container (see sweepIdle's doc comment
    *  for the post-decision race it closes). */
   stopping?: Promise<void>
+  /** `stopping` is for a container that lost touch with its runs (`giveUp`), which can take as long as its machine is away. */
+  ending?: boolean
   /** Mount-set signature from the run that (re)started this container; reused only
    *  while it matches the current run's mounts. */
   mountSig?: string

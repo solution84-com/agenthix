@@ -24,9 +24,11 @@ export type RuleSource = () => Promise<RuleSet | { problem: string } | null>
 /** No site here, so no agents: nothing to keep out, and nothing written to the firewall. */
 const NO_AGENTS: Omit<ProtectionFigures, 'checkedAt'> = { holding: true, rules: [], problem: null }
 
-const NOT_YET: Omit<ProtectionFigures, 'checkedAt'> = {
+/** Dated so far back that the site, which counts no old check, waits for the first one instead of refusing its runs. */
+const NOT_YET: ProtectionFigures = {
   holding: false,
   rules: [],
+  checkedAt: new Date(0).toISOString(),
   problem: 'The host service has not applied the agent protections yet.',
 }
 
@@ -85,11 +87,13 @@ export class AgentProtections {
     private readonly firewall: Firewall,
     private readonly rules: RuleSource,
     private readonly now: () => Date = () => new Date(),
+    /** Why the cluster's own rules do not hold (cluster/firewallKeeper.ts); null when they do or none are needed. */
+    private readonly cluster: () => Promise<string | null> = () => Promise.resolve(null),
   ) {}
 
   /** The last check's result; until the first check, that they do not hold. */
   figures(): ProtectionFigures {
-    return this.last ?? { ...NOT_YET, checkedAt: this.now().toISOString() }
+    return this.last ?? NOT_YET
   }
 
   /** Checks the rules, applies them whole when any is missing, and checks again. One at a time. */
@@ -97,7 +101,7 @@ export class AgentProtections {
     if (!this.running || this.runningGeneration !== this.generation) {
       const generation = this.generation
       // A check that throws (the rules could not be built or written) is a result, not a rejection nobody handles.
-      const running: Promise<ProtectionFigures> = this.checkOnce().catch((err: unknown): ProtectionFigures => ({
+      const running: Promise<ProtectionFigures> = this.checkBoth().catch((err: unknown): ProtectionFigures => ({
         holding: false,
         rules: [],
         checkedAt: this.now().toISOString(),
@@ -138,6 +142,12 @@ export class AgentProtections {
     return removeTable(this.firewall, table)
   }
 
+  private async checkBoth(): Promise<ProtectionFigures> {
+    const agents = await this.checkOnce()
+    const problem = this.removed ? null : await this.cluster()
+    return problem ? { ...agents, holding: false, problem: agents.problem ?? problem } : agents
+  }
+
   private async checkOnce(): Promise<ProtectionFigures> {
     const checkedAt = () => this.now().toISOString()
     if (this.removed) return { ...REMOVED, checkedAt: checkedAt() }
@@ -160,7 +170,7 @@ export class AgentProtections {
       checkedAt: checkedAt(),
       problem: holding ? null : 'The rules that keep agents out of this machine were applied, but do not hold.',
       ...(listed && listed.code === 0 ? { drops: dropsIn(listed.stdout, set) } : {}),
-      ...(set.livePreview ? { publicAddressKnown: set.livePreview.publicAddresses.length > 0 } : {}),
+      ...(set.livePreview ? { publicAddressKnown: set.livePreview.publicAddresses.length > 0, publicAddresses: set.livePreview.publicAddresses } : {}),
     }
   }
 
@@ -192,13 +202,20 @@ export function agentRangeRecorded(): void {
   current?.rangeChanged()
 }
 
+/** Once this machine is recorded as a cluster's: its rules stand before anything of the cluster starts. Why not, or null. */
+export async function clusterRecorded(): Promise<string | null> {
+  current?.rangeChanged()
+  const f = await current?.check()
+  return !f || f.holding ? null : f.problem ?? 'The rules that keep the Site\'s cluster off this machine do not hold.'
+}
+
 /** A new public address the machine is seen from was recorded: the rules are checked, and written, at once. */
 export function publicAddressRecorded(): void {
   void current?.check()
 }
 
-export function protectionFigures(now: Date): ProtectionFigures {
-  return current?.figures() ?? { ...NOT_YET, checkedAt: now.toISOString() }
+export function protectionFigures(): ProtectionFigures {
+  return current?.figures() ?? NOT_YET
 }
 
 /**

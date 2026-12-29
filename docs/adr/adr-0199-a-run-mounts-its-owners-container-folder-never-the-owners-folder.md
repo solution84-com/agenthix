@@ -8,6 +8,9 @@ description: A place's folder has two halves. `container/` is what every contain
 **Date:** 2026-11-25
 **Status:** Accepted
 
+> *(Annotated 2026-12-22.)* **Amended by [adr-0242](adr-0242-each-project-has-a-home-machine-and-overflow-runs-mount-its-files.md) — overflow runs only.** One mounts its own copy, not the
+> project's `container/` folder.
+
 ## Context
 
 A run mounts its owner's folder whole, and Docker cannot leave a subfolder out of a bind. So everything only the

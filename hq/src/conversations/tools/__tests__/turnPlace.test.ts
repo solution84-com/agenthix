@@ -20,6 +20,7 @@ const permissionsAt = vi.hoisted(() => ({ boundaries: [] as unknown[] }))
 vi.mock('../../../agents/overrides/agentOverrideService', () => ({
   runPermissions: vi.fn(async (_agent: unknown, boundary: unknown) => { permissionsAt.boundaries.push(boundary); return { approval: 'deferred', allowedTools: [], allowedBashPatterns: [] } }),
 }))
+vi.mock('../../../computers/settings', () => ({ withheldComputerTools: async () => [] }))
 vi.mock('../../members/standing', () => ({ stillInConversation: async () => true }))
 vi.mock('../../members/reading', async importOriginal => ({
   ...(await importOriginal<typeof import('../../members/reading')>()),

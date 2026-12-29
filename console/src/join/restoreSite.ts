@@ -4,7 +4,6 @@
  * there (`backup.restore` from `joined`) — the key never leaves that machine — and the host service renews the
  * site's credential at HQ before it starts it. The site then lives on the new machine; the machine it ran on is
  * replaced, and leaves the fleet, as a move's old machine does. HQ refuses its site already, and now the machine too.
- * Like every site, it is named after the machine it runs on: it takes the new machine's name, here and in HQ.
  */
 import { BRANDING } from '@agenthix/core'
 import type { Activity } from '../activity'
@@ -13,6 +12,7 @@ import type { HostCommands } from '../hosts/commands'
 import type { Presence } from '../hosts/presence'
 import type { PinnedHost, PinnedHosts } from '../state/hosts'
 import type { FleetAdmin } from './joins'
+import { membersOf } from './siteMachines'
 import { nowRunsOn } from './names'
 
 const ONLINE_WAIT_MS = 5 * 60_000
@@ -35,7 +35,9 @@ export async function restoreSite(
   if (result.executionSiteId !== executionSiteId) {
     throw new Error(`${host.machineName} restored a site other than ${lost.siteName}. Look at the fleet before anything else.`)
   }
-  deps.hosts.update(fingerprint, { executionSiteId, siteName: host.machineName })
+  deps.hosts.update(fingerprint, { executionSiteId, siteName: lost.siteName })
+  // Listed with the site still, from which a fleet admin takes them out, to add each again.
+  for (const m of membersOf(deps.hosts, lost.fingerprint)) deps.hosts.update(m.fingerprint, { memberOf: { ...m.memberOf!, first: fingerprint } })
   const said = nowRunsOn(lost.siteName, host.machineName)
 
   const old = deps.hosts.byFingerprint(lost.fingerprint)

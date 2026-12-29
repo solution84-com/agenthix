@@ -161,6 +161,11 @@ export const RUN_ONLY_READS: Readonly<Record<string, RunReads>> = {
   propose_workflow: 'run',
   run_workflow: 'run',
   workflow_run: 'run',
+  list_computers: 'run',
+  preview_computer_app: 'run',
+  start_computer: 'run',
+  release_computer: 'run',
+  computer_in_use: 'run',
   propose_skill: 'run',
   attachment_copy: 'run',
   commit: 'run',
@@ -239,6 +244,11 @@ export const DESCRIPTION_READS: Readonly<Record<string, DescriptionReads>> = {
   offer_new_conversation: 'static',
   keep_listening: 'static',
   set_listening_style: 'static',
+}
+
+/** How a tool only a run can call is kept to its place; null for one nobody placed. */
+export function runReadsOf(tool: string): RunReads | null {
+  return Object.prototype.hasOwnProperty.call(RUN_ONLY_READS, tool) ? RUN_ONLY_READS[tool]! : null
 }
 
 /** How a turn's tool names what it reads; null for a tool nobody placed. */

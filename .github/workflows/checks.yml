@@ -59,7 +59,7 @@ jobs:
           node-version-file: .nvmrc
       - name: The selector's own tests
         # Plain Node, no install: the secure-page check needs TypeScript, and its own job installs and tests it.
-        run: node --test scripts/__tests__/affected.test.mjs scripts/__tests__/checks-verdict.test.mjs scripts/__tests__/regression-results.test.mjs scripts/__tests__/regression-near-limit.test.mjs scripts/__tests__/image-keys.test.mjs scripts/__tests__/image-tag.test.mjs scripts/__tests__/regression-join.test.mjs scripts/__tests__/serial-suites.test.mjs scripts/__tests__/free-disk.test.mjs scripts/__tests__/image-parts.test.mjs scripts/__tests__/tools-stage.test.mjs scripts/__tests__/migration-narrowing.test.mjs scripts/__tests__/pre-push.test.mjs scripts/__tests__/regression-steps.test.mjs scripts/__tests__/regression-queue.test.mjs scripts/__tests__/stopped-twice.test.mjs scripts/__tests__/closed-terminal.test.mjs scripts/__tests__/test-containers.test.mjs scripts/__tests__/preview-flags.test.mjs scripts/__tests__/heap.test.mjs scripts/__tests__/docker-config.test.mjs scripts/__tests__/env-registry.test.mjs scripts/robots/__tests__/robots.test.mjs scripts/cla/__tests__/agreement.test.mjs scripts/cla/__tests__/check.test.mjs
+        run: node --test scripts/__tests__/affected.test.mjs scripts/__tests__/checks-verdict.test.mjs scripts/__tests__/regression-results.test.mjs scripts/__tests__/regression-near-limit.test.mjs scripts/__tests__/image-keys.test.mjs scripts/__tests__/image-tag.test.mjs scripts/__tests__/regression-join.test.mjs scripts/__tests__/serial-suites.test.mjs scripts/__tests__/free-disk.test.mjs scripts/__tests__/image-parts.test.mjs scripts/__tests__/tools-stage.test.mjs scripts/__tests__/migration-narrowing.test.mjs scripts/__tests__/pre-push.test.mjs scripts/__tests__/regression-steps.test.mjs scripts/__tests__/regression-queue.test.mjs scripts/__tests__/stopped-twice.test.mjs scripts/__tests__/closed-terminal.test.mjs scripts/__tests__/test-containers.test.mjs scripts/__tests__/preview-flags.test.mjs scripts/__tests__/heap.test.mjs scripts/__tests__/docker-config.test.mjs scripts/__tests__/env-registry.test.mjs scripts/__tests__/cluster-downloads.test.mjs scripts/__tests__/leave-nothing.test.mjs scripts/robots/__tests__/robots.test.mjs scripts/cla/__tests__/agreement.test.mjs scripts/cla/__tests__/check.test.mjs
       - name: Has this tree already passed?
         id: proof
         if: github.event_name == 'push'
@@ -126,9 +126,10 @@ jobs:
                 echo "The push before this one (\`$BASE\`) did not pass *All checks passed*, so every job runs." >> "$GITHUB_STEP_SUMMARY"
               fi
             fi
+            # Read from a pipe below: a large change's result is longer than Linux takes as one argument.
             result="$(node scripts/affected.mjs "$@" --json)"
-            selected="$(node -e 'process.stdout.write(JSON.stringify(JSON.parse(process.argv[1]).selected))' "$result")"
-            suites="$(node -e 'process.stdout.write(JSON.stringify(JSON.parse(process.argv[1]).suites))' "$result")"
+            selected="$(printf '%s' "$result" | node -e 'process.stdout.write(JSON.stringify(JSON.parse(require("fs").readFileSync(0, "utf8")).selected))')"
+            suites="$(printf '%s' "$result" | node -e 'process.stdout.write(JSON.stringify(JSON.parse(require("fs").readFileSync(0, "utf8")).suites))')"
             {
               echo '```'
               node scripts/affected.mjs "$@"
@@ -530,12 +531,16 @@ jobs:
           (cd site && npm ci --no-audit --no-fund)
           # The OpenCode plugin is its own package inside site, and site's unit tests import it.
           (cd site/opencode-plugin && npm ci --no-audit --no-fund)
+          # The cluster suite takes types from the site and the host service.
+          (cd host && npm ci --no-audit --no-fund)
+          (cd tests/cluster && npm ci --no-audit --no-fund)
       - name: The lockfiles are as committed
         run: scripts/deps/held.sh
       - name: Typecheck
         run: |
           (cd site && npm run typecheck)
           (cd site/opencode-plugin && npm run typecheck)
+          (cd tests/cluster && npm run typecheck)   # no job runs that suite, which needs a cluster
       - name: Unit tests
         run: |
           sudo apt-get update

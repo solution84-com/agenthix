@@ -11,6 +11,7 @@ import { pickedSkillOf, type PickedSkill } from '@agenthix/core'
 import * as dispatchService from '../../../agents/dispatchService'
 import * as siteRuntimeStore from '../../../sessions/siteRuntimeStore'
 import { SiteUnreachableError } from '../../../storage/workspaceStore'
+import { ProjectFilesUnreachedError } from '../../../sites/siteUnreachable'
 import { SessionClosedError } from '../../../sessions/closedSession'
 import { personMayWorkInProject } from '../../../projects/taskOnBehalfOf'
 import { Logger } from '../../../server/utils/logger'
@@ -46,6 +47,7 @@ export async function takeNext(workerSessionId: string): Promise<string | null> 
 }
 
 function dispatchFailure(err: unknown, boundaryName: string): string {
+  if (err instanceof ProjectFilesUnreachedError && err.moving) return `Work in ${boundaryName} can't start while its files move to another machine. Ask again in a few minutes.`
   if (err instanceof SiteUnreachableError) return `The site that does the work in ${boundaryName} can't be reached right now.`
   if (err instanceof SessionClosedError) return `Work in ${boundaryName} can't go on here: the agent's session there has closed.`
   if (err instanceof HttpError) return err.message

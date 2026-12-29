@@ -7,13 +7,14 @@ import { INTEGRATION_SECRET_NAMES, type IntegrationSecretName } from '@agenthix/
 import { peopleByIds } from '../server/identity/people'
 import { mayAdministerPlace } from './access'
 import { secretsDb } from './db'
-import type { Place } from './place'
+import { environmentNames } from './environments'
+import type { Place, Shelf } from './place'
 import { rotationState } from './rotation'
 import { listSecrets, secretHistory } from './store'
-import { usedByMap } from './usedBy'
+import { usedByMap, versionsUsing } from './usedBy'
 import { listVariables, variableHistory } from './variables'
 import type {
-  PersonRef, PlaceSecretsView, PlaceVariablesView, SecretRecordView, SecretView, VariableChangeView,
+  PersonRef, PlaceEnvironmentsView, PlaceSecretsView, PlaceVariablesView, SecretRecordView, SecretView, VariableChangeView,
 } from './views'
 
 const INTEGRATION_WORDS: Record<IntegrationSecretName, string> = {
@@ -29,11 +30,11 @@ async function people(ids: Array<string | null>): Promise<(id: string | null) =>
   }
 }
 
-export async function placeSecretsView(place: Place, userId: string, now: Date = new Date()): Promise<PlaceSecretsView> {
+export async function placeSecretsView(place: Shelf, userId: string, now: Date = new Date()): Promise<PlaceSecretsView> {
   const [rows, versions, mayChange] = await Promise.all([
     listSecrets(place), secretsDb().approvedVersions(place), mayAdministerPlace(place, userId),
   ])
-  const usedBy = usedByMap(versions, 'secret')
+  const usedBy = usedByMap(versionsUsing(versions, place), 'secret')
   const person = await people(rows.map(r => r.replacedById ?? r.createdById))
   const stored: SecretView[] = rows.map(r => ({
     name: r.name,
@@ -55,11 +56,11 @@ export async function placeSecretsView(place: Place, userId: string, now: Date =
   return { mayChange, secrets: [...stored, ...minted] }
 }
 
-export async function placeVariablesView(place: Place, userId: string): Promise<PlaceVariablesView> {
+export async function placeVariablesView(place: Shelf, userId: string): Promise<PlaceVariablesView> {
   const [rows, versions, mayChange] = await Promise.all([
     listVariables(place), secretsDb().approvedVersions(place), mayAdministerPlace(place, userId),
   ])
-  const usedBy = usedByMap(versions, 'variable')
+  const usedBy = usedByMap(versionsUsing(versions, place), 'variable')
   const person = await people(rows.map(r => r.updatedById ?? r.createdById))
   return {
     mayChange,
@@ -70,7 +71,7 @@ export async function placeVariablesView(place: Place, userId: string): Promise<
   }
 }
 
-export async function secretHistoryView(place: Place, name: string): Promise<SecretRecordView[]> {
+export async function secretHistoryView(place: Shelf, name: string): Promise<SecretRecordView[]> {
   const rows = await secretHistory(place, name)
   const person = await people(rows.map(r => r.byUserId))
   return rows.map(r => ({
@@ -78,11 +79,35 @@ export async function secretHistoryView(place: Place, name: string): Promise<Sec
   }))
 }
 
-export async function variableHistoryView(place: Place, name: string): Promise<VariableChangeView[]> {
+export async function variableHistoryView(place: Shelf, name: string): Promise<VariableChangeView[]> {
   const rows = await variableHistory(place, name)
   const person = await people(rows.map(r => r.byUserId))
   return rows.map(r => ({
     action: r.action.toLowerCase() as VariableChangeView['action'], oldValue: r.oldValue, newValue: r.newValue,
     by: person(r.byUserId)!, at: r.at,
   }))
+}
+
+export async function placeEnvironmentsView(place: Place, userId: string, now: Date = new Date()): Promise<PlaceEnvironmentsView> {
+  const [names, rows, versions, computers, mayChange] = await Promise.all([
+    environmentNames(place), secretsDb().environments(place), secretsDb().approvedVersions(place), secretsDb().computersHolding(place), mayAdministerPlace(place, userId),
+  ])
+  const person = await people(rows.map(r => r.forComputersById))
+  return {
+    mayChange, computersOn: computers.on,
+    environments: await Promise.all(names.map(async (name) => {
+      const shelf = { ...place, environment: name }
+      const [secrets, variables] = await Promise.all([listSecrets(shelf), listVariables(shelf)])
+      const usedBy = usedByMap(versionsUsing(versions, shelf), 'secret')
+      const rotations = secrets.map(s => rotationState(s.rotateBy, now))
+      const row = rows.find(r => r.name === name)
+      return {
+        // The same count as its own tab, where what GitHub mints is listed too.
+        name, secrets: secrets.length + INTEGRATION_SECRET_NAMES.filter(n => usedBy.has(n)).length, variables: variables.length,
+        overdue: rotations.filter(r => r === 'overdue').length, dueSoon: rotations.filter(r => r === 'due_soon').length,
+        forComputers: row?.forComputers && row.forComputersAt ? { by: person(row.forComputersById), at: row.forComputersAt } : null,
+        held: computers.environments.filter(e => e === name).length,
+      }
+    })),
+  }
 }

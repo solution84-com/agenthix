@@ -6,6 +6,7 @@ import { Notice, PageHeading, SectionHeading } from '../../components'
 import { useSessionDetails } from '../../auth/useSessionDetails'
 import { navigate } from '../../router'
 import { HQ_PATH } from '../../shell/menu'
+import { lockOf, lockRefusal } from '../site/locked'
 import { useHost, useHostRead } from '../site/useHost'
 import { commandWords, hostOf, HQ_LISTENS_ON, uploadedFiles } from './hqWords'
 import { useHostCommand } from './useHostCommand'
@@ -42,6 +43,7 @@ export function AddressPage({ fingerprint, pollMs }: { fingerprint: string; poll
     return (<><PageHeading title="Address and front door" /><EmptyState variant="inline" title={`Only HQ's machine has HQ's address and a front door. ${host.machineName} carries a site.`} /></>)
   }
 
+  const locked = lockRefusal(lockOf(host))
   const current: Door = host.figures?.frontDoor.on ? 'service' : 'own'
   const selected = choice ?? current
   const machine = host.machineName
@@ -80,7 +82,7 @@ export function AddressPage({ fingerprint, pollMs }: { fingerprint: string; poll
         <SectionHeading>HQ's address</SectionHeading>
         <div className="flex flex-wrap items-center gap-3 rounded-xl border border-border bg-card px-4 py-3">
           <span className="flex-1 font-mono text-body text-text-primary">{address ?? 'HQ has not said its address yet.'}</span>
-          <Button variant="secondary" onClick={() => navigate(maintenanceAddress(HQ_PATH, HQ_KEY, 'move'))}>Change…</Button>
+          <Button variant="secondary" refusal={locked} onClick={() => navigate(maintenanceAddress(HQ_PATH, HQ_KEY, 'move'))}>Change…</Button>
         </div>
         <p className="mt-1.5 text-small text-text-secondary">
           Connected sites and host services are told the new address and switch once it passes their check; an offline site
@@ -104,7 +106,7 @@ export function AddressPage({ fingerprint, pollMs }: { fingerprint: string; poll
         {refusedOn && said && <Notice kind="alert" title={said.title} retry={turnOn} actions={[{ label: 'Keep my own web server', onClick: keepOwn }]}>{said.text}</Notice>}
         {!refusedOn && said?.tone === 'danger' && <Notice kind="alert" title={said.title}>{said.text}</Notice>}
         <div className="mt-3 flex gap-2">
-          <Button variant="primary" disabled={selected === current || command.run.phase === 'working'} onClick={save}>Save</Button>
+          <Button variant="primary" disabled={selected === current || command.run.phase === 'working'} refusal={locked} onClick={save}>Save</Button>
           <Button variant="secondary" onClick={() => navigate(HQ_PATH)}>Cancel</Button>
         </div>
       </div>

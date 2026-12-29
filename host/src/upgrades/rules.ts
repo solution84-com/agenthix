@@ -7,7 +7,10 @@ import { installed, type Context } from '../service/context'
 import { Refusal } from '../owner/results'
 import { cmd } from '../cli/words'
 import { isPublishedVersion } from '../images/published'
-import { readUpgrades } from './settings'
+import { installationOf } from '../state/installation'
+import { refuseWhileRestorePartway } from '../backups/partway'
+import { upgradeLocked } from '../lifecycle/lock'
+import { anySuspended, suspendedNow } from '../lifecycle/suspend'
 import { compare, lineOf, sameLine } from './versions'
 import { freshLineCrossed } from './installFresh'
 
@@ -38,10 +41,18 @@ export function currentVersion(ctx: Context, target: Target): string {
   return from
 }
 
-/** The host service runs HQ and sites of its own major and minor version; a newer one is refused with how to go on. */
+/**
+ * The host service runs HQ and sites of its own major and minor version; a newer one is refused with how to go on. In a
+ * cluster it is never the older one, a fix included: K3s and its rules are the host service's, and move with it.
+ */
 export function hostServiceBehind(ctx: Context, version: string): boolean {
-  return !sameLine(version, ctx.machine.hostServiceVersion) && compare(version, ctx.machine.hostServiceVersion) > 0
+  const own = ctx.machine.hostServiceVersion
+  return compare(version, own) > 0 && (!sameLine(version, own) || !!installationOf(ctx.state).cluster)
 }
+
+/** The host service a version needs, in words: `0.3`, or `0.3.2` where its own line is not enough. */
+export const hostServiceNeeded = (ctx: Context, version: string): string =>
+  (sameLine(version, ctx.machine.hostServiceVersion) ? version : lineOf(version))
 
 /**
  * Refuses an upgrade across a line installed fresh (`installFresh.ts`), with what to do instead. On a 0.1
@@ -61,9 +72,11 @@ function refuseInstallFresh(who: string, from: string, version: string): void {
  * under way (cut short by a restart) is let through, to be finished or put back.
  */
 export function checkUpgrade(ctx: Context, target: Target, version: string, opts: { hostBehindOk?: boolean } = {}): string {
+  refuseWhileRestorePartway(ctx)
   const from = currentVersion(ctx, target)
-  const underWay = readUpgrades(ctx.state).underWay
-  if (underWay && underWay.target === target && underWay.to === version) return underWay.from
+  const unfinished = upgradeLocked(ctx, target, version)
+  if (unfinished) return unfinished.from
+  if (anySuspended(ctx)) throw new Refusal('conflict', `Not upgraded: ${suspendedNow(ctx)} ${NOTHING}`)
   const who = whoText(ctx, target, true)
   if (compare(version, from) === 0) throw new Refusal('conflict', `${who} is already on ${version}. ${NOTHING}`)
   if (compare(version, from) < 0) {
@@ -75,7 +88,7 @@ export function checkUpgrade(ctx: Context, target: Target, version: string, opts
     throw new Refusal('conflict', `This site carries HQ, which is on ${hq.settings.version}, so it goes no further than HQ. Upgrade HQ, which upgrades its site with it: ${cmd(`hq upgrade ${version}`)}`)
   }
   if (!opts.hostBehindOk && hostServiceBehind(ctx, version)) {
-    throw new Refusal('conflict', `${who === 'HQ' ? 'HQ' : 'The site'} ${version} needs the host service ${lineOf(version)} first; this one is ${ctx.machine.hostServiceVersion}. To get it ready and see how to switch to it: ${cmd(`${target} upgrade ${version}`)}`)
+    throw new Refusal('conflict', `${who === 'HQ' ? 'HQ' : 'The site'} ${version} needs the host service ${hostServiceNeeded(ctx, version)} first; this one is ${ctx.machine.hostServiceVersion}. To get it ready and see how to switch to it: ${cmd(`${target} upgrade ${version}`)}`)
   }
   return from
 }

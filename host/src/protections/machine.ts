@@ -1,24 +1,27 @@
 /**
  * What the rules need to know about this machine (host-management spec §8, plan 2.14): whether the host service
- * shares the machine's network, so its firewall is the machine's; and, on Docker Desktop, the address of the
- * computer Docker runs on. There the containers run in a virtual machine: the input hook covers the virtual
+ * shares the machine's network, so its firewall is the machine's; and, where Docker has a virtual machine of its own,
+ * the address of the computer it runs on. There the containers run in a virtual machine: the input hook covers the virtual
  * machine's own ports, but the computer's are reached through `host.docker.internal`, which leaves it.
  */
 import dns from 'node:dns/promises'
 import fs from 'node:fs'
 import os from 'node:os'
 import { LIVE_PREVIEW_PART_BITS, livePreviewPartOf } from '@agenthix/core'
+import type { DockerSystem } from '../docker/landlockProbe'
 import { isIpv4, parseRange, tableFor } from './rules'
 import type { RuleSource } from './protections'
 
-/** The names Docker Desktop gives the computer it runs on. */
-export const DESKTOP_HOST_NAMES = ['host.docker.internal', 'gateway.docker.internal']
+/** The names Docker Desktop, OrbStack and Lima (Colima's and Rancher Desktop's virtual machine) give the computer they run on. */
+export const COMPUTER_NAMES = ['host.docker.internal', 'gateway.docker.internal', 'host.orb.internal', 'host.lima.internal']
 
 export type MachineFacts = {
   /** The machine's network interfaces, by name. */
   interfaces: () => string[]
   /** The kernel's release, which names Docker Desktop's virtual machine. */
   kernel: () => string
+  /** What Docker says of the machine it runs on. */
+  system?: () => Promise<DockerSystem | null>
   lookup: (name: string) => Promise<string[]>
 }
 
@@ -41,6 +44,15 @@ export function sharesMachineNetwork(interfaces: string[]): boolean {
 
 export function isDockerDesktop(kernel: string): boolean {
   return /linuxkit/i.test(kernel)
+}
+
+/**
+ * Docker runs in a virtual machine made for it on somebody's computer, such as a Mac: Docker Desktop's, OrbStack's,
+ * Colima's or Rancher Desktop's. There the site runs in Docker, as ADR-0244 says. A Linux machine a person made, virtual or not, is none of them.
+ */
+export function isDockersOwnMachine(system: DockerSystem | null): boolean {
+  if (!system) return false
+  return isDockerDesktop(system.kernel) || /^(Docker Desktop|OrbStack)$/i.test(system.operatingSystem) || /^(colima(-.+)?|lima-rancher-desktop)$/i.test(system.name)
 }
 
 /**
@@ -75,11 +87,11 @@ export function machineRules(
       }
     }
     const found = new Set<string>()
-    for (const name of DESKTOP_HOST_NAMES) for (const a of await facts.lookup(name)) if (isIpv4(a) && !a.startsWith('127.')) found.add(a)
-    if (isDockerDesktop(facts.kernel()) && found.size === 0) {
+    for (const name of COMPUTER_NAMES) for (const a of await facts.lookup(name)) if (isIpv4(a) && !a.startsWith('127.')) found.add(a)
+    if (found.size === 0 && (isDockerDesktop(facts.kernel()) || isDockersOwnMachine(await facts.system?.() ?? null))) {
       return {
-        problem: 'On Docker Desktop the host service could not find the address of the computer Docker runs on, ' +
-          'so agents could reach it. Restart Docker Desktop, then the host service.',
+        problem: 'The host service could not find the address of the computer Docker runs on, ' +
+          'so agents could reach it. Restart Docker, then the host service.',
       }
     }
     const part = livePreviewPart(range)

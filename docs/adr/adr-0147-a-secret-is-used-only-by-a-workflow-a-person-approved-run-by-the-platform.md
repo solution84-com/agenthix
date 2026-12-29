@@ -8,6 +8,9 @@ description: No secret value ever enters an agent's container. Anything that nee
 **Date:** 2026-10-24
 **Status:** Accepted
 
+> *(Annotated 2026-12-24.)* **One exception, by [adr-0246](adr-0246-a-computer-is-given-an-environment-only-where-a-project-admin-said-so.md):** a Computer is given the values of one environment,
+> where a project admin turned that on with their password. Agents that work there can read them.
+
 ## Context
 
 An agent reads text it doesn't control — a README, an issue, a web page — and can be steered by instructions hidden in

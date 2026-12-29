@@ -114,7 +114,7 @@ export function stoppedBy(entry: TranscriptEntry): string {
   }
 }
 
-/** The folded line's opening for a stopped run: "Paused for the scheduled upgrade of lab", or "Stopped by you". */
+/** The folded line's opening for a stopped run: "Paused for the upgrade of lab", or "Stopped by you". */
 export function stoppedLine(entry: TranscriptEntry): string {
   const d = entry.detail as RunStoppedDetail | null
   if (d?.cause === 'paused') return d.by ? `Paused for ${d.by}` : 'Paused for a scheduled change'

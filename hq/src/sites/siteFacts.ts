@@ -7,6 +7,7 @@ import { prisma } from 'wasp/server'
 import { parseSiteHealth } from '@agenthix/core'
 import { HELD_FOR_RECONNECT_REASON, WAITING_FOR_SLOT_REASON } from '../agents/taskExecutionReasons'
 import { tasksRunOnSite } from '../projects/personalProject'
+import { holding } from './scheduled/runHold'
 import type { StandingInput } from './siteStanding'
 
 export const SITE_FACTS_SELECT = {
@@ -52,14 +53,20 @@ async function waitingFor(siteIds: string[]): Promise<Map<string, { runs: number
   return new Map(siteIds.map((siteId, i) => [siteId, { runs: runs[i], changes: changesBySite.get(siteId) ?? 0, atCapacity: atCapacity[i] }]))
 }
 
+async function sitesChanging(now = new Date()): Promise<Set<string>> {
+  const going = await prisma.scheduledChange.findMany({ where: { state: 'running', resumedAt: null, siteId: { not: null } } })
+  return new Set(going.flatMap(r => (r.siteId && holding(r, now) ? [r.siteId] : [])))
+}
+
 export async function readSiteFacts(where: { id?: string } = {}): Promise<SiteFacts[]> {
   const rows = await prisma.executionSite.findMany({ where, select: SITE_FACTS_SELECT, orderBy: { registeredAt: 'asc' } })
-  const waiting = await waitingFor(rows.map(r => r.siteId))
+  const [waiting, changing] = await Promise.all([waitingFor(rows.map(r => r.siteId)), sitesChanging()])
   return rows.map(({ _count, health, ...row }) => ({
     ...row,
     health: parseSiteHealth(health),
     revoked: row.status === 'REVOKED',
     projectCount: _count.projects,
     waiting: waiting.get(row.siteId) ?? { runs: 0, changes: 0, atCapacity: 0 },
+    changing: changing.has(row.siteId),
   }))
 }

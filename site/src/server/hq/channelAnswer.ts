@@ -2,6 +2,8 @@ import { SITE_PROTOCOL_VERSION, type HQConnectionMessage } from '@agenthix/core'
 import { channelMethods, type ChannelMethod } from './channelMethods'
 import { DEMO_REFUSED_METHOD, siteInDemoMode } from '../../demo/runtime/noContainers'
 import { DEMO_REFUSED_METHODS } from '../../demo/runtime/refusedMethods'
+import { answerFor } from '../homes/forward'
+import { messageForHq } from '../homes/homeLinks'
 import { withRequestSwitches } from '../features/siteFeatures'
 
 /** A request as it arrives: its method is looked up here, its params read by the handler. */
@@ -35,9 +37,9 @@ export async function answerChannelRequest(
   }
   try {
     // The organisation's switches hq sent are the current ones while this request is answered (siteFeatures.ts).
-    reply('channel.response', await withRequestSwitches(msg.payload?.features, () => handler(msg.payload?.params)))
+    reply('channel.response', await withRequestSwitches(msg.payload?.features, () => answerFor(method, msg.payload?.params, handler)))
   } catch (err) {
     // The message, not the stack: hq logs this and an operator reads it there.
-    reply('channel.error', { message: err instanceof Error ? err.message : 'Handler failed', code: 'handler_failed' })
+    reply('channel.error', { message: messageForHq(err), code: 'handler_failed' })
   }
 }

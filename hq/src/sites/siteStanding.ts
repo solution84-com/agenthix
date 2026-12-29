@@ -30,6 +30,8 @@ export type SiteProblem =
   | { kind: 'dockerDown' }
   | { kind: 'diskNearlyFull'; freeBytes?: number; totalBytes?: number }
   | { kind: 'memoryNearlyFull' }
+  /** A machine of a site of several that doesn't answer; `machine` for fleet admins alone. */
+  | { kind: 'machineAway'; machine?: string; since: Date; projects: number }
   | { kind: 'removedWithProjects'; projects: number }
 
 /** `notConnected` is a site that has been connected before, is away now, and has nothing waiting on it. */
@@ -46,6 +48,8 @@ export type StandingInput = {
   projectCount: number
   /** `atCapacity`: runs started on it that wait for one of its places, at its containers-at-once ceiling. */
   waiting: { runs: number; changes: number; atCapacity?: number }
+  /** A change to it is going on, so being away is part of that; false again once it is far over its time. */
+  changing?: boolean
 }
 
 export type Standing = { group: SiteGroup; problems: SiteProblem[] }
@@ -86,7 +90,7 @@ export function siteStanding(site: StandingInput, now: Date, hqStartedAt: Date):
 
   if (site.status === 'VERSION_MISMATCH') {
     problems.push({ kind: 'upgrade', protocolVersion: site.protocolVersion, side: upgradeSide(site.protocolVersion) })
-  } else if (!connected) {
+  } else if (!connected && !site.changing) {
     const { since, past: away } = awayFor(site, now, hqStartedAt)
     const work = site.waiting.runs + site.waiting.changes > 0
     if (away && site.isDefault) problems.push({ kind: 'hqSiteDown', since })
@@ -99,6 +103,7 @@ export function siteStanding(site: StandingInput, now: Date, hqStartedAt: Date):
     const short = healthShortages(site.health)
     if (short.includes('disk') && site.health.disk) problems.push({ kind: 'diskNearlyFull', ...site.health.disk })
     if (short.includes('memory')) problems.push({ kind: 'memoryNearlyFull' })
+    for (const m of site.health.machinesAway ?? []) problems.push({ kind: 'machineAway', machine: m.machine, since: new Date(m.since), projects: m.projectIds.length })
   }
 
   if (problems.length > 0) return { group: 'needsYou', problems }

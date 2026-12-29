@@ -5,12 +5,15 @@
  */
 import { parseHostCeilings } from './figures.js'
 import type { HostTarget } from './figures.js'
-import type { BackupSource, ChangeRequest, HostRefusal, HostRequest, PublishedPortChoice } from './operations.js'
-import { isFingerprint, type HostIdentity } from './envelope.js'
+import type { BackupSource, ChangeRequest, HostRefusal, HostRequest, LoseComputers, PublishedPortChoice } from './operations.js'
+import { isFingerprint, parseHostEnvelope, type HostIdentity } from './envelope.js'
+import { isClusterNode, isMembershipId, parseClusterMachineFacts, parseMachineAddresses, parseProjectIds, type ClusterRequest } from './cluster.js'
+import { isComputerId } from '../cluster/computers.js'
 import { isTransferId } from './transfer.js'
 import { isExportId } from './exportDownload.js'
 import { isPublishedVersion } from './versions.js'
 import { normalisePreviewDomain } from './previews.js'
+import { parseSiteName } from './siteName.js'
 
 export type ParsedHostRequest = { ok: true; request: HostRequest } | { ok: false; refusal: HostRefusal }
 
@@ -42,6 +45,7 @@ function ports(r: Record<string, unknown>, forHq: boolean): PublishedPortChoice 
   const consolePort = optPort(r.consolePort, "Fleet Console's port")
   return { ...(hqPort === undefined ? {} : { hqPort }), ...(consolePort === undefined ? {} : { consolePort }) }
 }
+const siteName = (v: unknown): string => parseSiteName(v) ?? fail('site name')
 const exportId = (v: unknown): string => (isExportId(v) ? v : fail('export'))
 const time = (v: unknown, what: string): string =>
   typeof v === 'string' && !Number.isNaN(Date.parse(v)) ? v : fail(what)
@@ -68,6 +72,9 @@ function source(v: unknown): BackupSource {
   return fail('backup source')
 }
 
+const computerIds = (v: unknown): string[] => (Array.isArray(v) && v.length <= 1_000 && v.every(isComputerId) ? v : fail('Computers'))
+const lose = (v: unknown): { loseComputers?: LoseComputers } => (v === undefined ? {} : { loseComputers: v === 'untold' ? v : computerIds(v) })
+
 function change(r: Record<string, unknown>): ChangeRequest | null {
   switch (r.op) {
     case 'upgrade':
@@ -93,13 +100,13 @@ function change(r: Record<string, unknown>): ChangeRequest | null {
       const hqAddress = to === 'hq' ? optStr(r.hqAddress, "HQ's address") : r.hqAddress === undefined ? undefined : fail("HQ's address")
       const extra = hqAddress === undefined ? {} : { hqAddress }
       return r.role === 'send'
-        ? { op: 'move', role: 'send', target: to, peer, peerIdentity, peerName, transferId, ...extra, ...ports(r, false) }
+        ? { op: 'move', role: 'send', target: to, peer, peerIdentity, peerName, transferId, ...extra, ...lose(r.loseComputers), ...ports(r, false) }
         : { op: 'move', role: 'receive', target: to, peer, peerIdentity, peerName, transferId, siteName: str(r.siteName, 'site name'), ...extra, ...ports(r, to === 'hq') }
     }
     case 'erase':
       return target(r.target) === 'hq'
-        ? { op: 'erase', target: 'hq', confirmAddress: str(r.confirmAddress, 'confirmed address') }
-        : { op: 'erase', target: 'site' }
+        ? { op: 'erase', target: 'hq', confirmAddress: str(r.confirmAddress, 'confirmed address'), ...lose(r.loseComputers) }
+        : { op: 'erase', target: 'site', ...lose(r.loseComputers) }
     case 'suspend':
     case 'resume':
       return { op: r.op, target: target(r.target) }
@@ -108,9 +115,48 @@ function change(r: Record<string, unknown>): ChangeRequest | null {
   }
 }
 
+const node = (v: unknown): string => (isClusterNode(v) ? v : fail("machine's name in the cluster"))
+const membershipId = (v: unknown): string => (isMembershipId(v) ? v : fail('membership'))
+const pressed = (v: unknown): number => (typeof v === 'number' && Number.isSafeInteger(v) && v > 0 ? v : fail('order'))
+const machines = (v: unknown): string[] => parseMachineAddresses(v) ?? fail("machines' addresses")
+
+function cluster(r: Record<string, unknown>): ClusterRequest | null {
+  switch (r.op) {
+    case 'cluster.check':
+    case 'cluster.machines':
+    case 'cluster.backups':
+      return { op: r.op }
+    case 'cluster.leave':
+      return { op: 'cluster.leave', membershipId: membershipId(r.membershipId), ...(r.loseComputers === undefined ? {} : { loseComputers: computerIds(r.loseComputers) }) }
+    case 'cluster.admit':
+      return { op: 'cluster.admit', peerIdentity: identity(r.peerIdentity), membershipId: membershipId(r.membershipId), machine: parseClusterMachineFacts(r.machine) ?? fail('machine') }
+    case 'cluster.members':
+      return { op: 'cluster.members', machines: machines(r.machines) }
+    case 'cluster.join':
+      return { op: 'cluster.join', peerIdentity: identity(r.peerIdentity), invite: parseHostEnvelope(r.invite) ?? fail('invitation'), machines: machines(r.machines) }
+    case 'cluster.welcome':
+    case 'cluster.holds':
+    case 'cluster.lost':
+      return { op: r.op, membershipId: membershipId(r.membershipId) }
+    case 'cluster.keep':
+      return { op: 'cluster.keep', membershipId: membershipId(r.membershipId), pressed: pressed(r.pressed) }
+    case 'cluster.remove':
+      return { op: 'cluster.remove', membershipId: membershipId(r.membershipId), pressed: pressed(r.pressed), ...(r.loseComputers === undefined ? {} : { loseComputers: computerIds(r.loseComputers) }) }
+    case 'cluster.computers':
+      return { op: 'cluster.computers', node: node(r.node), ...(r.membershipId === undefined ? {} : { membershipId: membershipId(r.membershipId) }), on: typeof r.on === 'boolean' ? r.on : fail('choice') }
+    case 'cluster.restore':
+      return { op: 'cluster.restore', membershipId: membershipId(r.membershipId), projects: parseProjectIds(r.projects) ?? fail('projects') }
+    case 'cluster.giveUp':
+      return { op: 'cluster.giveUp', membershipId: membershipId(r.membershipId), project: parseProjectIds([r.project])?.[0] ?? fail('project') }
+    default:
+      return null
+  }
+}
+
 function request(r: Record<string, unknown>): HostRequest | null {
   switch (r.op) {
     case 'figures.read':
+    case 'computers.read':
     case 'backup.take':
     case 'backup.list':
       return { op: r.op }
@@ -125,7 +171,7 @@ function request(r: Record<string, unknown>): HostRequest | null {
     case 'install':
       return target(r.target) === 'hq'
         ? { op: 'install', target: 'hq', version: installVersion(r.version), address: str(r.address, 'address'), ...ports(r, true) }
-        : { op: 'install', target: 'site', version: installVersion(r.version), ...ports(r, false) }
+        : { op: 'install', target: 'site', version: installVersion(r.version), ...(r.name === undefined ? {} : { name: siteName(r.name) }), ...ports(r, false) }
     case 'start':
     case 'stop':
     case 'remove':
@@ -144,6 +190,8 @@ function request(r: Record<string, unknown>): HostRequest | null {
       return { op: 'backup.fetch', backupId: str(r.backupId, 'backup'), key: str(r.key, 'key') }
     case 'address.set':
       return { op: 'address.set', target: target(r.target), address: str(r.address, 'address') }
+    case 'site.name':
+      return { op: 'site.name', name: siteName(r.name) }
     case 'frontDoor.set':
       if (r.on === false) return { op: 'frontDoor.set', on: false }
       if (r.on !== true || r.confirmPorts !== true) fail('confirmation that ports 80 and 443 may be taken')
@@ -166,10 +214,12 @@ function request(r: Record<string, unknown>): HostRequest | null {
     }
     case 'schedule.change':
       return { op: 'schedule.change', changeId: str(r.changeId, 'scheduled change'), at: time(r.at, 'time') }
+    case 'unlock':
+      return { op: 'unlock', target: target(r.target) }
     case 'schedule.cancel':
       return { op: 'schedule.cancel', changeId: str(r.changeId, 'scheduled change') }
     default:
-      return change(r)
+      return cluster(r) ?? change(r)
   }
 }
 

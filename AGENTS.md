@@ -36,11 +36,14 @@ One Git repository, no submodules:
 | `console/` | The Fleet Console — a plain Node server, run from the image `agenthix-console` on hq's machine by default. The fleet admins' portal: listens on `127.0.0.1` only (on a machine Agenthix Cloud runs, also on one remote-access port while Cloud has it on), dials out to hq, and signs every command to a host service; no accounts and no authority of its own | [`console/AGENTS.md`](console/AGENTS.md) |
 | `console-web/` | The Fleet Console's screens — a React app built with Vite into static files, which the Fleet Console's server serves behind its guards. Talks only to that server's API | [`console-web/AGENTS.md`](console-web/AGENTS.md) |
 | `cli/` | `agenthix-cli`, the command-line client: a Node package with no dependencies, built from this repository, that calls hq's `/mcp` as its person through one of their own connections; its commands are the tools hq lists there | [`cli/README.md`](cli/README.md) |
+| `computer/` | The image of a Computer, the virtual machine a project's agents share, and the programs inside it | [`docs/architecture/computers.md`](docs/architecture/computers.md) |
+| `mac/` | A helper that runs Computers on a Mac. An internal alpha: not intended for public use, not supported, and in no installation | [`mac/README.md`](mac/README.md) |
 | `core/` | Shared TypeScript types and protocol definitions, consumed by `hq`, `site`, `host`, `console` and `console-web` | the code |
 | `ui/` | `@agenthix/ui`, the shared web component library and design tokens, consumed by `hq` and `console-web` | [`ui/AGENTS.md`](ui/AGENTS.md) |
 | `docs/` | Architecture, concepts (the domain model), decision records, the QA contract, units of work, and the user guide (`docs/guide/`) | [`docs/architecture/README.md`](docs/architecture/README.md), [`docs/concepts/README.md`](docs/concepts/README.md) |
 | `front-door/` | An optional HTTPS front door (Caddy) for a machine that has none | [`docs/architecture/deployment.md`](docs/architecture/deployment.md) |
 | `tests/cross-app/` | The cross-app suite: boots hq and a site against their test databases and tests them together (`npm run test:cross-app` at the root) | the code |
+| `tests/cluster/` | The isolation suite: proves on a real two-machine K3s cluster (`scripts/cluster/`) what a run and a Computer can't reach. Run by hand; the `testing-a-change` skill | the code |
 | `scripts/dev/` | Development helpers shared by both apps, such as pairing hq with its own site (`pair.sh`) | the `running-locally` skill |
 
 An organisation's **HQ** is its own instance — one per organisation, self-hostable — and the single source of

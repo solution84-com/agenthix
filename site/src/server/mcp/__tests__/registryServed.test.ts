@@ -4,10 +4,11 @@
  * least recoverable. The site serves a few tools itself, the tool search among them, and forwards the rest.
  */
 import { describe, it, expect } from 'vitest'
+import { COMPUTER_WORK_TOOL_NAMES } from '@agenthix/core'
 import { ALL_SYSTEM_MCP_TOOL_NAMES } from '../../../shared/mcpTools'
 import { FORWARDED_TOOLS } from '../forwardedToolSchemas'
 
-const SERVED_LOCALLY = ['stop_processes', 'find_tools', 'use_tool']
+const SERVED_LOCALLY = ['stop_processes', 'find_tools', 'use_tool', ...COMPUTER_WORK_TOOL_NAMES]
 
 describe('the MCP tool registry and what the site serves agree', () => {
   const served = new Set([...SERVED_LOCALLY, ...FORWARDED_TOOLS.map((t) => t.name)])

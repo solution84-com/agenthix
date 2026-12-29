@@ -533,6 +533,11 @@ model AgentSession {
   /// key: a channel's removal must never turn its worker into the main conversation's. A session from before this
   /// column reads as the main conversation's, and takes no brief once it has run one of another part.
   workerChannelId   String?
+  /// When a person last approved, and last denied, this session's request to use a Computer (computers/approval.ts).
+  computerApprovedAt DateTime?
+  computerDeniedAt   DateTime?
+
+  computerUses      ComputerUse[]
 
   @@unique([conversationId, primaryOwnerType, primaryOwnerId, userId, primaryWorkspaceId, workerChannelId, workerGeneration])
 }
@@ -1574,6 +1579,7 @@ model ExecutionSite {
   userStoragePlacements UserStoragePlacement[]
   branchCopies          BranchCopy[]
   orgKnowledgePlacements OrgKnowledgePlacement[]
+  computers              Computer[]
   heldInstructions      HeldSiteInstruction[]
   scheduledChanges      ScheduledChange[]
 
@@ -1926,6 +1932,7 @@ model Project {
 
   @@index([personalOwnerId])
   @@index([spaceId])
+  computers      Computer[]
 }
 
 /// A board is a saved view of the project's tasks in columns (adr-0176): one type's columns (`typeId`), one custom
@@ -2393,6 +2400,12 @@ model Org {
   automationMaxDepth        Int     @default(3)
   /// Default for every project: archive finished tasks after this many days; null = never.
   archiveFinishedAfterDays  Int?    @default(1)
+  /// Whether agents may start Computers (adr-0243); how many a project may have at once, waiting ones included; after
+  /// how many minutes unused one is released; and the memory each new one has, one of core's COMPUTER_MEMORY_GB.
+  computersOn              Boolean @default(false)
+  computersPerProject      Int     @default(1)
+  computersIdleMinutes     Int     @default(60)
+  computersMemoryGb        Int     @default(4)
   /// When the first admin finished setup; setup runs once per HQ, for that admin only.
   setupCompletedAt DateTime?
   /// How much of the organisation the sign-in page shows to someone not signed in.
@@ -3067,9 +3080,9 @@ enum WorkspaceBranchState {
 }
 
 /// One branch of a code workspace's repository, made by hq for one piece of work: a task's or a conversation's.
-/// Branches an agent makes with its own git (a backup) are read from the repository and have no row. At most one
-/// OPEN branch per task, per conversation, and per workspace and name: checked in code, since Prisma has no partial
-/// unique index.
+/// Branches an agent makes with its own git (a backup) are read from the repository and have no row, except those a
+/// Computer pushed. At most one OPEN branch per task, per conversation, and per workspace and name, those of Computers
+/// aside: checked in code, since Prisma has no partial unique index.
 model WorkspaceBranch {
   id                String               @id @default(uuid())
   /// A logical reference: workspaces live in the site's database. Its storage owner is beside it, so a call to the
@@ -3086,6 +3099,8 @@ model WorkspaceBranch {
   conversationId    String?
   /// The person the work is for. Not a relation, as with Task.onBehalfOfUserId.
   userId            String
+  /// A Computer pushed it: beside the branch its work has on the Site, never that one.
+  fromComputer      Boolean              @default(false)
   /// The branch's commit its last merge took in: the merge base for the next (`git merge-tree --merge-base`). Null
   /// until it is first merged.
   lastMergedCommit  String?
@@ -4485,11 +4500,29 @@ enum PlaceSecretKind {
   FILE
 }
 
+/// A named set of a place's secrets and variables, such as Production. Default is there without a row.
+model PlaceEnvironment {
+  id          String             @id @default(uuid())
+  placeType   WorkspaceOwnerType
+  placeId     String
+  /// Never changed: approved workflows name it.
+  name        String
+  createdById String
+  createdAt   DateTime           @default(now())
+  /// A project's Computers may have it, and who last said so or took it back.
+  forComputers     Boolean   @default(false)
+  forComputersById String?
+  forComputersAt   DateTime?
+
+  @@unique([placeType, placeId, name])
+}
+
 /// A secret of a place: typed or uploaded once, never shown again, only replaced.
 model PlaceSecret {
   id           String             @id @default(uuid())
   placeType    WorkspaceOwnerType
   placeId      String
+  environment  String             @default("Default")
   name         String
   kind         PlaceSecretKind
   /// Encrypted (see the module's header); never read back to a page.
@@ -4509,7 +4542,7 @@ model PlaceSecret {
   createdAt    DateTime           @default(now())
   updatedAt    DateTime           @updatedAt
 
-  @@unique([placeType, placeId, name])
+  @@unique([placeType, placeId, environment, name])
   @@index([rotateBy])
 }
 
@@ -4523,6 +4556,8 @@ enum SecretRecordAction {
   PRINTED
   /// *Turn off what uses it* switched off the workflows that name it.
   TURNED_OFF_USERS
+  /// A Computer was given it.
+  TO_COMPUTER
 }
 
 /// The record of every use of a secret (spec part 3, S8): never its value. Kept after the secret is deleted.
@@ -4530,6 +4565,7 @@ model SecretRecord {
   id         String             @id @default(uuid())
   placeType  WorkspaceOwnerType
   placeId    String
+  environment String            @default("Default")
   secretName String
   /// The secret's row while it exists; null for an integration's value and after a delete.
   secretId   String?
@@ -4538,7 +4574,7 @@ model SecretRecord {
   runId      String?
   at         DateTime           @default(now())
 
-  @@index([placeType, placeId, secretName, at])
+  @@index([placeType, placeId, environment, secretName, at])
 }
 
 /// A plain setting of a place: visible to people and agents, edited in place, every change recorded.
@@ -4546,6 +4582,7 @@ model PlaceVariable {
   id          String             @id @default(uuid())
   placeType   WorkspaceOwnerType
   placeId     String
+  environment String             @default("Default")
   name        String
   value       String
   createdById String
@@ -4553,7 +4590,7 @@ model PlaceVariable {
   createdAt   DateTime           @default(now())
   updatedAt   DateTime           @updatedAt
 
-  @@unique([placeType, placeId, name])
+  @@unique([placeType, placeId, environment, name])
 }
 
 enum VariableChangeAction {
@@ -4567,6 +4604,7 @@ model PlaceVariableChange {
   id        String               @id @default(uuid())
   placeType WorkspaceOwnerType
   placeId   String
+  environment String           @default("Default")
   name      String
   action    VariableChangeAction
   oldValue  String?
@@ -4574,7 +4612,7 @@ model PlaceVariableChange {
   byUserId  String
   at        DateTime             @default(now())
 
-  @@index([placeType, placeId, name, at])
+  @@index([placeType, placeId, environment, name, at])
 }
 
 // ──────────────────────────────────────────────
@@ -4798,4 +4836,101 @@ enum AgentAskState {
   KEPT_OUT
   FAILED
   CANCELLED
+}
+
+// ──────────────────────────────────────────────
+// Computers (adr-0243): virtual machines a project's agents build and test in. The row is the record and outlives the
+// machine; the site it is on holds the machine itself.
+// ──────────────────────────────────────────────
+
+enum ComputerState {
+  /// In its site's line, from askedAt.
+  WAITING
+  STARTING
+  RUNNING
+  /// Asked to end; the site has yet to say it did.
+  ENDING
+  ENDED
+}
+
+model Computer {
+  /// Names its machine on the site too.
+  id              String        @id @default(uuid())
+  projectId       String
+  project         Project       @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  executionSiteId String
+  executionSite   ExecutionSite @relation(fields: [executionSiteId], references: [id], onDelete: Cascade)
+  state           ComputerState @default(WAITING)
+  /// Its place in the line. Kept when a start finds no room.
+  askedAt         DateTime      @default(now())
+  /// The person it was asked for (a logical reference), and the agent that asked, if one did.
+  askedForUserId  String
+  askedByAgentId  String?
+  /// Whose secrets and variables it has (a PlaceEnvironment's name), and when it was given them.
+  environment     String?
+  environmentAt   DateTime?
+  /// When its site was last asked to start it.
+  startingAt      DateTime?
+  startedAt       DateTime?
+  /// SHA-256 of the ticket it enters with, until it has, and then of the secret it made itself.
+  ticketHash      String?
+  secretHash      String?
+  /// The site's machine it is on, by its name in the cluster.
+  machine         String?
+  lastUsedAt      DateTime?
+  endedAt         DateTime?
+  /// Why it ends or ended: hq's COMPUTER_ENDS.
+  endedWhy        String?
+  /// The person who released it.
+  endedByUserId   String?
+  /// While it ends: when it was last asked to push what it holds, and why that failed (its own words). Once done, when, and
+  /// the branches it made or added to (core's ComputerSaveResult).
+  saveTriedAt     DateTime?
+  saveProblem     String?
+  savedAt         DateTime?
+  savedAs         Json?
+  /// A person chose to lose what could not be saved.
+  endAnyway       Boolean       @default(false)
+  uses            ComputerUse[]
+  apps            ComputerApp[]
+
+  @@index([projectId, askedAt])
+  @@index([executionSiteId, state, askedAt])
+}
+
+/// An app an agent has running on a Computer and let the project's people open.
+model ComputerApp {
+  /// The id of its address (core's newAppId).
+  id         String   @id
+  computerId String
+  computer   Computer @relation(fields: [computerId], references: [id], onDelete: Cascade)
+  port       Int
+  /// The work it was started for, as its folder and its branch on the Computer are called, and whose it is.
+  folder     String
+  branch     String
+  sessionId  String
+  createdAt  DateTime @default(now())
+
+  @@unique([computerId, port])
+}
+
+/// One conversation's or task's use of a Computer: it has the one it joined last, until that ends.
+model ComputerUse {
+  id         String       @id @default(uuid())
+  computerId String
+  computer   Computer     @relation(fields: [computerId], references: [id], onDelete: Cascade)
+  sessionId  String
+  session    AgentSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  /// The agent, and the person it works for (logical references), as of its last use.
+  agentId    String
+  forUserId  String
+  joinedAt   DateTime
+  /// When a person approved it, for this agent and person; null where the agent's setting let it join without asking.
+  approvedAt DateTime?
+  lastUsedAt DateTime
+  /// When it was last told that the Computer waits for room; null once it has used it, or was told that it runs.
+  waitedAt   DateTime?
+
+  @@unique([computerId, sessionId])
+  @@index([sessionId, joinedAt])
 }

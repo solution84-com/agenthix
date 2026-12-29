@@ -22,9 +22,13 @@ export type RunWaitNote =
   | { kind: 'line'; position: number; agentName: string; agentBusy: boolean }
   /** Its site is at its containers-at-once ceiling; `siteName` as people read it. */
   | { kind: 'slot'; siteName: string | null }
+  /** Its site's disk is full. A client that doesn't know it shows none of these for it. */
+  | { kind: 'disk'; siteName: string | null }
   | { kind: 'noAgent' }
   /** A run on a branch waits for the other runs in its project's container to end. */
   | { kind: 'branch' }
+  /** Its run lost touch with its container, and goes on in another once that one is known to have ended. */
+  | { kind: 'ending' }
 
 /** One row of the Runs panel: a task's run, or a run in one of the person's conversations. */
 export type MyRun = {

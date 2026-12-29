@@ -77,7 +77,8 @@ sequenceDiagram
 2. **Checked by hq** (`hq/src/workflows/runs.ts`, `runsChecks.ts`): the workflow is on, has a version approved in this
    place whose stored content still hashes as approved, every parameter matches its pattern or list, an agent has not
    reached its runs for the hour (30 by default, `AGENT_WORKFLOW_RUNS_PER_HOUR_DEFAULT`), and every secret and variable
-   it names exists. The run is recorded in the same transaction as the count, so two agents cannot both pass the limit.
+   it names exists in the environment the approved version names (`hq/src/secrets/environments.ts`), and no other is
+   looked in. A site older than protocol 1.7 is not sent a workflow that names one. The run is recorded in the same transaction as the count, so two agents cannot both pass the limit.
    For the starter workflows hq also reads GitHub: `push` and `open-pull-request` refuse a protected target branch, and
    `set-github-secrets` sets secrets only on an environment limited to protected branches (`starters/runGuards.ts`).
 3. **Minted.** A step that names `GITHUB_TOKEN` gets one made for this run ([the mint gate](#the-mint-gate)).
@@ -186,13 +187,19 @@ flowchart LR
 One proxy per run, rather than one in the site, because a site in development is not a container and cannot join a
 Docker network, and a site that joined each run's network would put its own server in reach of the steps.
 
+**On a cluster** each step and each proxy is a pod in a namespace of its own (`site/src/agents/cluster/oncePod.ts`), and
+network rules stand in for the two networks: a step with hosts reaches its run's proxy and nothing else, not even the
+cluster's name server, and only that run's steps reach the proxy (`boundary.ts`). Values still go in on standard input.
+Two settings of the table above have no equal there: the most processes is one number for every pod, and a folder in
+memory can't refuse to run programs.
+
 ---
 
 ## Masking and the changed-file scan
 
 Before anything leaves the site, every secret value is replaced with `***` (`site/src/executor/masking/`).
 
-- **What is masked:** every secret of the place, not only the run's, and every token minted for the place that hasn't
+- **What is masked:** every secret of the place, in all its environments, not only the run's, and every token minted for the place that hasn't
   expired (`unexpiredMintedValues`, `hq/src/workflows/integrationValues.ts`), so a value one run left behind is still
   masked when a later run prints it.
 - **What the site is sent to find them:** for each form of each value — as it is, base64 at its three alignments, hex

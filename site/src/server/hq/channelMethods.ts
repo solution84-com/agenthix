@@ -57,6 +57,7 @@ import * as branchWork from '../branches/branchWorkMethods'
 import * as branchReads from '../branches/branchReadMethods'
 import * as mainWork from '../branches/mainWorkMethods'
 import { livePreviewChannelMethods } from '../livePreviews/livePreviewChannel'
+import { computerMethods } from '../../computers/channel'
 
 const startedAt = new Date()
 
@@ -240,6 +241,9 @@ export const channelMethods: ChannelHandlers = {
   [SITE_DIAGNOSTICS_METHODS.readLogs]: (params) => diagnostics.readLogs(params),
   [SITE_DIAGNOSTICS_METHODS.healthNow]: () => diagnostics.healthNow(),
   [SITE_RESTORE_METHODS.report]: () => restoreReport(),
+
+  // Computers (`../../computers/`): virtual machines in this site's cluster.
+  ...computerMethods,
 
   // Sign in with Claude: a person adds a subscription on Anthropic's own page.
   // These need Docker and the agent image on THIS machine — the login runs in a

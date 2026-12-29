@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
-import { SITE_PROTOCOL_VERSION } from '@agenthix/core'
+import { encodeFilesUnreached, FILES_UNREACHED, SITE_PROTOCOL_VERSION } from '@agenthix/core'
 import { SiteChannelRegistry } from '../siteChannelRegistry'
 import type { SiteStatusStore } from '../siteStatusStore'
 
@@ -240,4 +240,14 @@ describe("the organisation's switches on every request (adr-0172, site protocol 
     await expect(answer).rejects.toMatchObject({ code: 'offline' })
     expect(ws.sent).toHaveLength(0)
   })
+})
+
+it("tells that a project's files can't be reached from any other failure", async () => {
+  const conn = await registry.add('s1', fakeSocket() as never)
+  const lost = expect(registry.request('s1', 'site.describe', {})).rejects.toMatchObject({ name: 'ProjectFilesUnreachedError', message: FILES_UNREACHED, revoked: false })
+  conn.pending.fail('1', { message: encodeFilesUnreached(FILES_UNREACHED), code: 'handler_failed' })
+  await lost
+  const other = expect(registry.request('s1', 'site.describe', {})).rejects.toMatchObject({ name: 'ChannelRequestFailed', message: FILES_UNREACHED })
+  conn.pending.fail('2', { message: FILES_UNREACHED, code: 'handler_failed' })
+  await other
 })

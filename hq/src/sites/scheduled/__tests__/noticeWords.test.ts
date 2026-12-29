@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { bannerText, heldMessage, noticeText, pausedReason, toldLine, type ChangeFacts } from '../noticeWords'
+import { bannerText, heldMessage, noticeText, pausedReason, stoppedBy, toldLine, type ChangeFacts } from '../noticeWords'
 import { holding, OVERRUN_MS } from '../runHold'
 
 const at = new Date('2026-10-18T02:00:00Z')
@@ -57,9 +57,11 @@ describe('what members read of a scheduled change @SC-931', () => {
   })
 
   it('says why a task waits and why a message did not go @SC-932', () => {
-    expect(pausedReason(site)).toBe('Paused for scheduled maintenance: the upgrade of office-server. It carries on by itself when that is done.')
+    expect(pausedReason(site)).toBe('Paused for the upgrade of office-server. It carries on by itself when that is done.')
     expect(heldMessage({ kind: 'resize', siteName: 'office-server' })).toBe(
-      'Not sent: office-server is being resized in scheduled maintenance, so no new runs start there until it is done. Try again in a few minutes.')
+      'office-server is being resized, so no new runs start there until that is done. Send it again afterwards.')
+    expect(heldMessage({ kind: 'restore', siteName: 'Home' })).toMatch(/^Home is going back to an earlier backup, so /)
+    expect(stoppedBy({ kind: 'restore', siteName: null })).toBe('the restore of HQ')
   })
 })
 

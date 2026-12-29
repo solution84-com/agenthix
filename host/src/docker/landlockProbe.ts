@@ -24,14 +24,14 @@ export async function probeLandlock(run: DockerRunner, image: string, name: stri
   return abi
 }
 
-/** What `docker info` says of the machine the containers run on: its system's name and its kernel. */
-export type DockerSystem = { operatingSystem: string; kernel: string }
+/** What `docker info` says of the machine the containers run on: its system's name, its kernel, and its own name. */
+export type DockerSystem = { operatingSystem: string; kernel: string; name: string }
 
-export const SYSTEM_ARGS = ['info', '--format', '{{.OperatingSystem}}\t{{.KernelVersion}}']
+export const SYSTEM_ARGS = ['info', '--format', '{{.OperatingSystem}}\t{{.KernelVersion}}\t{{.Name}}']
 
 export async function dockerSystem(run: DockerRunner): Promise<DockerSystem | null> {
   const r = await run(SYSTEM_ARGS, { timeoutMs: 30_000 })
   if (r.code !== 0) return null
-  const [operatingSystem = '', kernel = ''] = r.stdout.trim().split('\t')
-  return { operatingSystem: operatingSystem.trim(), kernel: kernel.trim() }
+  const [operatingSystem = '', kernel = '', name = ''] = r.stdout.trim().split('\t')
+  return { operatingSystem: operatingSystem.trim(), kernel: kernel.trim(), name: name.trim() }
 }

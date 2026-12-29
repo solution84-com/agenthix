@@ -1,7 +1,7 @@
 /**
  * The new machine's side of the restore (spec §13 *A site moves*, step 4): the sealed backup that arrived, opened with
  * this machine's own sealing key, checked, and its site's database and workspaces written back — with the master key
- * its stored secrets are sealed with, and named after this machine, as every site is — and nothing started but the
+ * its stored secrets are sealed with, and with its own name — and nothing started but the
  * site's database. The site starts only when the old machine hands over its credential (receive.ts), so the two
  * never run it at once.
  */
@@ -14,9 +14,10 @@ import { siteImagesWanted, sitePins, siteRefs } from '../images/siteImages'
 import { POSTGRES_IMAGE } from '../images/published'
 import { installed, type Context, type StoredSite } from '../service/context'
 import { Refusal } from '../owner/results'
+import { clusterForRestored } from '../install/cluster'
 import { installSecrets } from '../state/secrets'
 import { siteComposeProject } from '../install/siteCompose'
-import { eachPart, PART, readManifest, sources } from '../backups/parts'
+import { eachPart, PART, readManifest, sources, makeSiteData } from '../backups/parts'
 import { openBackup, WrongKey, type Holder } from '../backups/seal'
 import { compareVersions } from '../backups/restoreSource'
 import { installSubnets } from '../compose/subnets'
@@ -30,7 +31,7 @@ export function identityHolder(keys: HostKeys): Holder {
 
 export type Restored = { siteName: string; takenAt: string }
 
-/** Restores the site in `file` here, stopped. Throws in words; what it wrote is the caller's to clear (`clearSite`). */
+/** Restores the site in `file` here, stopped. Throws in words; what it wrote is the caller's to clear (`lifecycle/siteFolder.ts`). */
 export async function restoreMovedSite(ctx: Context, file: string, keys: HostKeys, hqAddress: string): Promise<Restored> {
   let opened
   try {
@@ -54,12 +55,12 @@ export async function restoreMovedSite(ctx: Context, file: string, keys: HostKey
     const agentSlice = await pickAgentSlice(ctx)
     const { pins } = await checkImages(ctx, siteImagesWanted(manifest.site.version))
     await fetchImages(ctx, [POSTGRES_IMAGE, ...siteRefs(pins, manifest.site.version)])
+    await clusterForRestored(ctx, manifest.site.version, paths)
     keepAgentSlice(ctx.state, agentSlice)
     // The site's stored secrets are sealed with its master key: it comes with the site. The rest are this machine's.
     ctx.state.writeJson(['secrets.json'], { ...installSecrets(ctx.state), siteMasterKey: manifest.secrets.siteMasterKey })
     const site: StoredSite = {
       ...manifest.site,
-      name: ctx.machine.name,
       images: sitePins(pins),
       hqUrl: hqAddress,
     }
@@ -69,7 +70,7 @@ export async function restoreMovedSite(ctx: Context, file: string, keys: HostKey
     const here = installed(ctx).site!
     await ctx.backupIO.createProject(here.project, here.file)
     await ctx.backupIO.startServices(here.project, here.file, ['site-db'])
-    ctx.state.folder('site', 'data')
+    makeSiteData(ctx)
     const src = sources(ctx.names, paths)
     await eachPart(records, async (name, bytes) => {
       if (name === PART.siteDatabase) await ctx.backupIO.restoreDatabase(src[name].container, src[name].database, bytes)
@@ -82,14 +83,4 @@ export async function restoreMovedSite(ctx: Context, file: string, keys: HostKey
     if (err instanceof Refusal) throw err
     throw new Refusal('failed', `The restore stopped partway: ${err instanceof Error ? err.message : String(err)}`)
   }
-}
-
-/** Takes away everything of the site on this machine: its containers, its database's volume, its data and settings. */
-export async function clearSite(ctx: Context): Promise<void> {
-  const site = installed(ctx).site
-  if (site) {
-    await ctx.docker.composeDownWithVolumes(site.project, site.file).catch(() => {})
-    await ctx.docker.removeGroup(ctx.names.agentsProject).catch(() => {})
-  }
-  fs.rmSync(ctx.state.path('site'), { recursive: true, force: true })
 }

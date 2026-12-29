@@ -74,29 +74,57 @@ function onSiteConnected(siteId: string): void {
   // Its live-preview setting, and its live previews brought into step with hq's (livePreviews/reconcile.ts).
   void import('../../livePreviews/reconcile').then(m => m.onSiteConnected(siteId))
     .catch(err => logger.error(`live previews not reconciled for site ${siteId}:`, err))
-  void (async () => {
-    try {
-      await reconcileSite(siteId, (sid, e) => handleSiteEvent(sid, 'run.status', e))
-    } catch (err) {
-      logger.error(`reconcileSite failed for site ${siteId}:`, err)
-    }
-
-    try {
-      await taskRunner.drainHeldTasks(siteId)
-    } catch (err) {
-      logger.error(`drainHeldTasks failed for site ${siteId}:`, err)
-    }
-
+  void import('../../computers/turns').then(m => m.onSiteConnected(siteId))
+    .catch(err => logger.error(`Computers not looked at for site ${siteId}:`, err))
+  void inTurn(siteId, async () => {
+    await resumeTasks(siteId)
     try {
       await reconcileDanglingSessions(siteId)
     } catch (err) {
       logger.error(`reconcileDanglingSessions failed for site ${siteId}:`, err)
     }
-  })()
+  })
 }
 
-export function startSiteChannel(server: HttpServer): void {
-  startSiteNotifications()
+const turns = new Map<string, Promise<void>>()
+
+/** One at a time for a site: a task is started again only once what became of its last run is known. */
+function inTurn(siteId: string, work: () => Promise<void>): Promise<void> {
+  const next = (turns.get(siteId) ?? Promise.resolve()).then(work).catch(err => logger.error(`resuming the work of site ${siteId} failed:`, err))
+  turns.set(siteId, next)
+  void next.then(() => { if (turns.get(siteId) === next) turns.delete(siteId) })
+  return next
+}
+
+async function resumeTasks(siteId: string): Promise<void> {
+  try {
+    await reconcileSite(siteId, (sid, e) => handleSiteEvent(sid, 'run.status', e))
+  } catch (err) {
+    logger.error(`reconcileSite failed for site ${siteId}:`, err)
+  }
+
+  try {
+    await taskRunner.drainHeldTasks(siteId)
+  } catch (err) {
+    logger.error(`drainHeldTasks failed for site ${siteId}:`, err)
+  }
+}
+
+/**
+ * With each health report of a connected site: the tasks held while the machine that keeps their project's files was
+ * away start once it answers, and what the site is still owed is sent again. Asked of each report rather than of a
+ * change between two, since a machine can come back between them.
+ */
+export function onSiteReported(siteId: string, machineBack: boolean): Promise<void> {
+  if (machineBack) void deliverHeldInstructions(siteId)
+  return inTurn(siteId, async () => {
+    if (await taskRunner.hasHeldTasks(siteId)) await resumeTasks(siteId)
+  })
+}
+
+/** `onTrial`: sites reach hq and nothing comes of it, no work, notice or notification. */
+export function startSiteChannel(server: HttpServer, { onTrial = false } = {}): void {
+  if (!onTrial) startSiteNotifications()
   attachSiteChannel(server, {
     registry: siteChannelRegistry,
     authenticate: (siteId, credential) => authenticateSite(siteId, credential),
@@ -106,10 +134,10 @@ export function startSiteChannel(server: HttpServer): void {
     // A site that needs upgrading is told to admins at once.
     markVersionMismatch: async (siteId, version, attemptedAt) => {
       await prismaSiteStatusStore.markVersionMismatch(siteId, version, attemptedAt)
-      void reconcileSiteNotifications()
+      if (!onTrial) void reconcileSiteNotifications()
     },
-    onSiteEvent: handleSiteEvent,
-    onSiteConnected,
+    onSiteEvent: onTrial ? async () => {} : handleSiteEvent,
+    ...(onTrial ? {} : { onSiteConnected }),
   })
 }
 

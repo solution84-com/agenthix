@@ -261,7 +261,7 @@ risk that later resolved. What changes a decision is another record.
 | [ADR-0117](adr-0117-a-host-service-runs-only-signed-published-images.md) | A Host Service Runs Only Signed, Published Images | Accepted |
 | [ADR-0118](adr-0118-a-host-service-replaces-itself-through-a-launcher.md) | A Host Service Replaces Itself Through a Launcher | Accepted |
 | [ADR-0119](adr-0119-a-sites-backup-carries-its-authority.md) | A Site's Backup Carries Its Authority | Accepted |
-| [ADR-0120](adr-0120-a-site-is-named-after-its-machine.md) | A Site Is Named After Its Machine | Accepted |
+| [ADR-0120](adr-0120-a-site-is-named-after-its-machine.md) | A Site Is Named After Its Machine | Superseded by adr-0240 |
 | [ADR-0121](adr-0121-a-conversations-record-is-in-hq-and-its-lead-is-direct-inference.md) | A Conversation's Record Is in hq, and Its Lead Is Direct Inference | Accepted |
 | [ADR-0122](adr-0122-memory-is-recalled-by-meaning-in-three-scopes.md) | Memory Is Recalled by Meaning, in Three Scopes | Accepted |
 | [ADR-0122-s-1](adr-0122-memory-is-recalled-by-meaning-in-three-scopes.md#decision) | ↳ Three scopes, the agent choosing one, and pinned items (its *Decision*) | Superseded by adr-0188 |
@@ -387,6 +387,14 @@ risk that later resolved. What changes a decision is another record.
 | [ADR-0237](adr-0237-products-nest-and-belong-to-projects-and-tasks-and-still-own-nothing.md) | Products Nest and Belong to Projects and Tasks, and Still Own Nothing | Accepted |
 | [ADR-0238](adr-0238-the-right-panel-is-opened-only-by-the-person-and-maximising-is-a-state-of-the-page.md) | The Right Panel Is Opened Only by the Person, and Maximising Is a State of the Page | Accepted |
 | [ADR-0239](adr-0239-until-1-0-0-a-patch-may-add.md) | Until 1.0.0, a Patch May Add | Accepted |
+| [ADR-0240](adr-0240-a-site-is-one-or-more-linux-machines-run-as-one-k3s-cluster.md) | A Site Is One or More Linux Machines Run as One K3s Cluster | Accepted |
+| [ADR-0241](adr-0241-isolation-on-kubernetes-uses-its-standard-pieces.md) | Isolation on Kubernetes Uses Its Standard Pieces; Landlock and Our Signing Check Stay Ours | Accepted |
+| [ADR-0242](adr-0242-each-project-has-a-home-machine-and-overflow-runs-mount-its-files.md) | Each Project Has a Home Machine; Overflow Runs Mount Its Files | Accepted |
+| [ADR-0243](adr-0243-a-computer-is-a-shared-vm-on-kubevirt-in-the-sites-pool.md) | A Computer Is a Shared VM on KubeVirt, in the Site's Pool | Accepted |
+| [ADR-0244](adr-0244-a-mac-runs-agenthix-in-docker-as-a-solo-setup.md) | A Mac Runs Agenthix in Docker, as a Solo Setup | Accepted |
+| [ADR-0245](adr-0245-hourly-backups-are-kept-on-another-machine.md) | Hourly Backups Are Kept on Another Machine | Accepted |
+| [ADR-0246](adr-0246-a-computer-is-given-an-environment-only-where-a-project-admin-said-so.md) | A Computer Is Given an Environment Only Where a Project Admin Said So | Accepted |
 | [ADR-0247](adr-0247-an-artefact-belongs-to-a-conversation-a-project-or-a-person.md) | An Artefact Belongs to a Conversation, a Project or a Person | Accepted |
 | [ADR-0248](adr-0248-any-member-chooses-a-tasks-owner-and-a-new-owners-access-waits-until-they-have-read-it.md) | Any Member Chooses a Task's Owner, and a New Owner's Access Waits Until They Have Read It | Accepted |
+| [ADR-0249](adr-0249-a-macs-computers-are-started-by-a-helper-on-the-mac.md) | A Mac's Computers Are Started by a Helper on the Mac | Accepted |
 | [ADR-0250](adr-0250-a-question-stands-alone-and-agenthix-never-carries-out-its-answer.md) | A Question Stands Alone, and Agenthix Never Carries Out Its Answer | Accepted |

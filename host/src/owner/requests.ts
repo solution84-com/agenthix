@@ -39,8 +39,11 @@ export type MachineRequest =
   | ProviderCliRequest
   /** The changes scheduled on this machine. A controller hears of them by their notices, not by asking. */
   | { op: 'scheduled.list' }
-  /** Brings back an erased HQ or site from the bin, within its grace period (spec §15). */
-  | { op: 'erased.restore'; target: HostTarget }
+  /**
+   * Brings back an erased HQ or site from the bin, within its grace period (spec §15). `backupId`: while it is locked and
+   * can't end, another backup than the one taken before the change.
+   */
+  | { op: 'erased.restore'; target: HostTarget; backupId?: string }
   /** The host service's version: how the launcher knows a new host service answers (ADR-0118). */
   | { op: 'host.version' }
   /** Connecting this machine to a Fleet Console, and leaving it (spec §6). Never a controller's to ask. */
@@ -77,7 +80,7 @@ export type MachineRequest =
    * still in the bin.
    */
   | { op: 'machine.uninstallCheck' }
-  | { op: 'machine.uninstall'; confirmed?: true; purge: string[] }
+  | { op: 'machine.uninstall'; confirmed?: true; purge: string[]; leaveSite?: string }
 
 export type OwnerRequest = MachineRequest | HostRequest
 
@@ -118,7 +121,9 @@ export function parseOwnerRequest(data: unknown): ParsedOwnerRequest {
       if (!Array.isArray(raw) || raw.length > 2) return malformed('names to purge')
       const purge = raw.map(v => text(v, MAX_ADDRESS))
       if (!purge.every((v): v is string => v !== null)) return malformed('names to purge')
-      return { ok: true, request: { op: 'machine.uninstall', ...(r.confirmed ? { confirmed: true } : {}), purge } }
+      const leaveSite = r.leaveSite === undefined ? undefined : text(r.leaveSite, MAX_ADDRESS)
+      if (leaveSite === null) return malformed("machine's name")
+      return { ok: true, request: { op: 'machine.uninstall', ...(r.confirmed ? { confirmed: true } : {}), purge, ...(leaveSite ? { leaveSite } : {}) } }
     }
     case 'hq.cloudConnection':
       return r.action === 'connect' || r.action === 'state' || r.action === 'disconnect'
@@ -197,7 +202,9 @@ export function parseOwnerRequest(data: unknown): ParsedOwnerRequest {
       return user ? { ok: true, request: { op: 'hq.resetPassword', user } } : malformed('user name')
     }
     case 'erased.restore':
-      return r.target === 'hq' || r.target === 'site' ? { ok: true, request: { op: 'erased.restore', target: r.target } } : malformed('target')
+      if (r.target !== 'hq' && r.target !== 'site') return malformed('target')
+      if (r.backupId === undefined) return { ok: true, request: { op: 'erased.restore', target: r.target } }
+      return typeof r.backupId === 'string' && /^[0-9a-f]{8}$/.test(r.backupId) ? { ok: true, request: { op: 'erased.restore', target: r.target, backupId: r.backupId } } : malformed('backup')
     case 'frontDoor.installation': {
       const namespace = text(r.namespace, 31)
       if (!namespace || !/^[a-z][a-z0-9-]*$/.test(namespace)) return malformed('namespace')

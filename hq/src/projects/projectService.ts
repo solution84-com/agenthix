@@ -28,6 +28,8 @@ import { profileForNewProject } from '../billing/profiles'
 import { deletePlaceRecordsOf } from '../secrets/placeDeletion'
 import { conversationRecordErasure } from '../conversations/placeErasure'
 import { projectNotificationErasure } from './projectNotifications'
+import { projectDeletedWith } from '../computers/deleted'
+import { NOT_ENDED } from '../computers/line'
 import { projectSkillErasure } from './projectSkillErase'
 import { partsMayHaveChanged } from '../server/partsChanged'
 import { ensureGeneralSpace, ensurePersonSpace } from '../spaces/defaultSpaces'
@@ -310,6 +312,7 @@ export async function deleteProject(
     prisma.projectMember.findMany({ where: { projectId }, select: { userId: true } }),
     prisma.project.findUnique({ where: { id: projectId }, select: { personalOwnerId: true } }),
   ])
+  const computers = await prisma.computer.findMany({ where: { projectId, state: { in: NOT_ENDED } }, select: { id: true, executionSiteId: true } })
   const members = [...rows.map(m => m.userId), ...(owner?.personalOwnerId ? [owner.personalOwnerId] : [])]
   await prisma.$transaction(async (tx) => {
     await alsoInTransaction?.(tx)
@@ -328,6 +331,7 @@ export async function deleteProject(
     await projectSkillErasure(tx, projectId)
     await tx.project.delete({ where: { id: projectId } })
   })
+  projectDeletedWith(computers)
   await declineWaitingInThreads(closedThreads)
   triggerSnapshotPush()
   void leaveRoomsNoLongerAllowed()

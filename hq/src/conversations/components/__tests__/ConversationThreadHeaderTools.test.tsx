@@ -25,6 +25,7 @@ vi.mock('wasp/client/webSocket', () => ({
     },
   }),
 }))
+vi.mock('../../../computers/pages/ConversationComputerLine', () => ({ ConversationComputerLine: () => null }))
 vi.mock('wasp/client/operations', () => ({
   // The header's one read (members spec): none here, so the conversation's own view stands in.
   getConversationHeader: 'getConversationHeader',

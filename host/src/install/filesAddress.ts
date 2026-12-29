@@ -61,7 +61,7 @@ export async function setFilesAddress(ctx: Context, raw: string, progress: (p: P
     return answer(installed(ctx).hq!.settings.filesOrigin!, true)
   }
   const next: StoredHq = { ...hq, ...chosenFiles(hq.address, host) }
-  await exclusive('change of the files address', () => oneFrontDoorChange(() => rewrite(ctx, next, host, progress)))
+  await exclusive(ctx, 'change of the files address', () => oneFrontDoorChange(() => rewrite(ctx, next, host, progress)))
   return answer(next.filesOrigin!, false)
 }
 

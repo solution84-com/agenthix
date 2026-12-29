@@ -33,7 +33,7 @@ async function propose(place: WorkflowPlace, definition: Record<string, unknown>
   }
   const read = await readProposal('site', { ownerType: place.type, ownerId: place.id, workspaceId: null }, 'workflow.yaml', {
     sites, readYaml: (t) => ({ ok: true, data: JSON.parse(t) }),
-    secretNames: async () => ['KEY'], variableNames: async () => [], executorImageDigest: digest,
+    environment: async (name) => (name === 'Default' ? { secretNames: ['KEY'], variableNames: [] } : null), executorImageDigest: digest,
   })
   if (!read.ok) throw new Error(read.message)
   const result = await storeVersion(place, read.proposal, agentProposer, () => {})
@@ -128,6 +128,7 @@ describe('approving', () => {
     await approveWorkflowVersion({ workflowId: v1.workflowId, hash: v1.hash, via: 'review' }, by)
     const v2 = await propose(place, deploy('echo 2'))
     expect(toListEntry((await listPlaceWorkflows(place))[0])).toMatchObject({ approvedVersion: 1, waitingVersion: 2, enabled: true, secrets: ['KEY'] })
+    expect(toListEntry((await listPlaceWorkflows(place))[0])).not.toHaveProperty('environment')
     await approveWorkflowVersion({ workflowId: v2.workflowId, hash: v2.hash, via: 'review' }, by)
     const states = await prisma.workflowVersion.findMany({ where: { workflowId: v1.workflowId }, orderBy: { number: 'asc' }, select: { state: true } })
     expect(states.map((s) => s.state)).toEqual(['SUPERSEDED', 'APPROVED'])

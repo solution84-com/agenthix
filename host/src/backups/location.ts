@@ -58,11 +58,13 @@ export function confirmLocation(ctx: Context, pendingId: string): { path: string
  * Saves a key a person was just shown as a small file in the state folder, readable by the machine admin only,
  * so they can copy it somewhere apart from the backups. Returns where it is, as the machine sees it.
  */
-export async function saveKeyFile(ctx: Context, words: string, label: 'location' | 'export'): Promise<{ file: string }> {
+export type KeyLabel = 'location' | 'export' | 'recovery'
+
+export async function saveKeyFile(ctx: Context, words: string, label: KeyLabel): Promise<{ file: string }> {
   const bytes = parseKeyWords(words)
   if (!bytes) throw new Refusal('malformed', 'That is not a key this host service made.')
   const stamp = ctx.now().toISOString().replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z')
-  const name = `${label === 'location' ? 'backup-location' : 'export'}-key-${stamp}.txt`
+  const name = `${{ location: 'backup-location', export: 'export', recovery: 'recovery' }[label]}-key-${stamp}.txt`
   ctx.state.writePrivate(['keys', name], `${keyWords(bytes)}\n`)
   const paths = await ctx.machinePaths()
   return { file: paths ? `${paths.state.replace(/\/+$/, '')}/keys/${name}` : ctx.state.path('keys', name) }

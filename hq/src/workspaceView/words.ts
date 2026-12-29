@@ -4,7 +4,7 @@ import type { BranchLineView, BranchWhose, MergeBranchResult, RestoreVersionResu
 
 /** "You, with Kernel", "Mia, with Kernel", "Task SHOP-14", "Mia". `me`: the signed-in person's id. */
 export function whoseLabel(whose: BranchWhose, agentName: string | null, me: string | null = null): string {
-  const who = whose.kind === 'task'
+  const who = whose.kind === 'computer' ? 'A Computer' : whose.kind === 'task'
     ? (whose.taskKey ? `Task ${whose.taskKey}` : 'A task')
     : whose.personId !== null && whose.personId === me ? 'You' : (whose.personName ?? 'A conversation')
   return agentName ? `${who}, with ${agentName}` : who
@@ -38,7 +38,7 @@ export function mergeSummary(line: BranchLineView): string {
     : line.whose.personName
   const agent = agentOf(line)
   const by = agent && forWhom ? `${agent} for ${forWhom}` : agent ?? (forWhom && line.whose.kind === 'conversation' ? forWhom : null)
-  const title = line.whose.title.trim() || line.name
+  const title = (line.whose.kind === 'computer' ? '' : line.whose.title.trim()) || line.name
   return (by ? `${by} · ${title}` : title).slice(0, 200)
 }
 
@@ -59,7 +59,7 @@ export function mergeRefusal(result: MergeBranchResult): string | null {
   switch (result.outcome) {
     case 'merged':
     case 'clash': return null
-    case 'nothing_to_merge': return 'This branch has nothing new to merge since it left main or was last merged. Nothing was changed.'
+    case 'nothing_to_merge': return result.branchClosed ? 'All of this branch was merged before, so it is closed now.' : 'This branch has nothing new to merge since it left main or was last merged. Nothing was changed.'
     case 'main_moved': return 'main moved while this was open: someone merged or restored a version. Look at the changes again, then merge. Nothing was changed.'
   }
 }
@@ -120,6 +120,7 @@ const opener = (whose: BranchWhose) => whose.personName?.trim().split(/\s+/)[0] 
  */
 export function originText(whose: BranchWhose, me?: string | null): string {
   if (whose.kind === 'task') return whose.taskKey ? `task ${whose.taskKey}` : 'a task'
+  if (whose.kind === 'computer') return whose.title
   const title = whose.title.trim() || 'a conversation'
   if (me === undefined || canOpenBranchChat(whose, me)) return title
   return `${possessive(opener(whose))} conversation, ${title}`
@@ -127,6 +128,7 @@ export function originText(whose: BranchWhose, me?: string | null): string {
 
 /** 💬 Chat on a branch whose chat the person cannot open: what it says, and why it is not offered. */
 export function blockedChat(whose: BranchWhose): { label: string; why: string } {
+  if (whose.kind === 'computer') return { label: 'No chat', why: 'This branch was pushed from a Computer, and its name does not say which work it is from.' }
   const name = opener(whose)
   return {
     label: `${possessive(name)} chat`,
@@ -142,6 +144,7 @@ export function branchDetails(line: BranchLineView, me: string | null, changes: 
   const parts: string[] = []
   // Someone else's conversation is named in the origin text, so the person is not said twice.
   if (line.whose.kind === 'conversation' && line.whose.personName && canOpenBranchChat(line.whose, me)) parts.push('You')
+  if (line.fromComputer && line.whose.kind !== 'computer') parts.push('made on a Computer')
   if (line.working) parts.push(`${line.working.agentName} working`)
   if (changes !== null) parts.push(plural(changes, 'change'))
   if (line.behind > 0) parts.push(`${line.behind} behind main`)

@@ -51,6 +51,7 @@ const pinOf = (fleetConsole: FakeConsole, hostId: string) => ({
 export async function twoMachines(): Promise<Two> {
   const old = fakeMachine()
   const fresh = fakeMachine()
+  for (const m of [old, fresh]) m.siteReport.value = null
   old.ctx.machine.name = 'office-server'
   fresh.ctx.machine.name = 'new-server'
   const fleetConsole = await FakeConsole.make()

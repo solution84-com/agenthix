@@ -3,6 +3,7 @@ import { FormField, Input, StatePill } from '@agenthix/ui/primitives'
 import { Notice, parseWhen } from '../../components'
 import { api } from '../../api/client'
 import { useDraft } from '../../forms/drafts'
+import { useRunningComputers } from '../../forms/RunningComputers'
 import { MaintenanceEnding } from '../../forms/MaintenanceEnding'
 import { useWhenChoice } from '../../forms/useChangeCommand'
 import type { FleetHost } from '../dashboard/types'
@@ -45,8 +46,12 @@ export function MoveHqForm({ host, hosts, address, console: fleetConsole, onStar
     i === 0 && host.hqMachine ? { ...r, text: 'Set to the new address by the host service.' }
       : r.name === 'The Fleet Console' ? { ...r, text: "It stays where it runs and dials HQ's new address like a site." } : r)
 
+  // A new address on the same machine ends nothing.
+  const computers = useRunningComputers({ fingerprint: where === 'machine' ? host.fingerprint : null, does: 'move', later: when.mode === 'later', refused: error !== null })
+
   const start = (e: React.FormEvent) => {
     e.preventDefault()
+    if (computers.refusal) return
     const found: typeof errors = {}
     if (asksAddress && !ADDRESS.test(newAddress.trim())) found.address = 'Give the address as a scheme and a host, perhaps with a port: http://192.168.1.30:7800.'
     const t = where === 'machine' ? parseWhen(when, new Date()) : { ok: true as const, at: null }
@@ -59,7 +64,7 @@ export function MoveHqForm({ host, hosts, address, console: fleetConsole, onStar
     }
     setBusy(true)
     setError(null)
-    api<StartedMove>('/hq/move', { method: 'POST', body: { ...(t.at ? { at: t.at } : {}), ...(sentAddress ? { hqAddress: sentAddress } : {}) } })
+    api<StartedMove>('/hq/move', { method: 'POST', body: { ...(t.at ? { at: t.at } : {}), ...(sentAddress ? { hqAddress: sentAddress } : {}), ...computers.lose } })
       .then(move => onStarted(move, new Date()))
       .catch((err: unknown) => setError(err instanceof Error ? err.message : String(err)))
       .finally(() => setBusy(false))
@@ -114,11 +119,12 @@ export function MoveHqForm({ host, hosts, address, console: fleetConsole, onStar
         </p>
       </Section>
       {said?.tone === 'danger' && <Notice kind="alert" title={said.title}>{said.text}</Notice>}
+      {computers.view}
       <MaintenanceEnding idPrefix="move-hq-when" machineName={host.machineName} when={when} onWhen={setWhen} whenError={errors.at}
         run={busy || command.run.phase === 'working' ? { phase: 'working' } : error ? { phase: 'refused', message: error } : { phase: 'idle' }}
         refusedTitle="The move was not started" nowHint="Now: it starts once the new machine has connected and you have confirmed it."
         nowOnly={where === 'address' ? 'Now: a new address on the same machine is changed as soon as you confirm, and cannot be scheduled.' : undefined}
-        done={{ title: 'Started.', text: '' }} />
+        done={{ title: 'Started.', text: '' }} refusal={computers.refusal} />
     </form>
   )
 }

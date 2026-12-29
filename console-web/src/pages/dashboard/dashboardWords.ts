@@ -3,10 +3,12 @@
  * site in one line under it; and the fleet's totals.
  */
 import { HQ_PATH, sitePath } from '../../shell/menu'
+import { keptElsewhere } from '../backups/hourly'
+import { lockOf, lockWords } from '../site/locked'
 import { RELAY_NOT_ANSWERING } from '../hq/relayWords'
 import { changeWords, pendingChanges } from './overview'
 import type { FleetHost, FleetResponse } from './types'
-import { describeHost, diskUsedPercent, runsSite, whenIs } from './words'
+import { cardName, describeHost, diskUsedPercent, runsSite, whenIs } from './words'
 
 /** Past this many sites the drawing becomes a compact list under HQ, with a search. */
 export const COMPACT_AFTER = 20
@@ -38,24 +40,28 @@ export function needsYou(fleet: FleetResponse, now: Date): NeedsYou[] {
   }
   const hq = hqInstall(hqHost)
   const hqUnwell = hqHost?.online === true && hq !== undefined && !hq.healthy && (hq.state !== 'starting' || !!hq.problem)
-  if (hqUnwell) items.push({ key: 'hq', title: HQ_TITLE[hq.state] ?? 'HQ needs attention', text: hq.problem ?? `HQ is ${hq.state}.`, to: HQ_PATH, action: 'Open HQ' })
+  const lock = lockOf(hqHost)
+  if (lock?.stuck) {
+    const { since, why, next } = lockWords(lock, now)
+    items.push({ key: 'hq', title: 'HQ needs attention', text: `${since} ${why} ${next}`, to: HQ_PATH, action: 'Open HQ' })
+  } else if (hqUnwell && !lock) items.push({ key: 'hq', title: HQ_TITLE[hq.state] ?? 'HQ needs attention', text: hq.problem ?? `HQ is ${hq.state}.`, to: HQ_PATH, action: 'Open HQ' })
   // Only while HQ answers: a relay's state from before HQ went quiet is not today's.
   if (fleet.console.hq === 'connected' && fleet.hqRelay && !fleet.hqRelay.answering) {
     items.push({ key: 'hq-relay', ...RELAY_NOT_ANSWERING, to: HQ_PATH, action: 'Open HQ' })
   }
   for (const h of steadyOrder(fleet.hosts)) {
     // HQ's own trouble is said once, as HQ's.
-    if (h.hqMachine && hqUnwell) continue
+    if (h.hqMachine && (hqUnwell || lock)) continue
     const words = describeHost(h, now)
     if (!words.attention) continue
-    items.push({ key: h.fingerprint, title: `${h.machineName} — ${words.attention}`, text: words.sentence, to: sitePath(h.fingerprint), action: `Open ${h.machineName}` })
+    items.push({ key: h.fingerprint, title: `${cardName(h)} — ${words.attention}`, text: words.sentence, to: sitePath(h.fingerprint), action: `Open ${cardName(h)}` })
   }
   return items
 }
 
 /** The menu's order: HQ's site first, then by name, so a site is always where it was last seen. */
 export function steadyOrder(hosts: readonly FleetHost[]): FleetHost[] {
-  return [...hosts].sort((a, b) => Number(b.hqMachine) - Number(a.hqMachine) || a.machineName.localeCompare(b.machineName))
+  return [...hosts].sort((a, b) => Number(b.hqMachine) - Number(a.hqMachine) || cardName(a).localeCompare(cardName(b)))
 }
 
 /** The sites HQ has, its own included, and how many of them are connected now. */
@@ -64,7 +70,7 @@ export function sitesConnected(hosts: readonly FleetHost[]): { connected: number
   return { connected: sites.filter(h => h.online && !h.leftByItself).length, total: sites.length }
 }
 
-export const siteTag = (h: FleetHost): string => (h.hqMachine ? "HQ's site" : runsSite(h) ? 'Site' : 'No site')
+export const siteTag = (h: FleetHost): string => (h.hqMachine ? "HQ's site" : runsSite(h) ? 'Site' : h.memberOf ? "A site's machine" : 'No site')
 
 /** A nightly backup that failed, or has not happened for longer than a night: null while backups are on time. */
 export function backupLate(h: FleetHost, now: Date): string | null {
@@ -79,10 +85,11 @@ export function backupLate(h: FleetHost, now: Date): string | null {
 }
 
 /** A site in one line under HQ: what it is, its runs, its disk, then a planned change or an overdue backup. */
-export function siteLine(h: FleetHost, now: Date): string {
+export function siteLine(h: FleetHost, now: Date, members: readonly FleetHost[] = []): string {
   const parts = [siteTag(h)]
+  if (members.length) parts.push(`on ${h.machineName}, ${members.map(m => m.machineName).join(', ')}`)
   if (runsSite(h) && h.agents) parts.push(`${h.agents.running} of ${h.agents.maxAtOnce} runs`)
-  if (h.figures) parts.push(`disk ${diskUsedPercent(h.figures)}%`)
+  if (h.figures) parts.push(`disk ${Math.max(...[h, ...members].flatMap(m => (m.figures ? [diskUsedPercent(m.figures)] : [])))}%`)
   const late = backupLate(h, now)
   const next = pendingChanges(h)[0]
   if (late) parts.push(late)
@@ -105,8 +112,8 @@ export function hubLine(fleet: FleetResponse, hqHost: FleetHost, now: Date): str
   ].filter(Boolean).join(' · ')
 }
 
-/** The sites whose nightly backups also go to a backup location, off their own machine. */
+/** The sites with a copy off their own machine that a person can open: in a backup location, or on another machine. */
 export function backupsOffMachine(hosts: readonly FleetHost[]): { off: number; total: number } {
   const sites = hosts.filter(h => runsSite(h) && h.figures)
-  return { off: sites.filter(h => h.figures!.backups.locationSet).length, total: sites.length }
+  return { off: sites.filter(keptElsewhere).length, total: sites.length }
 }

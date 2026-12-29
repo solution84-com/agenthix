@@ -1,5 +1,5 @@
 /**
- * The store's one reader of a value is `valuesForRun`, for a run (adr-0147). This keeps it that way: no module but
+ * The store's readers of a value are `valuesForRun` and `valuesToMask`, for a run (adr-0147). This keeps it that way: no module but
  * the store and the run's own code may name it, and nothing outside the store decrypts a place's secret or reads its
  * ciphertext.
  */
@@ -27,8 +27,13 @@ const files = sources(SRC).map(f => ({ rel: path.relative(SRC, f).split(path.sep
 describe('the only reader of a secret @SC-1326', () => {
   // Code, not a comment naming it in backticks.
   it('is named only by the store and the run', () => {
-    const naming = files.filter(f => /(?<!`)\bvaluesForRun\b(?!`)/.test(f.text)).map(f => f.rel)
+    const naming = files.filter(f => /(?<!`)\b(valuesForRun|valuesToMask)\b(?!`)/.test(f.text)).map(f => f.rel)
     expect(naming.filter(rel => !MAY_READ.some(re => re.test(rel)))).toEqual([])
+  })
+
+  it('gives a Computer its environment only as it is let in', () => {
+    const naming = files.filter(f => /(?<!`)\benvironmentForComputer\b(?!`)/.test(f.text)).map(f => f.rel).sort()
+    expect(naming).toEqual(['computers/computerApi.ts', 'secrets/store.ts'])
   })
 
   it('leaves place secrets’ rows to the store’s database side', () => {

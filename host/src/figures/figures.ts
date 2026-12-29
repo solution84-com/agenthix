@@ -15,6 +15,12 @@ import { previewsFigures } from '../previews/previewChecks'
 import { scheduledCount } from '../scheduled/notices'
 import { BackupStore } from '../backups/store'
 import { blockedParts } from '../status/portsBlocked'
+import { hourlyProblem, newestOf } from '../backups/hourly/known'
+import { readHourly, severalHere } from '../backups/hourly/record'
+import { isDockersOwnMachine } from '../protections/machine'
+import { machineReport } from '../cluster/machineWatch'
+import { machineLock } from '../lifecycle/lock'
+import { readInstallation } from '../state/installation'
 
 /** The machine's ceilings until a machine admin or fleet admin sets them: the site's own defaults today. */
 export const DEFAULT_CEILINGS: HostCeilings = {
@@ -43,7 +49,26 @@ function installFigure(target: 'hq' | 'site', version: string, since: string, st
 
 const pad = (n: number) => String(n).padStart(2, '0')
 
+const older = (a: string, b: string) => (a < b ? a : b)
+
 /** From the backup log the host service keeps (backups/store.ts). The location's path never leaves the machine. */
+function hourlyFigures(ctx: Context): Pick<BackupFigures, 'hourly'> {
+  const here = severalHere(ctx)
+  if (!here) return {}
+  const r = readHourly(ctx)
+  const own = newestOf(r.site)
+  return {
+    hourly: {
+      machines: [here.machine, ...here.others.map(o => o.machine)].map((machine) => {
+        const [at, keptOn] = machine === here.machine ? [own && r.allAt?.[machine] ? older(own.at, r.allAt[machine]) : null, own?.keptOn ?? null] : [r.allAt?.[machine] ?? null, here.machine]
+        const why = hourlyProblem(r, machine)
+        return { machine, at, keptOn: at && keptOn, ...(why ? { problem: why } : {}) }
+      }),
+      keyMade: r.keyMadeAt !== undefined,
+    },
+  }
+}
+
 function backupFigures(ctx: Context): BackupFigures {
   const store = new BackupStore(ctx.state)
   const log = store.log()
@@ -55,6 +80,7 @@ function backupFigures(ctx: Context): BackupFigures {
     lastCopyAt: log.copy?.ok ? log.copy.at : null,
     lastExportAt: log.lastExportAt ?? null,
     nightlyAt: `${pad(time.hour)}:${pad(time.minute)}`,
+    ...hourlyFigures(ctx),
   }
 }
 
@@ -68,6 +94,7 @@ function disk(): HostFigures['resources']['disk'] {
 }
 
 export async function collectFigures(ctx: Context): Promise<HostFigures> {
+  const lock = machineLock(ctx)
   const now = ctx.now()
   const { hq, site } = installed(ctx)
   const installs: InstallFigures[] = []
@@ -87,24 +114,36 @@ export async function collectFigures(ctx: Context): Promise<HostFigures> {
     takenAt: now.toISOString(),
     machine: {
       name: ctx.machine.name,
+      ...(site ? { siteName: site.settings.name } : {}),
       system: `${os.type()} ${os.release()} (${os.arch()})`,
       dockerVersion: await ctx.docker.version(),
       hostServiceVersion: ctx.machine.hostServiceVersion,
       upSince: new Date(now.getTime() - os.uptime() * 1000).toISOString(),
+      ...machineReport(ctx),
+      ...(isDockersOwnMachine(await ctx.docker.system()) ? { dockersOwn: true as const } : {}),
+      ...(site ? firstMachine(ctx) : {}),
     },
     resources: {
       cpuLoad: os.loadavg()[0] ?? 0,
+      cpus: os.cpus().length,
       memory: { usedBytes: total - os.freemem(), totalBytes: total },
       disk: disk(),
     },
     ceilings: machineCeilings(ctx),
-    protections: protectionFigures(now),
+    protections: protectionFigures(),
     installs,
     backups: backupFigures(ctx),
     frontDoor: await frontDoorFigures(ctx),
     ...withPreviews(ctx),
     scheduledChanges: scheduledCount(ctx),
+    ...(lock ? { lock } : {}),
   }
+}
+
+/** Whether this machine's site is one other machines can join. */
+function firstMachine(ctx: Context): Pick<HostFigures['machine'], 'takesMachines' | 'computers'> {
+  const cluster = readInstallation(ctx.state)?.cluster
+  return cluster && !cluster.joined ? { takesMachines: true, computers: { node: cluster.machine, off: cluster.computersOff ?? [], on: cluster.computersOn ?? [] } } : {}
 }
 
 /** Live apps' preview address, on HQ's machine only. */

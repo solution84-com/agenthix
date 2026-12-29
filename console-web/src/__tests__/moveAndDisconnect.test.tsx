@@ -95,7 +95,7 @@ describe('Move site… @SC-912', () => {
     expect(screen.queryByText('Moved.')).toBeNull()
     finished = true
     expect(await screen.findByText('Moved.')).toBeTruthy()
-    expect(await screen.findByText('office now runs on new-server, and is named new-server. office-server has left the fleet.')).toBeTruthy()
+    expect(await screen.findByText('office now runs on new-server. office-server has left the fleet.')).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Cancel the move' })).toBeNull()
   })
 
@@ -109,7 +109,7 @@ describe('Move site… @SC-912', () => {
     openAt(`/sites/${TO}/move?move=m9`, 5)
     expect(await screen.findByText('Moved.')).toBeTruthy()
     // Named after the new machine once its own record arrives, which may come after the move's.
-    expect(await screen.findByText('office now runs on new-server, and is named new-server. office has left the fleet.')).toBeTruthy()
+    expect(await screen.findByText('office now runs on new-server. office has left the fleet.')).toBeTruthy()
     expect(screen.queryByRole('dialog', { name: 'Plan maintenance' })).toBeNull()
     expect(window.location.pathname + window.location.search).toBe(`/sites/${TO}/move?move=m9`)
   })

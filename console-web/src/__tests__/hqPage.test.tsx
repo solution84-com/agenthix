@@ -79,7 +79,7 @@ describe("HQ's page @SC-902", () => {
     expect(within(reach).getByText('Your own web server')).toBeTruthy()
     expect(within(reach).getByRole('link', { name: 'Change' }).getAttribute('href')).toBe('/hq/address')
     expect(within(hq).getByRole('region', { name: 'Version' })).toBeTruthy()
-    const own = within(hq).getByRole('link', { name: "Open hq-box's site ›" })
+    const own = within(hq).getByRole('link', { name: "Open the site hq-box ›" })
     expect(own.getAttribute('href')).toBe(`/sites/${FP}`)
     expect(within(hq).getByText(/HQ's own site: 2 of 6 runs/)).toBeTruthy()
     const machine = screen.getByRole('region', { name: 'The machine HQ runs on hq-box' })
@@ -213,6 +213,7 @@ describe('Erase @SC-911', () => {
     expect(screen.getByRole('heading', { name: 'Erase HQ on hq-box?' })).toBeTruthy()
     expect(screen.getByText(/won't see a notice unless you give notice/)).toBeTruthy()
     expect(screen.getByText('For 30 days from then, it can come back')).toBeTruthy()
+    expect(screen.getByText(/HQ's own site on hq-box goes with it, and so do its projects' files\. Other sites lose their HQ; their projects' files stay/)).toBeTruthy()
     const confirm = screen.getByRole('button', { name: 'Erase HQ now' }) as HTMLButtonElement
     const typed = await screen.findByLabelText("Type HQ's address to confirm")
     fireEvent.change(typed, { target: { value: 'hq.acme.o' } })
@@ -238,6 +239,55 @@ describe('Erase @SC-911', () => {
     expect(sent(requests)).toEqual([{
       op: 'schedule', at: new Date('2030-10-17T18:00').toISOString(), change: { op: 'erase', target: 'hq', confirmAddress: ADDRESS },
     }])
+  })
+
+  it('while Computers run there it names their projects, and goes on only once losing their work is ticked', async () => {
+    let there = [{ id: 'c1', project: 'Shop' }, { id: 'c2', project: null }]
+    const requests = fakeServer(routes({
+      [`GET /hosts/${FP}/computers`]: () => ok('computers.read', { computers: there }),
+      [`POST /hosts/${FP}/commands`]: () => { there = [...there, { id: 'c3', project: 'Docs' }]; return refused('erase', 'HQ was not erased: a Computer runs there, for the project Docs.') },
+    }))
+    render(<HqRoute part={null} pollMs={5} />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Erase…' }))
+    const box = await screen.findByRole('region', { name: 'Computers running there' })
+    expect(within(box).getAllByRole('listitem').map(i => i.textContent)).toEqual(['Shop', 'One whose project is not known'])
+    expect(within(box).getByText(/release each in HQ first: open its project, choose Computers, then Release/)).toBeTruthy()
+    fireEvent.change(await screen.findByLabelText("Type HQ's address to confirm"), { target: { value: 'hq.acme.example' } })
+    const confirm = () => screen.getByRole('button', { name: 'Erase HQ now' })
+    expect(confirm().getAttribute('aria-disabled')).toBe('true')
+    fireEvent.click(within(box).getByRole('checkbox'))
+    fireEvent.click(confirm())
+    // One that began since: it is named, and has to be accepted too.
+    expect(await screen.findByText('Docs')).toBeTruthy()
+    expect((screen.getByRole('checkbox', { name: /lose that work/ }) as HTMLInputElement).checked).toBe(false)
+    expect(sent(requests)).toEqual([{ op: 'erase', target: 'hq', confirmAddress: ADDRESS, loseComputers: ['c1', 'c2'] }])
+    // For a later time nothing is given up ahead.
+    fireEvent.click(screen.getByLabelText('At a time…'))
+    expect(screen.queryByRole('checkbox', { name: /lose that work/ })).toBeNull()
+    expect(screen.getByText(/If one runs at that time, the erase does not happen/)).toBeTruthy()
+  })
+
+  it.each([
+    ['is told when it is not known whether one runs', ok('computers.read', { computers: null }), /Whether a Computer runs there can't be told/, true],
+    ['goes on when that could not be read, since the machine looks itself', refused('computers.read', 'Not now.'), /could not be read/, false],
+  ] as const)('%s', async (_what, computers, words, asks) => {
+    const requests = fakeServer(routes({ [`GET /hosts/${FP}/computers`]: computers, [`POST /hosts/${FP}/commands`]: ok('erase', { purgeAfter: '2030-11-12T00:00:00.000Z' }) }))
+    render(<HqRoute part={null} pollMs={5} />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Erase…' }))
+    expect(await screen.findByText(words)).toBeTruthy()
+    fireEvent.change(await screen.findByLabelText("Type HQ's address to confirm"), { target: { value: 'hq.acme.example' } })
+    if (asks) fireEvent.click(screen.getByRole('checkbox', { name: /lose that work/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Erase HQ now' }))
+    await waitFor(() => expect(sent(requests)).toEqual([{ op: 'erase', target: 'hq', confirmAddress: ADDRESS, ...(asks ? { loseComputers: 'untold' } : {}) }]))
+  })
+
+  it('says nothing of Computers where the host service does not know the question', async () => {
+    fakeServer(routes({ [`GET /hosts/${FP}/computers`]: answer('done', { ok: false, op: 'computers.read', refusal: { code: 'unknown_operation', message: 'The host service does not do that.' } }) }))
+    render(<HqRoute part={null} pollMs={5} />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Erase…' }))
+    await screen.findByLabelText("Type HQ's address to confirm")
+    await new Promise(r => setTimeout(r, 30))
+    expect(screen.queryByText(/Whether a Computer runs there/)).toBeNull()
   })
 
   it("a refusal stays in the dialog, in the host service's words", async () => {

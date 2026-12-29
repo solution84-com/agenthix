@@ -14,7 +14,7 @@ import { resolveStorageSite } from '../storage/storageSite'
 import { readWorkflowYaml, type YamlReader } from './definitionYaml'
 import { executorImageForSite } from './executorImage'
 import type { WorkflowPlace } from './placeAccess'
-import { listPlaceSecretNames, listPlaceVariableNames } from './placeNames'
+import { namesOfEnvironment } from './placeNames'
 import { readProposal, type ProposalContent } from './proposalContent'
 import { siteCalls, type SiteCalls } from './siteWorkflows'
 import { githubCeilingFor } from './checks/ceiling'
@@ -52,8 +52,7 @@ export async function proposeWorkflowVersion(input: ProposeInput, deps: ProposeD
   const reading = await readProposal(siteId, workspace, input.path, {
     sites: deps.sites,
     readYaml: deps.readYaml,
-    secretNames: () => listPlaceSecretNames(place),
-    variableNames: () => listPlaceVariableNames(place),
+    environment: (name) => namesOfEnvironment(place, name),
     executorImageDigest: image.digest,
   }, input.githubSecretNames ?? [])
   if (!reading.ok) throw new HttpError(422, reading.message)

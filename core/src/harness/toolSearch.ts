@@ -56,6 +56,7 @@ export const AREA_LABELS: Record<ToolArea, string> = {
   organisation: 'people, agents and projects',
   code: 'code and branches',
   apps: 'apps',
+  computers: 'Computers, where an app is built and tested',
   workflows: 'workflows',
   skills: 'skills',
   conversation: 'this conversation',

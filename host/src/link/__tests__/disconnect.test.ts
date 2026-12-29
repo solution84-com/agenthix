@@ -113,7 +113,7 @@ describe('the site a Fleet Console starts on a machine it connected (join step 5
 
   it('keeps its own connection through an upgrade’s rewrite of its compose file', async () => {
     await managedSite()
-    const { writeProjects } = await import('../../upgrades/rollback')
+    const { writeProjects } = await import('../../compose/running')
     const site = JSON.parse(fs.readFileSync(m.ctx.state.path('site', 'settings.json'), 'utf8'))
     await writeProjects(m.ctx, null, site, { state: '/home/sam/.agenthix' })
     const compose = JSON.parse(fs.readFileSync(m.ctx.state.path('site', 'compose.json'), 'utf8'))

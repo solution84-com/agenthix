@@ -2,7 +2,7 @@
  * How HQ's machine turns into the words on its page (board *HQ's site*, *hq's address and the front door*, *Moving
  * hq*, *Suspend, resume and erase*; spec §11, §13, §15).
  */
-import { BRANDING, type FrontDoorFigures, type InstallFigures } from '@agenthix/core'
+import { BRANDING, type FrontDoorFigures, type InstallFigures, type MachineLock } from '@agenthix/core'
 import type { PillTone } from '@agenthix/ui/primitives'
 import type { NoticeTone } from '../../components'
 import type { FleetHost } from '../dashboard/types'
@@ -51,9 +51,10 @@ export function hqCondition(install: InstallFigures | undefined, local: LocalHqC
   return { kind: 'running' }
 }
 
-export function hqHealth(install: InstallFigures | undefined, online: boolean, haveFigures = true): { label: string; tone: PillTone; sentence: string } {
+export function hqHealth(install: InstallFigures | undefined, online: boolean, haveFigures = true, lock: MachineLock | null = null): { label: string; tone: PillTone; sentence: string } {
   if (!online) return { label: 'Not answering', tone: 'neutral', sentence: "HQ's machine is not answering the Fleet Console." }
   if (!haveFigures) return { label: 'Waiting for figures', tone: 'neutral', sentence: "Waiting for the machine's first figures." }
+  if (lock) return lock.stuck ? { label: 'Needs attention', tone: 'danger', sentence: 'HQ stays locked' } : { label: 'Locked', tone: 'neutral', sentence: `HQ is locked for ${lock.why === 'upgrade' ? 'an upgrade' : 'a restore'}` }
   if (!install) return { label: 'Not installed', tone: 'neutral', sentence: 'HQ is not installed on this machine.' }
   if (!install.healthy) return { label: 'Needs attention', tone: 'danger', sentence: install.problem ?? `HQ is ${install.state}.` }
   return { label: 'Healthy', tone: 'healthy', sentence: 'Healthy — people can sign in' }
@@ -199,10 +200,11 @@ export function whatFollows(hosts: FleetHost[], newAddress: string | null, fleet
   }
   for (const h of hosts) {
     if (h.hqMachine) continue
+    const name = h.siteName || h.machineName
     const offline = !h.online || h.leftByItself
     if (!offline) {
       rows.push({
-        name: h.siteName,
+        name,
         text: newAddress
           ? 'Connected: HQ tells its site and its host service the new address before it stops; each switches once the new HQ proves it is the same one.'
           : 'Connected: its site and its host service reconnect to the same address once the domain points at the new machine.',
@@ -211,8 +213,8 @@ export function whatFollows(hosts: FleetHost[], newAddress: string | null, fleet
     }
     const since = h.since ? `Offline since ${whenIs(h.since, now)}` : 'Offline'
     rows.push(newAddress
-      ? { name: h.siteName, text: `${since}: it will keep trying the old address until it is pointed at the new one.`, pill: 'Will need pointing' }
-      : { name: h.siteName, text: `${since}: it reconnects to the same address when it is back.` })
+      ? { name, text: `${since}: it will keep trying the old address until it is pointed at the new one.`, pill: 'Will need pointing' }
+      : { name, text: `${since}: it reconnects to the same address when it is back.` })
   }
   const consoleHere = hqHost !== undefined && fleetConsole.machineName === hqHost.machineName
   rows.push({

@@ -12,6 +12,7 @@ import { prisma } from 'wasp/server'
 import type { WorkspaceBranch } from '@prisma/client'
 import type { WorkspaceRepoRef } from '@agenthix/core'
 import { listActiveRuns } from '../sessions/siteRuntimeStore'
+import { computerHas } from './computerBranches'
 
 const starting = new Map<string, number>()
 
@@ -33,7 +34,7 @@ export function __resetStartingForTests(): void {
   starting.clear()
 }
 
-type BranchWork = Pick<WorkspaceBranch, 'id' | 'taskId' | 'conversationId' | 'workspaceId'>
+type BranchWork = Pick<WorkspaceBranch, 'id' | 'taskId' | 'conversationId' | 'workspaceId' | 'ownerId' | 'fromComputer'>
 
 /** The run going on each branch now, and its agent's name; a branch with none is absent. */
 export async function runsOnBranches(
@@ -53,11 +54,12 @@ export async function runsOnBranches(
   const agents = await prisma.agent.findMany({ where: { id: { in: [...new Set(runs.map(r => r.agentId))] } }, select: { id: true, name: true } })
   const agentName = new Map(agents.map(a => [a.id, a.name]))
   for (const b of branches) {
+    if (b.fromComputer && !(await computerHas(b))) continue
     const run = runs.find(r => {
       const s = sessionById.get(r.sessionId)
       const taskId = r.taskId ?? s?.taskId ?? null
       if (b.taskId) return taskId === b.taskId
-      return !!b.conversationId && !taskId && s?.conversationId === b.conversationId && s.primaryWorkspaceId === b.workspaceId
+      return !!b.conversationId && !taskId && s?.conversationId === b.conversationId && (b.fromComputer || s.primaryWorkspaceId === b.workspaceId)
     })
     if (run) out.set(b.id, { runId: run.runId, agentName: agentName.get(run.agentId) ?? 'An agent' })
   }

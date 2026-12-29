@@ -9,7 +9,7 @@
 import { prisma } from 'wasp/server'
 import type { RunWaitNote } from '@agenthix/core'
 import { IN_LINE } from '../agents/taskSlotClaim'
-import { WAITING_FOR_BRANCH_REASON, WAITING_FOR_SLOT_REASON } from '../agents/taskExecutionReasons'
+import { isSiteWait, WAITING_FOR_BRANCH_REASON, WAITING_FOR_DISK_REASON, WAITING_FOR_END_REASON } from '../agents/taskExecutionReasons'
 import { lineOrder } from '../agents/agentLineOrder'
 import { displaySiteName } from '../shared/siteName'
 
@@ -48,7 +48,7 @@ export { lineOrder }
 const pairKey = (projectId: string, agentId: string | null) => `${projectId}:${agentId}`
 
 function needsNote(t: NoteTask): boolean {
-  if (t.runState === 'RUN_ACTIVE') return t.runStateReason === WAITING_FOR_SLOT_REASON || t.runStateReason === WAITING_FOR_BRANCH_REASON
+  if (t.runState === 'RUN_ACTIVE') return isSiteWait(t.runStateReason)
   // A reason already given (held, no agent...) is shown as it is.
   return t.runState === 'RUN_QUEUED' && (!!t.assignedAgentId || !t.runStateReason)
 }
@@ -80,7 +80,8 @@ export async function withRunWaitNotes<T extends NoteTask>(tasks: T[]): Promise<
   const noteFor = (t: T): RunWaitNote | null => {
     if (!needsNote(t)) return null
     if (t.runState === 'RUN_ACTIVE' && t.runStateReason === WAITING_FOR_BRANCH_REASON) return { kind: 'branch' }
-    if (t.runState === 'RUN_ACTIVE') return { kind: 'slot', siteName: sites.get(t.projectId) ?? null }
+    if (t.runState === 'RUN_ACTIVE' && t.runStateReason === WAITING_FOR_END_REASON) return { kind: 'ending' }
+    if (t.runState === 'RUN_ACTIVE') return { kind: t.runStateReason === WAITING_FOR_DISK_REASON ? 'disk' : 'slot', siteName: sites.get(t.projectId) ?? null }
     if (!t.assignedAgentId) return { kind: 'noAgent' }
     const place = position.get(t.id)
     if (place === undefined) return null

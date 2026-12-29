@@ -15,6 +15,6 @@ export function runPausedReason(by: string | null | undefined): string {
 }
 
 /** Is this recorded error the reason a run was paused? */
-export function isRunPausedReason(error: string | null | undefined): boolean {
+export function isRunPausedReason(error: string | null | undefined): error is string {
   return typeof error === 'string' && error.startsWith(RUN_PAUSED_REASON_PREFIX)
 }

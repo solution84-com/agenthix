@@ -28,9 +28,13 @@ import { backupsStatus } from '../backups/status'
 import { cancelScheduled, changeScheduled, listScheduled, scheduleChange } from '../scheduled/scheduler'
 import { upgradesOperation } from '../upgrades/operations'
 import { upgrade } from '../upgrades/upgrade'
-import { upgradePartway, upgradesStatus } from '../upgrades/status'
+import { upgradesStatus } from '../upgrades/status'
 import { runNow } from '../lifecycle/changes'
 import { restoreFromBin } from '../lifecycle/bin'
+import { machineLock } from '../lifecycle/lock'
+import { stepsOf } from '../lifecycle/steps'
+import { tryAgain } from '../lifecycle/underLock'
+import { refuseByLock } from './whileLocked'
 import { lifecycleStatus } from '../lifecycle/status'
 import { consoleOperation } from './consoleOps'
 import { linkStatus } from '../link/status'
@@ -39,10 +43,12 @@ import { pointSite } from '../install/siteAddress'
 import { pointMachine } from '../link/pointMachine'
 import { askHqMoveCode, askMoveCode } from '../move/code'
 import { hqRecoverCheck, recoverHq } from '../move/hqRecover'
+import { runningComputers } from '../lifecycle/runningComputers'
 import { uninstallPlan } from '../lifecycle/uninstall'
 import { uninstallRun } from '../lifecycle/uninstallSteps'
-import { isDemoInstallation } from '../state/installation'
+import { installationOf, isDemoInstallation } from '../state/installation'
 import { resetDemo } from '../demo/reset'
+import { nameSite } from '../install/siteName'
 import { nextDemoReset } from '@agenthix/core'
 import { CLOUD_NOT_AVAILABLE, cloudFeatureOn } from '../cloud/flag'
 import { hqServicesOf } from '../images/partsOfVersion'
@@ -109,9 +115,12 @@ export function logLines(out: string, names: Record<string, string>): LogLineFig
  * through the pinned Fleet Console (`controller.ts`), who is named on what they schedule.
  */
 export async function hostOperation(ctx: Context, request: HostRequest, progress: (p: Progress) => void, by: HostActor = MACHINE_ADMIN): Promise<unknown> {
+  refuseByLock(ctx, request.op)
   switch (request.op) {
     case 'figures.read':
       return collectFigures(ctx)
+    case 'computers.read':
+      return { computers: await runningComputers(ctx) }
     case 'logs.read': {
       const p = project(ctx, request.target)
       const services = servicesOf(request.target, p.settings.version)
@@ -159,6 +168,8 @@ export async function hostOperation(ctx: Context, request: HostRequest, progress
       return setCapacity(ctx, request.ceilings)
     case 'address.set':
       return request.target === 'hq' ? moveHqAddress(ctx, request.address, progress) : pointSite(ctx, request.address, progress)
+    case 'site.name':
+      return nameSite(ctx, request.name)
     case 'upgrade':
       return upgrade(ctx, request.target, request.version, progress)
     case 'schedule':
@@ -171,6 +182,9 @@ export async function hostOperation(ctx: Context, request: HostRequest, progress
     case 'resume':
       await runNow(ctx, request, by, progress)
       return { state: request.op === 'suspend' ? 'suspended' : 'started' }
+    case 'unlock':
+      await tryAgain(ctx, request.target, stepsOf(ctx, 'Unlocking', progress), true)
+      return { state: 'started' }
     case 'erase': {
       const { erased } = await runNow(ctx, request, by, progress)
       return { purgeAfter: erased?.entry.purgeAfter ?? null, hqTold: erased?.hqTold ?? null, inLocation: !!erased?.entry.location?.names.includes(erased.entry.finalBackup) }
@@ -181,6 +195,7 @@ export async function hostOperation(ctx: Context, request: HostRequest, progress
 }
 
 async function operation(ctx: Context, request: OwnerRequest, progress: (p: Progress) => void, closed?: AbortSignal): Promise<unknown> {
+  refuseByLock(ctx, request.op)
   switch (request.op) {
     case 'console.connect':
     case 'console.disconnect':
@@ -209,7 +224,7 @@ async function operation(ctx: Context, request: OwnerRequest, progress: (p: Prog
     case 'machine.uninstallCheck':
       return uninstallPlan(ctx)
     case 'machine.uninstall':
-      return uninstallRun(ctx, { confirmed: request.confirmed === true, purge: request.purge }, progress)
+      return uninstallRun(ctx, { confirmed: request.confirmed === true, purge: request.purge, leaveSite: request.leaveSite }, progress)
     case 'hq.cloudConnection':
     case 'console.resetCode':
       // Agenthix Cloud's, behind its flag (adr-0189); turning remote access off stays open, so it can always be closed.
@@ -221,7 +236,7 @@ async function operation(ctx: Context, request: OwnerRequest, progress: (p: Prog
       return providerCliOperation(ctx, request)
     case 'machine.status': {
       const door = frontDoorSettings(ctx)
-      const status = { ...(await machineStatus(ctx.machine, installed(ctx), ctx.docker, ctx.hqControl)), protections: protectionFigures(ctx.now()), backups: backupsStatus(ctx), scheduled: listScheduled(ctx), upgrades: upgradesStatus(ctx), lifecycle: lifecycleStatus(ctx), management: await linkStatus(ctx), blocked: await blockedParts(ctx), unchangedSince: await unchangedSince(ctx) }
+      const status = { ...(await machineStatus(ctx.machine, installed(ctx), ctx.docker, ctx.hqControl)), protections: protectionFigures(), backups: backupsStatus(ctx), scheduled: listScheduled(ctx), upgrades: upgradesStatus(ctx), lifecycle: lifecycleStatus(ctx), management: await linkStatus(ctx), blocked: await blockedParts(ctx), unchangedSince: await unchangedSince(ctx), ...(installationOf(ctx.state).cluster?.joined ? { furtherMachine: true as const } : {}) }
       const demo = isDemoInstallation(ctx.state) ? { demo: { nextResetAt: nextDemoReset(ctx.now()).toISOString() } } : {}
       return door ? { ...status, ...demo, frontDoor: { on: door.on, hosts: door.hosts } } : { ...status, ...demo }
     }
@@ -230,7 +245,7 @@ async function operation(ctx: Context, request: OwnerRequest, progress: (p: Prog
     case 'frontDoor.installation':
       return frontDoorInstallation(ctx, request.namespace, request.remove === true, progress)
     case 'scheduled.list':
-      return { machine: ctx.machine.name, changes: listScheduled(ctx), upgradePartway: upgradePartway(ctx) }
+      return { machine: ctx.machine.name, changes: listScheduled(ctx), lock: machineLock(ctx) }
     case 'host.version':
       return { version: ctx.machine.hostServiceVersion }
     case 'machine.install':
@@ -240,13 +255,15 @@ async function operation(ctx: Context, request: OwnerRequest, progress: (p: Prog
     case 'hq.inviteAdmin':
       return hqLink(ctx, 'invite-admin', [])
     case 'erased.restore':
-      return restoreFromBin(ctx, request.target, progress)
+      return restoreFromBin(ctx, request.target, progress, request.backupId)
     case 'hq.resetPassword':
       return hqLink(ctx, 'reset-password', [request.user])
     case 'backup.status':
     case 'backup.location':
     case 'backup.locationConfirm':
     case 'backup.saveKey':
+    case 'backup.recoveryKey':
+    case 'backup.recoveryKeySet':
     case 'backup.exportNow':
     case 'restore.list':
     case 'restore.check':
@@ -271,7 +288,7 @@ export function ownerHandler(ctx: Context): Handler {
     try {
       return { ok: true, op: parsed.request.op, result: await operation(ctx, parsed.request, progress, closed) }
     } catch (err) {
-      if (err instanceof Refusal) return { ok: false, op: parsed.request.op, refusal: { code: err.code, message: err.message } }
+      if (err instanceof Refusal) return { ok: false, op: parsed.request.op, refusal: { code: err.code, message: err.message, ...(err.projects ? { projects: err.projects } : {}) } }
       const refusal: HostRefusal = { code: 'failed', message: err instanceof Error ? err.message : String(err) }
       return { ok: false, op: parsed.request.op, refusal }
     }

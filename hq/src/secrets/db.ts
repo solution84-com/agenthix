@@ -1,14 +1,16 @@
 /**
  * The secret store's database side: the only code that touches `PlaceSecret`, `SecretRecord`, `PlaceVariable` and
  * `PlaceVariableChange`, and the reads of approved workflow versions it needs for *Used by*. A secret's row comes out
- * as `SecretMeta`, which has no value; the one read of a ciphertext is `sealed`, for `store.ts`'s `valuesForRun`.
+ * as `SecretMeta`, which has no value; the reads of a ciphertext are `sealed` and `allSealed`, for `store.ts`'s
+ * `valuesForRun` and `valuesToMask`.
  *
  * Behind an interface so the store's rules are tested against an in-memory one (`useSecretsDb`); the database itself
  * is tested in `db.integration.test.ts`.
  */
 import { prisma } from 'wasp/server'
 import type { PlaceSecretKind, SecretRecordAction, VariableChangeAction } from '@prisma/client'
-import { placeWhere as where, type Place } from './place'
+import { computerSettings } from '../computers/settings'
+import { environmentOf, placeWhere, shelfWhere as where, type Place, type Shelf } from './place'
 
 export type SecretMeta = {
   id: string
@@ -52,6 +54,8 @@ export type VariableChangeRow = {
   at: Date
 }
 
+export type EnvironmentRow = { id: string; name: string; createdAt: Date; forComputers: boolean; forComputersById: string | null; forComputersAt: Date | null }
+
 /** An approved version of a workflow of the place, as *Used by* reads it. */
 export type ApprovedVersion = {
   workflowId: string
@@ -61,36 +65,48 @@ export type ApprovedVersion = {
   githubSecretNames: string[]
 }
 
-export type DueRotation = { place: Place; id: string; name: string; rotateBy: Date }
+export type DueRotation = { place: Shelf; id: string; name: string; rotateBy: Date }
 
 export type NewSecret = Omit<SecretMeta, 'createdAt' | 'replacedAt' | 'replacedById'> & { ciphertext: Buffer }
 export type Replacement = { kind: PlaceSecretKind; ciphertext: Buffer; replacedById: string; rotateBy: Date | null }
 
 export interface SecretsDb {
-  secretByName(place: Place, name: string): Promise<SecretMeta | null>
-  secrets(place: Place): Promise<SecretMeta[]>
-  secretNames(place: Place): Promise<string[]>
+  secretByName(place: Shelf, name: string): Promise<SecretMeta | null>
+  secrets(place: Shelf): Promise<SecretMeta[]>
+  secretNames(place: Shelf): Promise<string[]>
   /** False when the place already has a secret of that name. */
-  createSecret(place: Place, secret: NewSecret, record: SecretRecordRow): Promise<boolean>
+  createSecret(place: Shelf, secret: NewSecret, record: SecretRecordRow): Promise<boolean>
   replaceSecret(id: string, r: Replacement, record: SecretRecordRow): Promise<void>
   describeSecret(id: string, d: Pick<SecretMeta, 'description' | 'issuer' | 'renewAt' | 'rotateBy'>): Promise<void>
   deleteSecret(id: string, record: SecretRecordRow): Promise<void>
   /** The named secrets' ciphertexts: only for `valuesForRun`. */
-  sealed(place: Place, names: string[]): Promise<Array<{ id: string; name: string; ciphertext: Buffer }>>
-  addRecords(place: Place, records: SecretRecordRow[]): Promise<void>
+  sealed(place: Shelf, names: string[]): Promise<Array<{ id: string; name: string; ciphertext: Buffer }>>
+  /** Every secret of the place, of all its environments: only for `valuesToMask`. */
+  allSealed(place: Place): Promise<Array<{ id: string; name: string; environment: string; ciphertext: Buffer }>>
+  addRecords(place: Shelf, records: SecretRecordRow[]): Promise<void>
   /** Newest first. */
-  records(place: Place, name: string): Promise<SecretRecordRow[]>
+  records(place: Shelf, name: string): Promise<SecretRecordRow[]>
 
-  variableByName(place: Place, name: string): Promise<VariableRow | null>
-  variables(place: Place): Promise<VariableRow[]>
+  variableByName(place: Shelf, name: string): Promise<VariableRow | null>
+  variables(place: Shelf): Promise<VariableRow[]>
   /** False when the place already has a variable of that name. */
-  createVariable(place: Place, name: string, value: string, byUserId: string): Promise<boolean>
+  createVariable(place: Shelf, name: string, value: string, byUserId: string): Promise<boolean>
   /** Every write keeps its change, old → new, in the same transaction. */
-  updateVariable(place: Place, v: VariableRow, value: string, byUserId: string): Promise<void>
-  deleteVariable(place: Place, v: VariableRow, byUserId: string): Promise<void>
+  updateVariable(place: Shelf, v: VariableRow, value: string, byUserId: string): Promise<void>
+  deleteVariable(place: Shelf, v: VariableRow, byUserId: string): Promise<void>
   /** Newest first. */
-  variableChanges(place: Place, name: string): Promise<VariableChangeRow[]>
+  variableChanges(place: Shelf, name: string): Promise<VariableChangeRow[]>
 
+  /** Those a person added, by name: Default is always there, whether or not it has a row. */
+  environments(place: Place): Promise<EnvironmentRow[]>
+  createEnvironment(place: Place, name: string, byUserId: string): Promise<boolean>
+  deleteEnvironment(place: Shelf): Promise<void>
+  /** Default has a row from the first time it is said of it. */
+  setForComputers(place: Shelf, on: boolean, byUserId: string): Promise<void>
+  /** Whether anything in it was set, changed or deleted since. */
+  changedSince(place: Shelf, at: Date): Promise<boolean>
+  /** The environment of each Computer of the project that was given one's values and still runs, and whether the organisation has Computers at all. */
+  computersHolding(place: Place): Promise<{ on: boolean; environments: string[] }>
   approvedVersions(place: Place): Promise<ApprovedVersion[]>
   /** Secrets with a rotate-by date on or before `before`. */
   dueRotations(before: Date): Promise<DueRotation[]>
@@ -102,13 +118,14 @@ const META = {
 } as const
 const RECORD = { secretName: true, secretId: true, action: true, byUserId: true, runId: true, at: true } as const
 const VARIABLE = { id: true, name: true, value: true, createdById: true, updatedById: true, createdAt: true, updatedAt: true } as const
+const ENVIRONMENT = { id: true, name: true, createdAt: true, forComputers: true, forComputersById: true, forComputersAt: true } as const
 const CHANGE = { name: true, action: true, oldValue: true, newValue: true, byUserId: true, at: true } as const
 
 const isUniqueClash = (err: unknown) => typeof err === 'object' && err !== null && (err as { code?: string }).code === 'P2002'
 
 export const prismaSecretsDb: SecretsDb = {
   secretByName: (place, name) => prisma.placeSecret.findUnique({
-    where: { placeType_placeId_name: { ...where(place), name } }, select: META,
+    where: { placeType_placeId_environment_name: { ...where(place), name } }, select: META,
   }),
   secrets: place => prisma.placeSecret.findMany({ where: where(place), select: META, orderBy: { name: 'asc' } }),
   secretNames: async place => (await prisma.placeSecret.findMany({
@@ -127,7 +144,7 @@ export const prismaSecretsDb: SecretsDb = {
     }
   },
   replaceSecret: async (id, r, record) => {
-    const row = await prisma.placeSecret.findUniqueOrThrow({ where: { id }, select: { placeType: true, placeId: true } })
+    const row = await prisma.placeSecret.findUniqueOrThrow({ where: { id }, select: { placeType: true, placeId: true, environment: true } })
     await prisma.$transaction([
       prisma.placeSecret.update({
         where: { id },
@@ -143,7 +160,7 @@ export const prismaSecretsDb: SecretsDb = {
     await prisma.placeSecret.update({ where: { id }, data: d })
   },
   deleteSecret: async (id, record) => {
-    const row = await prisma.placeSecret.findUniqueOrThrow({ where: { id }, select: { placeType: true, placeId: true } })
+    const row = await prisma.placeSecret.findUniqueOrThrow({ where: { id }, select: { placeType: true, placeId: true, environment: true } })
     await prisma.$transaction([
       prisma.placeSecret.delete({ where: { id } }),
       // The record outlives the secret: it keeps the name, not the row.
@@ -154,6 +171,9 @@ export const prismaSecretsDb: SecretsDb = {
   sealed: async (place, names) => (await prisma.placeSecret.findMany({
     where: { ...where(place), name: { in: names } }, select: { id: true, name: true, ciphertext: true },
   })).map(r => ({ id: r.id, name: r.name, ciphertext: Buffer.from(r.ciphertext) })),
+  allSealed: async place => (await prisma.placeSecret.findMany({
+    where: placeWhere(place), select: { id: true, name: true, environment: true, ciphertext: true },
+  })).map(r => ({ ...r, ciphertext: Buffer.from(r.ciphertext) })),
   addRecords: async (place, records) => {
     if (records.length) await prisma.secretRecord.createMany({ data: records.map(r => ({ ...where(place), ...r })) })
   },
@@ -162,7 +182,7 @@ export const prismaSecretsDb: SecretsDb = {
   }),
 
   variableByName: (place, name) => prisma.placeVariable.findUnique({
-    where: { placeType_placeId_name: { ...where(place), name } }, select: VARIABLE,
+    where: { placeType_placeId_environment_name: { ...where(place), name } }, select: VARIABLE,
   }),
   variables: place => prisma.placeVariable.findMany({ where: where(place), select: VARIABLE, orderBy: { name: 'asc' } }),
   createVariable: async (place, name, value, byUserId) => {
@@ -197,8 +217,44 @@ export const prismaSecretsDb: SecretsDb = {
     where: { ...where(place), name }, select: CHANGE, orderBy: { at: 'desc' },
   }),
 
+  environments: place => prisma.placeEnvironment.findMany({ where: placeWhere(place), select: ENVIRONMENT, orderBy: { createdAt: 'asc' } }),
+  createEnvironment: async (place, name, createdById) => {
+    try {
+      await prisma.placeEnvironment.create({ data: { ...placeWhere(place), name, createdById } })
+      return true
+    } catch (err) {
+      if (isUniqueClash(err)) return false
+      throw err
+    }
+  },
+  deleteEnvironment: async (place) => {
+    await prisma.placeEnvironment.deleteMany({ where: { ...placeWhere(place), name: environmentOf(place) } })
+  },
+
+  setForComputers: async (place, forComputers, forComputersById) => {
+    const key = { ...placeWhere(place), name: environmentOf(place) }
+    const data = { forComputers, forComputersById, forComputersAt: new Date() }
+    await prisma.placeEnvironment.upsert({ where: { placeType_placeId_name: key }, create: { ...key, createdById: forComputersById, ...data }, update: data })
+  },
+  changedSince: async (place, at) => {
+    const [secret, variable] = await Promise.all([
+      prisma.secretRecord.findFirst({ where: { ...where(place), action: { in: ['SET', 'REPLACED', 'DELETED'] }, at: { gt: at } }, select: { id: true } }),
+      prisma.placeVariableChange.findFirst({ where: { ...where(place), at: { gt: at } }, select: { id: true } }),
+    ])
+    return !!secret || !!variable
+  },
+
+  computersHolding: async (place) => {
+    if (place.type !== 'project') return { on: false, environments: [] }
+    const [settings, rows] = await Promise.all([
+      computerSettings(),
+      prisma.computer.findMany({ where: { projectId: place.id, state: { not: 'ENDED' }, environmentAt: { not: null }, environment: { not: null } }, select: { environment: true } }),
+    ])
+    return { on: settings.on, environments: rows.map(r => r.environment!) }
+  },
+
   approvedVersions: async place => (await prisma.workflowVersion.findMany({
-    where: { state: 'APPROVED', workflow: where(place) },
+    where: { state: 'APPROVED', workflow: placeWhere(place) },
     select: { definition: true, githubSecretNames: true, workflow: { select: { id: true, name: true, enabled: true } } },
   })).map(v => ({
     workflowId: v.workflow.id, workflowName: v.workflow.name, enabled: v.workflow.enabled,
@@ -206,8 +262,8 @@ export const prismaSecretsDb: SecretsDb = {
   })),
   dueRotations: async before => (await prisma.placeSecret.findMany({
     where: { rotateBy: { not: null, lte: before } },
-    select: { id: true, name: true, placeType: true, placeId: true, rotateBy: true },
-  })).flatMap(r => (r.rotateBy ? [{ id: r.id, name: r.name, rotateBy: r.rotateBy, place: { type: r.placeType, id: r.placeId } }] : [])),
+    select: { id: true, name: true, placeType: true, placeId: true, environment: true, rotateBy: true },
+  })).flatMap(r => (r.rotateBy ? [{ id: r.id, name: r.name, rotateBy: r.rotateBy, place: { type: r.placeType, id: r.placeId, environment: r.environment } }] : [])),
 }
 
 let override: SecretsDb | null = null

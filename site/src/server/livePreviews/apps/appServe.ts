@@ -12,14 +12,18 @@
  *     forwarder (`appStreams.ts`).
  *
  * Before all of it, the live preview must be on for the organisation by the latest switches hq sent (adr-0172): while
- * it is off, every stream is refused as no live preview running, and nothing is read or verified.
+ * it is off, every stream is refused as no live preview running. An app in a Computer comes the same way and has no such
+ * switch: once its ticket is verified, `computers/apps.ts` has it.
  *
  * A refusal is a head with a code. Nothing here logs a ticket, a path or a header.
  */
 import {
-  APP_TICKET_TOKEN_TYPE, appRefusalHead, isAppRequestHead, verifyRelayToken,
+  APP_TICKET_TOKEN_TYPE, appRefusalHead, computerOfHolder, isAppRequestHead, verifyRelayToken,
   type AppServeParams, type AppServeRefusal, type AppTicketClaims,
 } from '@agenthix/core'
+import { hereInCluster } from '../../../agents/cluster/here'
+import { helperSetUp } from '../../../computers/helper/place'
+import { serveComputerApp } from '../../../computers/apps'
 import type { ContentHandler } from '../../hq/content/contentMethods'
 import type { KeySetSource } from '../../relay/hqKeySet'
 import { isSiteFeatureOn, latestSwitches } from '../../features/siteFeatures'
@@ -44,8 +48,12 @@ export type AppServeOptions = {
   relayId: string
   keys: KeySetSource
   now?: () => number
+  /** Whether this site may have Computers, whose apps come this way too. */
+  computers?: () => boolean
   connect?: (livePreviewId: string, port: number) => Promise<AppConnection>
 }
+
+const mayHaveComputers = () => hereInCluster() !== null || helperSetUp()
 
 type Entry = { livePreviewId: string; workspaceId: string; appId: string; person: string; expiresAtMs: number }
 
@@ -110,7 +118,8 @@ export function admit(claims: AppTicketClaims, now: number): { livePreviewId: st
 
 export function createAppServe(o: AppServeOptions): ContentHandler {
   return async (stream, params) => {
-    if (!isSiteFeatureOn('livePreview', latestSwitches())) return endWith(stream, appRefusalHead('preview-not-running'))
+    const on = isSiteFeatureOn('livePreview', latestSwitches())
+    if (!on && !(o.computers ?? mayHaveComputers)()) return endWith(stream, appRefusalHead('preview-not-running'))
     const p = readParams(params)
     if (!p) return endWith(stream, appRefusalHead('ticket-invalid'))
     let claims: AppTicketClaims | AppServeRefusal
@@ -121,6 +130,8 @@ export function createAppServe(o: AppServeOptions): ContentHandler {
       return endWith(stream, appRefusalHead('failed'))
     }
     if (typeof claims === 'string') return endWith(stream, appRefusalHead(claims))
+    if (computerOfHolder(claims.livePreviewId)) return serveComputerApp(stream, p.request, claims)
+    if (!on) return endWith(stream, appRefusalHead('preview-not-running'))
     const row = await livePreviewRow(claims.livePreviewId)
     if (!row || row.workspaceId !== claims.workspaceId) return endWith(stream, appRefusalHead('ticket-invalid'))
     if (row.state.state !== 'running') return endWith(stream, appRefusalHead('preview-not-running'))

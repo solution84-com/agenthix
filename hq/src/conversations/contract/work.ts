@@ -38,7 +38,7 @@ export type AdmitToBoundary = (input: {
 export interface OperationEnd {
   state: 'COMPLETED' | 'FAILED' | 'CANCELLED' | 'DETACHED'
   result?: OperationResult
-  /** For FAILED: why, in words a person can act on. */
+  /** For FAILED: why, in words a person can act on. For CANCELLED: what its run was paused for, when that ended it. */
   error?: string
   /** No report turn for it: the person stopped it. */
   noReport?: boolean

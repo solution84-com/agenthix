@@ -48,6 +48,7 @@ import {
   type RunnerFolder,
 } from '../../agents/runtime/harnessHomes'
 import { closeDir, openTreeRoot, removeEntryIn } from '../../agents/runtime/homeFolder'
+import { ourSessions } from '../homes/homes'
 import { hqConnectionManager } from '../hq/hqConnection'
 import { deleteProjectRows } from '../storage/workspaceRows'
 import { Logger } from '../utils/logger'
@@ -119,7 +120,7 @@ export async function handleProjectDeleted(params: unknown): Promise<MembershipA
 }
 
 async function endScope(scope: Scope): Promise<void> {
-  const sessions = await prisma.agentSession.findMany({ where: scope.sessions, select: { id: true, runtime: true } })
+  const sessions = await prisma.agentSession.findMany({ where: { AND: [scope.sessions, ourSessions()] }, select: { id: true, runtime: true } })
   const sessionIds = sessions.map(s => s.id)
 
   // A conversation already closed keeps the reason it closed for.

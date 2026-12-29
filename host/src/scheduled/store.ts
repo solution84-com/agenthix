@@ -69,6 +69,8 @@ export function readStore(state: StateFolder): ScheduledFile {
   return read(state)
 }
 
+export const hasEnded = (state: StateFolder, id: string): boolean => !!readStore(state).entries.find(e => e.change.id === id)?.endedAt
+
 export function prune(file: ScheduledFile, now: Date): void {
   file.entries = file.entries.filter(e => !e.endedAt || now.getTime() - Date.parse(e.endedAt) < ENDED_KEPT_MS)
 }

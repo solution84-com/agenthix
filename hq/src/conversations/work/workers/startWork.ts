@@ -23,6 +23,8 @@ import { standingWorker, workerClosedReason } from './standingWorker'
 import { schedulePump } from './queue'
 import type { WorkerArgs } from './runReads'
 import { pickedSkillOfTurn } from '../pickedSkill'
+import { withheldComputerTools } from '../../../computers/settings'
+import { livePreviewsHaveAnAddress } from '../../../relays'
 import { workspaceForBrief } from './briefWorkspace'
 import { workerWorkspaceLines } from '../../../branches/leadWorkspaces'
 import { createOperation, partOfOperation } from '../../store/operations'
@@ -53,10 +55,12 @@ export interface StartWorkPlaces {
   workspaces?: string[]
   /** The key of the place work runs in when the person names none (members/home.ts). */
   defaultKey?: string
+  /** Whether work can run an app on a Computer for people to open: projects may have them, and previews an address. */
+  computers?: boolean
 }
 
 /** The tool's description, with the places the person and the agent share and those the agent is not on. */
-export function describeStartWork({ admitted, unassigned = [], models = [], workspaces = [], defaultKey }: StartWorkPlaces): string {
+export function describeStartWork({ admitted, unassigned = [], models = [], workspaces = [], defaultKey, computers = false }: StartWorkPlaces): string {
   const line = (b: SharedBoundary) => `- ${b.key}: ${b.type === 'user' ? "the person's own space" : `the ${b.name} project`}`
   const lines = [
     'Do work yourself in the background, in one place of this conversation: reading, comparing, summarising or',
@@ -65,6 +69,12 @@ export function describeStartWork({ admitted, unassigned = [], models = [], work
     'A page, a document, a diagram or a table of options for the person to look at is made as an artefact, which they',
     'open, comment on and copy where they like: say "as an artefact" in the brief, never "save it in Files".',
     'Code work and a file asked for by name stay as they are.',
+    ...(computers ? [
+      '',
+      'When the person asks for a Computer, or to see, try or open an app that runs, the brief says both in their words:',
+      'the work runs the app on a Computer and offers its preview, which they open from this conversation. Never ask it',
+      'for a command to run or an address such as localhost, which they cannot open.',
+    ] : []),
     '',
     'Places you can start work in (pass the key as `boundary`; a project goes by its key or its name):',
     ...admitted.map(line),
@@ -145,11 +155,12 @@ export function createStartWorkTool(deps: StartWorkDeps = { moveOn: schedulePump
       // The places are named whoever reads the part, so work can be handed to one; their workspaces only where every
       // reader can access the place (tools/describedPlaces.ts). The models are the asker's to name, not cut here:
       // whose model answers where others read is decided with each person's own pick (the unit's plan, task 7.10).
-      const [models, workspaces] = await Promise.all([
+      const [models, workspaces, withheld] = await Promise.all([
         describeWorkerModels(capability.agentId, personId),
         workerWorkspaceLines(await placesOfTurnPart(capability, admitted)),
+        withheldComputerTools(admitted.some(b => b.type === 'project')),
       ])
-      return describeStartWork({ admitted, unassigned, models, workspaces, ...(await defaultKeyOf(capability, admitted)) })
+      return describeStartWork({ admitted, unassigned, models, workspaces, computers: withheld.length === 0 && livePreviewsHaveAnAddress(), ...(await defaultKeyOf(capability, admitted)) })
     },
 
     async run(capability, raw, { signal }): Promise<ToolCallOutcome> {

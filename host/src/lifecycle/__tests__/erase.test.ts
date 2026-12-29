@@ -1,6 +1,7 @@
 import fs from 'node:fs'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { ScheduledChangeNotice } from '@agenthix/core'
+import { fingerprintOf, generateHostKeys } from '@agenthix/core/host-crypto'
 import { fakeMachine, type FakeMachine } from '../../__tests__/fakeMachine'
 import { install } from '../../install/install'
 import { ownerHandler } from '../../owner/dispatch'
@@ -8,6 +9,9 @@ import { installed } from '../../service/context'
 import { listScheduled, tickScheduled } from '../../scheduled/scheduler'
 import { readStore } from '../../scheduled/store'
 import { binEntries, GRACE_DAYS, purgeDue } from '../bin'
+import { forgetPin, writePin, type ConsolePin } from '../../link/pin'
+import { recordCluster, recordKept } from '../../state/installation'
+import { eraseCheck } from '../erase'
 import { lifecycleStatus } from '../status'
 import { noteFiguresRead, TOLD_WAIT_MS } from '../siteTold'
 
@@ -66,6 +70,24 @@ describe('erasing HQ @SC-843', () => {
     expect(binEntries(m.ctx)).toEqual([])
   })
 
+  it('is refused while the site has other machines and a Fleet Console could take them out', async () => {
+    const here = { machine: 'agenthix-1', address: '192.168.1.10' }
+    recordCluster(m.ctx.state, { ...here, others: [{ machine: 'agenthix-2', address: '192.168.1.11', fingerprint: 'f'.repeat(64), membershipId: 'f'.repeat(8) }] })
+    const fleetConsole = await generateHostKeys('console')
+    const pin = {
+      console: fleetConsole.identity as ConsolePin['console'], consoleFingerprint: await fingerprintOf(fleetConsole.identity),
+      hqAddress: ADDRESS, hostId: 'host-1', machineCredential: 'made-for-this-test', pinnedAt: m.ctx.now().toISOString(), local: true,
+    }
+    writePin(m.ctx.state, pin)
+    const erase = () => eraseCheck(m.ctx, { op: 'erase', target: 'hq', confirmAddress: ADDRESS } as Parameters<typeof eraseCheck>[1])
+    expect(erase).toThrow(/^Not erased: another machine is part of the site on .+ Remove it from the site first, in the Fleet Console\. Nothing changed\.$/)
+    forgetPin(m.ctx.state)
+    expect(erase).not.toThrow()
+    writePin(m.ctx.state, pin)
+    recordCluster(m.ctx.state, here)
+    expect(erase).not.toThrow()
+  })
+
   it('removes nothing when the final backup fails', async () => {
     m.backups.failDump.add(m.ctx.names.hqDatabase)
     const r = await ask({ op: 'erase', target: 'hq', confirmAddress: ADDRESS })
@@ -99,6 +121,16 @@ describe('erasing HQ @SC-843', () => {
     // Members heard of it as of any scheduled change; it ran at once.
     expect(sentToHq().map(n => n.update)).toEqual(['scheduled', 'started'])
     expect(sentToHq()[0].change).toMatchObject({ kind: 'erase', target: 'hq' })
+  })
+
+  it("leaves the project files the machine kept of another Site, which are in no backup of this one", async () => {
+    const kept = m.ctx.state.folder('site', 'data-homes', 'agenthix-2')
+    fs.writeFileSync(`${kept}/work.txt`, 'only here')
+    recordKept(m.ctx.state, { site: 'member-1', machine: 'agenthix-2', folder: '/home/sam/.agenthix/site/data-homes/agenthix-2' } as never)
+    expect(await ask({ op: 'erase', target: 'hq', confirmAddress: ADDRESS })).toMatchObject({ ok: true })
+    expect(fs.readFileSync(`${kept}/work.txt`, 'utf8')).toBe('only here')
+    expect(fs.readdirSync(m.ctx.state.path('site'))).toEqual(['data-homes'])
+    expect(installed(m.ctx)).toEqual({ hq: null, site: null })
   })
 
   it('ends what else was scheduled for HQ or its site, as cancelled with the reason', async () => {

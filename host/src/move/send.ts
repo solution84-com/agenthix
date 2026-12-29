@@ -25,7 +25,9 @@ import { rewrapBackup } from '../backups/seal'
 import { BackupStore } from '../backups/store'
 import { exclusiveWhenFree, takeBackup, type OnWait } from '../backups/take'
 import { readStore } from '../scheduled/store'
+import { refuseWhileLocked } from '../lifecycle/lock'
 import { waitForSiteToTellHq } from '../lifecycle/siteTold'
+import { refuseWhileComputersRun } from '../lifecycle/runningComputers'
 import { PeerChannel } from './peer'
 import { readSend, sendOf, writeSend, type SendRecord } from './record'
 import { sendChunks } from './chunks'
@@ -49,6 +51,7 @@ export function sendCheck(ctx: Context, r: SendRequest): void {
   if (before?.phase === 'released' && before.deadline && ctx.now().getTime() < before.deadline) {
     throw new Refusal('conflict', `The site on ${ctx.machine.name} may still be taking over on another machine, until ${new Date(before.deadline).toISOString()}.`)
   }
+  refuseWhileLocked(ctx)
 }
 
 /** The change this move runs as, which the new machine's site passes on to hq as completed. */
@@ -79,12 +82,15 @@ export function runMoveSend(ctx: Context, r: SendRequest, waiting: OnWait = () =
     }
     let committed = false
     try {
+      await refuseWhileComputersRun(ctx, r, 'moved')
       await report(ctx, r.transferId, 'started')
       // The change's `started` notice reaches hq through the site, which then pauses runs; best effort, as erase does.
       await waitForSiteToTellHq(ctx, new Date(ctx.now().getTime() - 1000)).catch(() => false)
       save({ phase: 'stopped' })
       const site = installed(ctx).site!
       await ctx.docker.composeStop(site.project, site.file)
+      // Stopped, it starts none: one that began since is found here.
+      await refuseWhileComputersRun(ctx, r, 'moved')
       await ctx.backupIO.startServices(site.project, site.file, ['site-db'])
       const taken = await takeBackup(ctx, 'now')
       const store = new BackupStore(ctx.state)

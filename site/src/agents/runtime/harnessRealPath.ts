@@ -23,7 +23,7 @@
  */
 import fs from 'node:fs/promises'
 import path from 'node:path'
-import { dockerWithin } from './containerLifecycle'
+import { containers } from './containers'
 import { AGENT_IMAGE_USER } from './harnessHomes'
 
 export type RealPathResolver = (absolutePath: string) => Promise<string>
@@ -53,8 +53,8 @@ export const REAL_PATH_SCRIPT = [
   'printf "%s%s\\n" "$r" "$rest"',
 ].join('\n')
 
-export function containerRealPathArgs(containerName: string, absolutePath: string): string[] {
-  return ['exec', '-u', AGENT_IMAGE_USER, containerName, 'sh', '-c', REAL_PATH_SCRIPT, 'agenthix-realpath', absolutePath]
+export function containerRealPathCommand(absolutePath: string): string[] {
+  return ['sh', '-c', REAL_PATH_SCRIPT, 'agenthix-realpath', absolutePath]
 }
 
 function checkedAbsolute(p: string, what: string): string {
@@ -66,7 +66,7 @@ function checkedAbsolute(p: string, what: string): string {
 export function containerRealPathResolver(containerName: string, timeoutMs = REAL_PATH_TIMEOUT_MS): RealPathResolver {
   return async (absolutePath) => {
     checkedAbsolute(absolutePath, 'Path to resolve')
-    const { stdout } = await dockerWithin(containerRealPathArgs(containerName, absolutePath), timeoutMs)
+    const { stdout } = await containers().run(containerName, containerRealPathCommand(absolutePath), { user: AGENT_IMAGE_USER, timeoutMs })
     const answer = stdout.replace(/\n$/, '') || '/'
     return path.posix.normalize(checkedAbsolute(answer, 'Resolved path'))
   }

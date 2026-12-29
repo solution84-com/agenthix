@@ -49,7 +49,7 @@ export function useWorkspaceViewModel(workspaceId: string, userId: string | null
   const [pending, setPending] = useState<string | null>(null)
   useEffect(() => {
     if (!pending) return
-    const made = branches.find(b => b.whose.kind === 'conversation' && b.whose.conversationId === pending)
+    const made = branches.find(b => !b.fromComputer && b.whose.kind === 'conversation' && b.whose.conversationId === pending)
     if (made) { setPending(null); set({ branch: made.name, file: null, diff: null }) }
   }, [pending, branches, set])
 
@@ -62,7 +62,7 @@ export function useWorkspaceViewModel(workspaceId: string, userId: string | null
   const [pendingTask, setPendingTask] = useState<{ id: string; title: string } | null>(null)
   useEffect(() => {
     if (!pendingTask) return
-    const made = branches.find(b => b.whose.kind === 'task' && b.whose.taskId === pendingTask.id)
+    const made = branches.find(b => !b.fromComputer && b.whose.kind === 'task' && b.whose.taskId === pendingTask.id)
     if (made) { setPendingTask(null); set({ branch: made.name, file: null, diff: null }) }
   }, [pendingTask, branches, set])
 

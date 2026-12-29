@@ -1,8 +1,10 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import type { spawn } from 'node:child_process'
 import { EventEmitter } from 'node:events'
 import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
+import { dockerOnce } from '../../../agents/runtime/containers/dockerOnce'
 import { startLogin, finishLogin, cancelLogin, _resetForTests, type LoginDeps } from '../claudeLogin'
 import { setKernelIpv6ForTests } from '../../../agents/runtime/ipv6Off'
 
@@ -40,17 +42,16 @@ beforeEach(() => {
       ensure: async (name: string) => {
         if (networks.fail) throw new Error('AGENT_NETWORK_RANGE has no free /29 left')
         networks.ensured.push(name)
-        return `${name}-net`
       },
       release: (name: string) => { networks.released.push(name) },
     },
     image: 'agenthix-agent',
-    spawn: ((cmd: string, args: string[]) => {
+    open: dockerOnce({ spawn: ((cmd: string, args: string[]) => {
       spawnCalls.push({ cmd, args })
       const p = new FakeProc()
       procs.push(p)
       return p
-    }) as unknown as LoginDeps['spawn'],
+    }) as unknown as typeof spawn }),
     mkScratch: async () => {
       const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'claude-login-test-'))
       scratches.push(dir)
@@ -136,7 +137,10 @@ describe('startLogin', () => {
     expect(args).toContain('--memory')
     expect(args).toContain('--pids-limit')
     expect(args.flatMap((a, i) => (a === '--sysctl' ? [args[i + 1]] : []))).toEqual(['net.ipv6.conf.all.disable_ipv6=1', 'net.ipv6.conf.default.disable_ipv6=1'])
-    expect(args[args.indexOf('-v') + 1]).toBe(`${scratches[0]}:/home/appuser/.claude`)
+    expect(args[args.indexOf('-v') + 1]).toBe(`${scratches[0]}:/home/appuser/.claude:rw`)
+    // Read-only but for its own home and the temporary folder: without those Claude ends at once, saying nothing.
+    expect(args).toContain('--read-only')
+    expect(args.flatMap((a, i) => (a === '--tmpfs' ? [args[i + 1]!.split(':')[0]] : []))).toEqual(['/home/appuser', '/tmp'])
     expect(args.filter(a => a === '-v')).toHaveLength(1)
     expect(args.slice(-4)).toEqual(['claude', 'agenthix-agent', 'auth', 'login'])
     expect(args[args.length - 5]).toBe('--entrypoint')

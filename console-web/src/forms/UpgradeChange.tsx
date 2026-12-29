@@ -3,6 +3,7 @@ import { isPublishedVersion, type HostResults } from '@agenthix/core'
 import { FormField, Input } from '@agenthix/ui/primitives'
 import { laterHint, parseWhen } from '../components'
 import type { FleetHost } from '../pages/dashboard/types'
+import { cardName } from '../pages/dashboard/words'
 import { useDraft } from './drafts'
 import { MaintenanceEnding } from './MaintenanceEnding'
 import { forgetHqUpgrade, hqUpgradeArrived, noteHqUpgrade, useHqUpgrade } from './hqUpgrade'
@@ -23,7 +24,7 @@ export function parseVersion(typed: string, running: string | null): { ok: true;
 export function UpgradeChange({ host, pollMs }: { host: FleetHost; pollMs?: number }) {
   const target = host.hqMachine ? 'hq' : 'site'
   const running = host.figures?.installs.find(i => i.target === target)?.version ?? null
-  const what = target === 'hq' ? 'HQ' : host.machineName
+  const what = target === 'hq' ? 'HQ' : cardName(host)
   const [typed, setTyped] = useDraft('version', '')
   const [error, setError] = useState<string | undefined>()
   const [when, setWhen] = useWhenChoice()

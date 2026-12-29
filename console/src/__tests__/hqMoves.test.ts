@@ -100,10 +100,9 @@ describe('Move HQ… to a new machine @SC-876', () => {
     // Its outcome stays held, so its notice opens it (http/routes/noticeTarget.ts).
     expect(h.ctx.moves.of(fresh.fingerprint)).toBeNull()
     expect(h.ctx.moves.lastOf(fresh.fingerprint)).toMatchObject({ kind: 'hq', state: 'done' })
-    // HQ's site is named after the machine it runs on now.
-    expect(h.ctx.hosts.byFingerprint(fresh.fingerprint)).toMatchObject({ siteName: 'new-server', hqMachine: true })
+    expect(h.ctx.hosts.byFingerprint(fresh.fingerprint)).toMatchObject({ siteName: 'hq-box', hqMachine: true })
     expect(h.link.callsOf('activity.record').find(c => c.action === 'hq.moved')).toMatchObject({
-      announce: true, subject: 'HQ now runs on new-server, and its site is named new-server; the machine it ran on left the fleet',
+      announce: true, subject: 'HQ now runs on new-server; the machine it ran on left the fleet',
     })
   })
 

@@ -28,14 +28,14 @@ export type SiteRestoreDeps = {
   machineName(hostId: string): Promise<string | null>
   /**
    * In one transaction: the site still holds `expectedHash`, the new machine carries no other site, and the join is
-   * spent. The site takes `label`, the new machine's name.
+   * spent.
    */
-  commit(p: { executionSiteId: string; expectedHash: string; newHash: string; hostId: string; joinId: string; label: string }): Promise<CommitOutcome>
+  commit(p: { executionSiteId: string; expectedHash: string; newHash: string; hostId: string; joinId: string }): Promise<CommitOutcome>
   siteConnected(siteId: string): boolean
   hostOnline(hostId: string): boolean
   /** Closes any socket still open as the site: it authenticated with the credential just replaced. */
   closeSite(siteId: string): void
-  /** `label`: the site's name before, on the machine it ran on; `machine`: the new machine's, which it takes. */
+  /** `label`: the site's name; `machine`: the new machine's. */
   announce(p: { label: string; machine: string }): Promise<void>
 }
 
@@ -80,7 +80,7 @@ export async function renewRestoredSite(req: RenewalRequest, deps: SiteRestoreDe
   if (check) return answer
 
   const committed = await deps.commit({
-    executionSiteId: site.id, expectedHash: site.credentialHash, newHash, hostId: host.hostId, joinId: join.joinId, label: host.machineName,
+    executionSiteId: site.id, expectedHash: site.credentialHash, newHash, hostId: host.hostId, joinId: join.joinId,
   })
   if (!committed.ok) {
     if (committed.reason === 'carries') return refused(`Refused: ${host.machineName} already carries the site ${committed.label}.`)
@@ -90,5 +90,5 @@ export async function renewRestoredSite(req: RenewalRequest, deps: SiteRestoreDe
   // A connection that slipped in with the old credential between the check and the commit goes now.
   deps.closeSite(site.siteId)
   await deps.announce({ label: site.label, machine: host.machineName })
-  return { status: 200, body: { executionSiteId: site.id, siteName: host.machineName } }
+  return { status: 200, body: { executionSiteId: site.id, siteName: site.label } }
 }

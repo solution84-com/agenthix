@@ -64,7 +64,7 @@ describe('SitePage — one site, read-only @SC-638 @SC-1931', () => {
   })
 
   it('shows the scheduled change and tells that members have been told', () => {
-    given(detail({ scheduled: { kind: 'upgrade', at: new Date(Date.UTC(2026, 9, 18, 2, 0)), expectedMinutes: 20, detail: null } }))
+    given(detail({ scheduled: { kind: 'upgrade', at: new Date(Date.UTC(2026, 9, 18, 2, 0)), expectedMinutes: 20, detail: null, going: false } }))
     renderPage()
     expect(screen.getByText(/Scheduled maintenance: upgrade .* about 20 minutes\. From .* no new runs start there; members of its projects have been told\./)).toBeTruthy()
   })

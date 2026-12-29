@@ -4,12 +4,16 @@
  * backup location, or where an export goes or is read from). Every one is a fixed Docker action
  * (`docker/docker.ts`'s `DockerStreams`); tests stand in a fake.
  */
-import type { DockerStreams } from '../docker/docker'
+import { execFile } from 'node:child_process'
+import { promisify } from 'node:util'
+import type { DockerStreams, RunResult } from '../docker/docker'
 import type { StateFolder } from '../state/folder'
+import type { ResticCall } from './hourly/repository'
 import { openCloudLocation, routedFolder } from './cloudLocation'
 
 /** Where a folder's contents are: a named volume, or a folder on the machine. */
-export type FolderSource = { volume: string } | { machinePath: string }
+/** `keep`: what is there under this name stays when the folder is written over. */
+export type FolderSource = { volume: string } | { machinePath: string; keep?: string }
 
 export type Bytes = AsyncIterable<Buffer>
 
@@ -35,6 +39,13 @@ export interface BackupIO {
     write(dir: string, name: string, bytes: Bytes): Promise<void>
     remove(dir: string, name: string): Promise<void>
   }
+  /** Resolves once everything written so far is on the disk, so that a power cut takes none of it back. */
+  flush(): Promise<void>
+  /** The outside program that keeps the hourly backups (hourly/repository.ts), with what it printed. `stop` ends it. */
+  restic(call: ResticCall, input?: Bytes, stop?: AbortSignal): Promise<RunResult>
+  resticRead(call: ResticCall): Bytes
+  /** Ends what a host service that stopped left running. */
+  endRestic(): Promise<void>
 }
 
 /**
@@ -69,6 +80,11 @@ export function dockerBackupIO(d: DockerStreams, state?: StateFolder): BackupIO 
     startServices: (p, f, s) => d.startServices(p, f, s),
     readFolder: s => d.readFolder(s),
     writeFolder: (s, tar) => d.writeFolder(s, tar),
+    // The machine's: a container shares its kernel.
+    flush: async () => { await promisify(execFile)('sync') },
+    restic: (call, input, stop) => d.restic(call, input, stop),
+    resticRead: call => d.resticRead(call),
+    endRestic: () => d.endRestic(),
     folder: state ? routedFolder(local, () => openCloudLocation(state, new Date())) : local,
   }
 }

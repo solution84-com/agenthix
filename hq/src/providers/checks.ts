@@ -98,7 +98,7 @@ export function unreachableDetail(vendor: CheckTarget['vendor'], timedOut: boole
 }
 
 export const CUSTOM_ADDRESS_ADVICE =
-  'Check the address from the Execution Site that runs the agents: on a model server on the same machine, localhost is the container itself, so give the machine’s own address or host.docker.internal instead.'
+  'Check the address from the Execution Site that runs the agents: localhost never works. For a model server on the site’s own machine, use host.docker.internal on a Mac. A site on Linux needs the server on a machine outside the site.'
 
 /** Inworld's 429 carries no `Retry-After`, so a limited check waits a little longer each time, then reports the limit. */
 export const RATE_LIMIT_BACKOFF_MS: readonly number[] = [1_000, 2_000]

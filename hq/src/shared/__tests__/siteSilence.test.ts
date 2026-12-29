@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import type { SiteSilence } from '@agenthix/core'
-import { unansweredSitesCopy } from '../siteSilence'
+import { unansweredSitesCopy, unreachableSiteCopy } from '../siteSilence'
 
 const silence = (over: Partial<SiteSilence> = {}): SiteSilence => ({
   siteId: 'site-a',
@@ -119,5 +119,18 @@ describe('a read that belongs to one site', () => {
     const b = silence({ siteId: 'site-b', label: 'Build box' })
 
     expect(silencesOfRows([{ siteSilence: a }, { siteSilence: a }, {}, { siteSilence: null }, { siteSilence: b }])).toEqual([a, b])
+  })
+})
+
+describe('in a place that knows why its site takes nothing now', () => {
+  const waits = () => 'Runs are paused since 14:02 while Home is being upgraded.'
+
+  it('says that instead of the site being asleep, and still that something is missing', () => {
+    const list = unansweredSitesCopy([{ siteId: 's1', label: 'Home', reason: 'offline', detail: 'It is unreachable.' }], 'these runs', waits)
+    expect(list?.headline).toContain('is missing from these runs')
+    expect(list?.sites).toEqual([{ siteId: 's1', heading: 'Home', detail: waits() }])
+    const one = unreachableSiteCopy({ statusCode: 503, message: 'It is unreachable.' }, 'this run', waits)
+    expect(JSON.stringify(one)).not.toMatch(/asleep|unreachable\./i)
+    expect(one?.sites[0].detail).toBe(waits())
   })
 })

@@ -1,9 +1,11 @@
 /** How a machine's fields turn into the words on its card (board *Fleet*): its state, in words, never colour alone. */
 import { HOST_SILENT_AFTER_MS, type HostFigures } from '@agenthix/core'
 import type { PillTone } from '@agenthix/ui/primitives'
+import { keepsFailing } from '../backups/failing'
+import { lockOf, lockWords } from '../site/locked'
 import type { FleetHost } from './types'
 
-export type HostState = 'healthy' | 'starting' | 'attention' | 'notAnswering' | 'notHeard' | 'stopped' | 'left' | 'moving' | 'empty'
+export type HostState = 'healthy' | 'starting' | 'attention' | 'notAnswering' | 'notHeard' | 'stopped' | 'left' | 'moving' | 'leaving' | 'locked' | 'empty'
 
 export type HostWords = {
   state: HostState
@@ -105,6 +107,7 @@ export function memoryUsedPercent(f: HostFigures): number {
 const lowerFirst = (s: string) => (s ? s[0].toLowerCase() + s.slice(1) : s).replace(/\.$/, '')
 
 function trouble(f: HostFigures): { sentence: string; attention: string; tone: PillTone } | null {
+  if (f.machine.problem) return { sentence: f.machine.problem, attention: 'its machine needs attention', tone: 'danger' }
   // A part that is still starting is not unwell; only one stopped or failing, past its start, is.
   const bad = f.installs.find(i => !i.healthy && i.state !== 'starting')
   if (bad) {
@@ -170,21 +173,56 @@ export function describeHost(h: FleetHost, now: Date): HostWords {
     return { state: 'starting', tone: 'neutral', label: 'Online', sentence: 'Waiting for its first figures.', attention: null }
   }
   const silence = silenceOf(h, now)
+  if (h.memberOf) {
+    if (silence) return { ...SILENCE_WORDS[silence.kind], sentence: silenceSentence(silence, now) }
+    const t = h.figures ? trouble(h.figures) : null
+    if (t) return { state: 'attention', tone: t.tone, label: 'Needs attention', sentence: t.sentence, attention: t.attention }
+    const unconfirmed = unconfirmedSince(h, now)
+    if (unconfirmed && now.getTime() - Date.parse(unconfirmed) >= UNCONFIRMED_ATTENTION_MS) {
+      return h.staying
+        ? { state: 'attention', tone: 'warning', label: 'Not confirmed', sentence: `Its site has not confirmed since ${whenIs(unconfirmed, now)} that it stays.`, attention: 'not confirmed as staying in its site' }
+        : { state: 'attention', tone: 'warning', label: 'Not confirmed', sentence: `Its site has not said since ${whenIs(unconfirmed, now)} how far it is with leaving.`, attention: 'not known whether it left its site' }
+    }
+    if (h.leaving) return { state: 'leaving', tone: 'neutral', label: 'Leaving', sentence: 'It is leaving the site.', attention: null }
+    if (h.couldNotLeave) return { state: 'attention', tone: 'warning', label: 'Not removed', sentence: `It wasn't removed. ${h.couldNotLeave}`, attention: 'could not be removed' }
+    return { state: 'healthy', tone: 'healthy', label: 'Healthy', sentence: h.figures ? `Up ${spanOf(h.figures.machine.upSince, now)}.` : 'Answering.', attention: null }
+  }
   if (!runsSite(h)) {
     const ended = h.endedMove ? `The move of ${h.endedMove.siteName} to it did not happen. ` : ''
     const heard = silence ? ` ${silenceSentence(silence, now)}` : ''
     const attention = silence ? SILENCE_WORDS[silence.kind].attention : null
+    if (h.leftBehind && !silence) {
+      const { problem } = h.leftBehind
+      return {
+        state: 'attention', tone: problem ? 'warning' : 'neutral', label: 'Not cleared',
+        sentence: `It is out of its site, but what the site put on it is still there. ${problem ? `It said: ${problem} ` : ''}It is asked again by itself.`,
+        attention: problem ? 'still has what its last site put on it' : null,
+      }
+    }
     return { state: 'empty', tone: attention ? 'warning' : 'neutral', label: 'No site', sentence: `${ended}Nothing runs here but its host service.${heard}`, attention }
   }
   if (silence) return { ...SILENCE_WORDS[silence.kind], sentence: silenceSentence(silence, now) }
   if (!h.figures) {
     return { state: 'starting', tone: 'neutral', label: 'Online', sentence: 'Waiting for its first figures.', attention: null }
   }
+  // What runs there is stopped for it, which is no trouble of its own.
+  const lock = lockOf(h)
+  if (lock) {
+    const { since, why, next } = lockWords(lock, now)
+    return lock.stuck
+      ? { state: 'attention', tone: 'danger', label: 'Needs attention', sentence: `${since} ${why} ${next}`, attention: 'stays locked' }
+      : { state: 'locked', tone: 'neutral', label: 'Locked', sentence: `${since} ${why}`, attention: null }
+  }
   const t = trouble(h.figures)
   if (t) return { state: 'attention', tone: t.tone, label: 'Needs attention', sentence: t.sentence, attention: t.attention }
   const starting = h.figures.installs.find(i => i.state === 'starting')
   if (starting) {
     return { state: 'starting', tone: 'neutral', label: 'Starting…', sentence: `The ${starting.target} is starting.`, attention: null }
+  }
+  const failing = keepsFailing(h, now)
+  if (failing) {
+    const since = failing.at ? `Its hourly backups have not all completed since ${whenIs(failing.at, now)}` : 'Not everything on it has an hourly backup yet'
+    return { state: 'attention', tone: 'warning', label: 'Needs attention', sentence: `${since}: ${failing.problem.replace(/\.*$/, '.')}`, attention: 'hourly backups are failing' }
   }
   // The site's own time running (its install's `since`), never when the machine connected.
   const running = h.figures.installs.find(i => i.target === 'site') ?? h.figures.installs[0]
@@ -193,6 +231,34 @@ export function describeHost(h: FleetHost, now: Date): HostWords {
     sentence: running ? `Up ${spanOf(running.since, now)}.` : 'Answering.',
     attention: null,
   }
+}
+
+const UNCONFIRMED_MS = 2 * 60_000
+const UNCONFIRMED_ATTENTION_MS = 10 * 60_000
+
+/** Since when its site has not said how its leaving, or its staying after all, stands; null while that is not long. */
+export function unconfirmedSince({ leaving, staying }: Pick<FleetHost, 'leaving' | 'staying'>, now: Date): string | null {
+  const heardAt = (staying ?? leaving)?.heardAt
+  return heardAt && now.getTime() - Date.parse(heardAt) >= UNCONFIRMED_MS ? heardAt : null
+}
+
+/** The machines that joined the site whose first machine is `first`, by name. */
+export const membersOf = (hosts: readonly FleetHost[], first: string): FleetHost[] =>
+  hosts.filter(h => h.memberOf === first).sort((a, b) => a.machineName.localeCompare(b.machineName))
+
+/** Every machine but a site's further ones: each is a site, or a machine with none. */
+export const withoutMembers = (hosts: readonly FleetHost[]): FleetHost[] =>
+  hosts.filter(h => !h.memberOf || !hosts.some(f => f.fingerprint === h.memberOf))
+
+/** A site's own state: its first machine's, unless that is well and another of its machines is not. */
+export function describeSite(h: FleetHost, members: readonly FleetHost[], now: Date): HostWords {
+  const own = describeHost(h, now)
+  if (own.state !== 'healthy') return own
+  for (const m of members) {
+    const words = describeHost(m, now)
+    if (words.attention) return { ...words, state: 'attention', label: 'Needs attention', sentence: `${m.machineName}: ${words.sentence}`, attention: `${m.machineName}: ${words.attention}` }
+  }
+  return own
 }
 
 /** "Acme Robotics' HQ", "Fernhill's HQ". */

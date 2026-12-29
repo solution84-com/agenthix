@@ -50,7 +50,8 @@ export type SiteListEntry = {
   cause: SiteCause | null
 }
 
-export type ScheduledOnSite = { kind: ScheduledChangeKind; at: Date; expectedMinutes: number | null; detail: string | null }
+/** `going`: it runs now, whether it was scheduled or began at once. */
+export type ScheduledOnSite = { kind: ScheduledChangeKind; at: Date; expectedMinutes: number | null; detail: string | null; going: boolean }
 
 export type SiteDetail = SiteListEntry & {
   siteUrl: string | null

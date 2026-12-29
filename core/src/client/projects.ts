@@ -2,6 +2,7 @@
  * A project as a client reads it from hq: its own fields, the list of projects the person may see, and one
  * project opened with its boards, tasks, agents, site and lead. Dates are `Date`, as superjson carries them.
  */
+import type { ScheduledChangeKind } from '../host/scheduledChange.js'
 import type { BoardFields } from './boards.js'
 import type { AgentRef, TaskFields } from './tasks.js'
 
@@ -109,7 +110,21 @@ export type ProjectAgentLink = {
 }
 
 /** The project's site as a member is given it: its name as shown, and a warning when it is nearly out of room. */
-export type ProjectSiteShown = { id: string; label: string; warning: string | null }
+export type ProjectSiteShown = {
+  id: string
+  label: string
+  warning: string | null
+  /** Set while the machine that keeps the project's files doesn't answer; `machine` is for fleet admins alone (since 2.4). */
+  filesAway?: { since: string; machine?: string }
+  /** Set while its files move to another machine, or are about to (since 2.4). */
+  lock?: ProjectLockShown
+  /** Set while its site is changed and runs there wait (since 2.4). `since`: ISO. */
+  change?: SiteChangeShown
+}
+
+/** `since`: nobody can use its files from then on. `until`: agents at work have until then. `from` and `to` are machines, for fleet admins alone. */
+export type ProjectLockShown = ({ since: string } | { until: string }) & { from?: string; to?: string }
+export type SiteChangeShown = { kind: ScheduledChangeKind; since: string }
 
 /** A person, as they are named wherever they appear. */
 export type PersonSummaryView = {

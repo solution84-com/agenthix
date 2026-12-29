@@ -11,6 +11,8 @@
  * (`HQ_CLOUD_AI_TOKEN_PATH`) the same way.
  */
 import type { SiteDescribeResult } from './channelMessages.js'
+import { COMPUTER_METHODS } from './computers.js'
+import type { ComputerEndResult, ComputerListResult, ComputerOpenAppParams, ComputerOpenAppResult, ComputerRoomParams, ComputerRoomResult, ComputerSaveResult, ComputerParams, ComputerStartParams, ComputerStartResult } from './computers.js'
 import { SITE_DATA_METHODS } from './siteData.js'
 import type {
   RepoAttachmentGitHubIds, RepoAttachmentRow, RepoAttachmentSummaryRow, RepoAttachmentTarget, WorkspaceCapsRow, WorkspaceListByOwnerSelect,
@@ -248,6 +250,13 @@ export type SiteMethods = {
   [SITE_DIAGNOSTICS_METHODS.readLogs]: { params: SiteReadLogsParams; result: SiteReadLogsResult }
   [SITE_DIAGNOSTICS_METHODS.healthNow]: { params: NoParams; result: SiteHealth }
   [SITE_RESTORE_METHODS.report]: { params: NoParams; result: SiteRestoreReport }
+
+  [COMPUTER_METHODS.start]: { params: ComputerStartParams; result: ComputerStartResult }
+  [COMPUTER_METHODS.list]: { params: NoParams; result: ComputerListResult }
+  [COMPUTER_METHODS.room]: { params: ComputerRoomParams; result: ComputerRoomResult }
+  [COMPUTER_METHODS.save]: { params: ComputerParams; result: ComputerSaveResult }
+  [COMPUTER_METHODS.end]: { params: ComputerParams; result: ComputerEndResult }
+  [COMPUTER_METHODS.openApp]: { params: ComputerOpenAppParams; result: ComputerOpenAppResult }
 
   [CLAUDE_LOGIN_METHODS.start]: { params: ClaudeLoginStartParams; result: ClaudeLoginStartResult }
   [CLAUDE_LOGIN_METHODS.finish]: { params: ClaudeLoginFinishParams; result: ClaudeLoginFinishResult }
