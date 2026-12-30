@@ -14,7 +14,7 @@ machines are named, how fleet admins are told when a machine stops answering, an
 There is one HQ for the organisation, and it runs on one machine. HQ keeps the organisation's data, and runs no agents
 itself.
 
-![The HQ page in the Fleet Console, with how people reach HQ, its version and backups, and the machine it runs on](https://github.com/solution84-com/agenthix/releases/download/v0.2.0-rc.1/console-hq.png)
+![The HQ page in the Fleet Console, with how people reach HQ, its version and backups, and the machine it runs on](https://github.com/solution84-com/agenthix/releases/download/v0.3.0-rc.1/console-hq.png)
 
 **HQ's relay** runs with HQ on its machine. It carries file bytes from the sites to people's browsers, so that no file passes through HQ itself, and HQ's page shows it in a card of its own: its address, how many sites it serves, what it has carried since it started and how many streams are open. If it stops, no file can be opened in HQ until it answers, and the Dashboard's **Needs you** says so; see [The files address](domain-and-https.md#the-files-address).
 
@@ -39,7 +39,7 @@ flowchart LR
   hq --> c["laptop-dana"]
 ```
 
-![A site's page in the Fleet Console, with its runs, version and backups, then the machine it runs on](https://github.com/solution84-com/agenthix/releases/download/v0.2.0-rc.1/console-site.png)
+![A site's page in the Fleet Console, with its runs, version and backups, then the machine it runs on](https://github.com/solution84-com/agenthix/releases/download/v0.3.0-rc.1/console-site.png)
 
 ## When a machine stops answering
 
