@@ -22,7 +22,8 @@ const q = (id: string, over: Partial<QuestionView> = {}): QuestionView => ({
 })
 const show = () => render(<MemoryRouter><QuestionsPanel /></MemoryRouter>)
 const open = () => screen.getAllByRole('button', { expanded: true }).map(b => b.textContent)
-afterEach(() => { cleanup(); vi.clearAllMocks(); h.list = undefined; h.error = null; h.read = undefined })
+// Ends the last press's focus keeper too: its timer would otherwise fire once the page is gone.
+afterEach(() => { cleanup(); fireEvent.pointerDown(document); vi.clearAllMocks(); h.list = undefined; h.error = null; h.read = undefined })
 
 describe('the questions panel @SC-2675', () => {
   it('opens the first, sends its answer, then opens the next and keeps the answered one with its Undo', async () => {
