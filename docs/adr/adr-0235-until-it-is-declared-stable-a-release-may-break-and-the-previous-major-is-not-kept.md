@@ -66,3 +66,6 @@ It ends when a later record declares the platform stable, at `1.0.0` at the late
 > nothing kept for 1.x. **0.2.0 is installed fresh, the one exception to carrying an installation's data forward**
 > (the owner's decision): nothing moves a site's files from 0.1's layout, so 0.1 is not upgraded to 0.2. From 0.2.0 on,
 > every release carries an installation's data forward again, by its migrations, as this record says.
+
+> **Added to.** *(annotated 2026-12-30)* [ADR-0251](adr-0251-a-release-is-upgraded-to-from-the-line-before-it.md) says from how far back
+> an installation's data is carried forward: from the release line before.

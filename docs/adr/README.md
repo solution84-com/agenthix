@@ -10,7 +10,7 @@ author: leang
 
 Decisions that bind **this codebase** — hq, the Execution Site and what they share: agent runtime, workspace, tasks, connectors, and the rest of the product's own mechanism. Decisions that bind more than this codebase are recorded outside this repository.
 
-**Next number: `adr-0251`.** A number is claimed once and never reused, including by one later retired.
+**Next number: `adr-0252`.** A number is claimed once and never reused, including by one later retired.
 
 **Flat, and records never move.** A superseded record stays in the sequence — its state lives in the file, not in where it sits.
 
@@ -398,3 +398,4 @@ risk that later resolved. What changes a decision is another record.
 | [ADR-0248](adr-0248-any-member-chooses-a-tasks-owner-and-a-new-owners-access-waits-until-they-have-read-it.md) | Any Member Chooses a Task's Owner, and a New Owner's Access Waits Until They Have Read It | Accepted |
 | [ADR-0249](adr-0249-a-macs-computers-are-started-by-a-helper-on-the-mac.md) | A Mac's Computers Are Started by a Helper on the Mac | Accepted |
 | [ADR-0250](adr-0250-a-question-stands-alone-and-agenthix-never-carries-out-its-answer.md) | A Question Stands Alone, and Agenthix Never Carries Out Its Answer | Accepted |
+| [ADR-0251](adr-0251-a-release-is-upgraded-to-from-the-line-before-it.md) | A Release Is Upgraded To From the Line Before It | Accepted |
