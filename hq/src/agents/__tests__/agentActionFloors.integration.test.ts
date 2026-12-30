@@ -45,7 +45,7 @@ async function setup() {
   return { agent, untouched }
 }
 
-describe.each(entryPoints)('%s needs the ADMIN role', (_name, call) => {
+describe.each(entryPoints)('%s needs the ADMIN role @SC-390', (_name, call) => {
   it.each(['MEMBER'] as const)('refuses a %s with 403 naming ADMIN, and changes nothing', async (role) => {
     const { agent, untouched } = await setup()
     const { ctx } = await contextWithRole(role)

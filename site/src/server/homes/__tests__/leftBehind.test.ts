@@ -31,7 +31,7 @@ afterEach(async () => {
   await fs.rm(root, { recursive: true, force: true })
 })
 
-it('asks a second time when the backup fails, then names the file and asks again only after a while', async () => {
+it('asks a second time when the backup fails, then names the file and asks again only after a while @SC-2678', async () => {
   const fails = async (why: object = { why: 'unread', file: 'projects/p1/a' }) => {
     const id = await askedNow()
     await fs.writeFile(path.join(dir(), 'p1.answer.json'), JSON.stringify({ id, ok: false, ...why }))

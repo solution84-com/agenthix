@@ -13,7 +13,8 @@ import { Logger } from '../server/utils/logger'
 import { NOT_ENDED, ON_SITE, releaseComputer, type ComputerEnd } from './line'
 import { nudgeComputers, setComputersWake } from './nudge'
 import { tellOfComputers } from './notices'
-import { computerSettings } from './settings'
+import { toRelease } from './idle'
+import { computerSettings, TOLD_BEFORE_MS } from './settings'
 import { shortOfMemory } from './shortOfMemory'
 import { sha256 } from './computerApi'
 import { deletedOn, endedOn, sitesToEndOn } from './deleted'
@@ -134,8 +135,10 @@ async function endTheUnused(site: { id: string }): Promise<void> {
   // A restored hq knows of no use since its backup: the time begins again.
   const restored = new Date(hqRestoredFrom() ?? NaN)
   if (!Number.isNaN(restored.getTime())) await prisma.computer.updateMany({ where: { executionSiteId: site.id, state: 'RUNNING', lastUsedAt: { lte: restored } }, data: { lastUsedAt: new Date() } })
-  const unused = await prisma.computer.findMany({ where: { executionSiteId: site.id, state: 'RUNNING', lastUsedAt: { lt: new Date(Date.now() - idleMinutes * 60_000) } }, select: { id: true } })
-  for (const { id } of unused) await releaseComputer(id, 'idle')
+  const unused = await prisma.computer.findMany({
+    where: { executionSiteId: site.id, state: 'RUNNING', lastUsedAt: { lt: new Date(Date.now() - idleMinutes * 60_000 + TOLD_BEFORE_MS) } }, select: { id: true, executionSiteId: true, lastUsedAt: true },
+  })
+  for (const id of toRelease(site.id, unused, idleMinutes)) await releaseComputer(id, 'idle')
 }
 
 /** Answers which one its site has too little memory for. */
@@ -179,8 +182,16 @@ async function nextInLine(site: { id: string; siteId: string }, ask: SiteAsk): P
   }
 }
 
+/** A revoked site is never asked again: what ran there is lost to hq, and what waits for it would wait for good. */
+async function endOnRevokedSites(): Promise<void> {
+  const executionSite = { status: 'REVOKED' as const }
+  await prisma.computer.updateMany({ where: { executionSite, state: 'WAITING' }, data: { state: 'ENDED', endedAt: new Date(), endedWhy: 'cannotRun' satisfies ComputerEnd } })
+  for (const row of await prisma.computer.findMany({ where: { executionSite, state: { in: ON_SITE } } })) await ended(row.id, ON_SITE, lostWork(row))
+}
+
 /** One pass over every site that has any Computer, or whose line has. */
 export async function computersPass(ask: SiteAsk = channel): Promise<void> {
+  await endOnRevokedSites()
   const rows = await prisma.computer.findMany({ where: { state: { in: NOT_ENDED } }, distinct: ['executionSiteId'], select: { executionSite: { select: { id: true, siteId: true } } } })
   const alsoOn = sitesToEndOn().filter(id => !rows.some(r => r.executionSite.id === id))
   const more = alsoOn.length ? await prisma.executionSite.findMany({ where: { id: { in: alsoOn } }, select: { id: true, siteId: true } }) : []

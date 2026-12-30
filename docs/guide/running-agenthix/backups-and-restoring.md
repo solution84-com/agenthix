@@ -10,8 +10,9 @@ copies go and bring a lost machine back. It says how backups work, and how to re
 
 Every machine in the fleet backs itself up, with no setting to turn on. The **fleet** is **HQ**, your organisation's
 home in Agenthix, and its **sites**, the machines where agents run; [HQ, sites and fleet admins](hq-sites-and-fleet-admins.md)
-explains them. A backup of a site holds everything the site has: its database, its project files and the credential it proves
-itself to HQ with. On HQ's machine the backup holds HQ as well: its database, its stored files and its secrets, and the
+explains them. A backup of a site holds its database, its project files and the credential it proves itself to HQ with. On a
+site of several machines, the nightly backups and the exports hold only the files of the projects that its first machine
+keeps. The [hourly backups](#every-hour-on-a-site-of-several-machines) hold the others'. On HQ's machine the backup holds HQ as well: its database, its stored files and its secrets, and the
 Fleet Console's own state when it runs there. Each backup is *sealed*: encrypted, so that a copy that leaves the
 machine is unreadable without its key.
 
@@ -105,7 +106,8 @@ agenthix backup export
 ```
 
 It takes a backup, then seals it to a key made for that file alone, and shows the key once. The file is useless without
-it. It is written to the exports folder in the host service's state folder, or to the folder you name with
+it. On a site of several machines, it says which projects' files are not in the export, because another machine keeps them. A
+restore from it names them again before you confirm: they come back without their files. It is written to the exports folder in the host service's state folder, or to the folder you name with
 `--to <folder>` on that machine.
 
 ## Go back to an earlier night
@@ -247,7 +249,8 @@ A full disk, or a machine that restarts, can stop a restore before its end. The 
 before it has changed anything, HQ and the site are started again as they were. What happens otherwise depends on where it was:
 
 - **On a new machine**, `agenthix status` says *Restore not finished*, and nothing starts on what is half there. Run the same `agenthix restore --from` again once the cause is gone. It clears away what the first
-  try left, then starts from the beginning.
+  try left, then starts from the beginning. For a [lost site](#restore-a-lost-site), first run `agenthix console disconnect`,
+  and get a new code from the Fleet Console. If it can't be restored any more, `agenthix uninstall` clears away what is there.
 - **Going back to an earlier night on HQ's machine or a site's**, HQ stays closed to everyone, and
   what was there before is put back by itself, from the backup taken just before. Then you can restore the night again. If that
   doesn't work either, HQ stays locked, so that nothing is lost, and `agenthix status` says why and when it is tried again. Once
@@ -317,7 +320,8 @@ other site to a new machine the same way. If a move fails, the old machine carri
 ## What a backup does not hold
 
 A backup holds everything HQ and the site need, their secrets included, so the only thing to keep apart from it is
-its key. Two things come from the machine it is restored on instead:
+its key. On a site of several machines, the files of the projects that the other machines keep are in the hourly backups
+alone. Two things come from the machine it is restored on instead:
 
 - **The machine's name**, which the Fleet Console shows beside the site's own.
 - **The host service's front door.** After a restore on a new machine it is off: turn it on again with

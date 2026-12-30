@@ -30,6 +30,7 @@ import { BackupStore } from '../backups/store'
 import { exclusiveWhenFree, takeBackup, type OnWait } from '../backups/take'
 import { readStore } from '../scheduled/store'
 import { refuseWhileLocked } from '../lifecycle/lock'
+import { refuseWithOtherMachines } from '../lifecycle/otherMachines'
 import { frontDoorSettings } from '../frontDoor/frontDoor'
 import { addressProblem } from '../install/address'
 import { readPin } from '../link/pin'
@@ -56,6 +57,8 @@ export function hqSendCheck(ctx: Context, r: SendRequest): void {
   if (frontDoorSettings(ctx)?.on) {
     throw new Refusal('conflict', `The front door serves HQ on ${ctx.machine.name}. Turn it off first, move HQ, then turn it on at the new machine.`)
   }
+  // One under way is still ended here, whichever machines the site has by then.
+  if (readSend(ctx.state)?.transferId !== r.transferId) refuseWithOtherMachines(ctx, 'moved')
   const before = sendOf(ctx, 'hq')
   if (before?.phase === 'committed' || before?.phase === 'removed') throw new Refusal('conflict', `HQ has moved from ${ctx.machine.name} already.`)
   refuseWhileLocked(ctx)

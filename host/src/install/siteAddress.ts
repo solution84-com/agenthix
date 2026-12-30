@@ -4,6 +4,7 @@
  * credential, which this machine made and keeps; only when it passes is the site started again with the new
  * address. An address that fails it is sent nothing more, and the site is left as it was.
  */
+import { refuseWhileRestorePartway } from '../backups/partway'
 import { readLock } from '../lifecycle/lock'
 import type { MoveCheckOutcome } from '@agenthix/core'
 import { runMoveCheck, type MoveCheckOptions } from '@agenthix/core/host-crypto'
@@ -23,6 +24,7 @@ export type SiteAddressResult = { siteName: string; address: string; previous: s
 type Check = (o: MoveCheckOptions) => Promise<MoveCheckOutcome>
 
 export async function pointSite(ctx: Context, raw: string, progress: (p: Progress) => void, check: Check = runMoveCheck): Promise<SiteAddressResult> {
+  refuseWhileRestorePartway(ctx)
   const address = raw.trim().replace(/\/+$/, '')
   const here = installed(ctx)
   if (!here.site) throw new Refusal('not_installed', `No site runs on ${ctx.machine.name}.`)

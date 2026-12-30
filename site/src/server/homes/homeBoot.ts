@@ -33,13 +33,15 @@ const filesServe = (siteId: string): ContentHandler => async (stream, given) => 
   return createFilesServe({ siteId, relayId, keys: hqKeySet, slots: fileReadSlots })(stream, params)
 }
 
-/** Resolves once it answers; gives what ends its line. */
-export async function bootHome(): Promise<() => void> {
+/** `open`: takes work, for once it listens, since that work calls it. `stop`: ends its line. */
+export type Home = { open: () => void; stop: () => void }
+
+export async function bootHome(): Promise<Home> {
   const problems = validateEnv()
   if (problems.length > 0) throw new Error(`Missing required env vars:\n${problems.join('\n')}`)
 
   // The Site's own process checks the upgrade, and takes no line from here until it has ended (server/trial.ts).
-  if (isUpgradeTrial(process.env)) return () => {}
+  if (isUpgradeTrial(process.env)) return { open: () => {}, stop: () => {} }
 
   const machine = process.env[CLUSTER_ENV.machine]!
   const methods = { ...channelMethods, ...moveMethods }
@@ -69,7 +71,11 @@ export async function bootHome(): Promise<() => void> {
   await startContainerUpkeep()
   startTokenUpkeep()
   usageOutbox().start()
-  line.open()
-  logger.info(`Working for the projects on ${machine}`)
-  return () => line.stop()
+  return {
+    open: () => {
+      line.open()
+      logger.info(`Working for the projects on ${machine}`)
+    },
+    stop: () => line.stop(),
+  }
 }

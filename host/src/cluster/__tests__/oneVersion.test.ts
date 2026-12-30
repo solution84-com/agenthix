@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fakeMachine, type FakeMachine } from '../../__tests__/fakeMachine'
 import { install } from '../../install/install'
+import { exclusive } from '../../backups/take'
 import { lock, unlock } from '../../lifecycle/lock'
 import { recordCluster } from '../../state/installation'
 import { moveHostServiceFirst } from '../../upgrades/hostService'
@@ -18,6 +19,7 @@ let scripts: string[]
 let runsHere: number
 let k3s: string
 let firstK3s: string
+let stopped: boolean
 
 const node = (name: string, ready = true): Node => ({ metadata: { name, annotations: {} }, status: { conditions: [{ type: 'Ready', status: ready ? 'True' : 'False' }] } })
 const at = (name: string) => nodes.find(n => n.metadata.name === name)!.metadata.annotations
@@ -30,9 +32,12 @@ beforeEach(() => {
   runsHere = 0
   k3s = K3S.version
   firstK3s = K3S.version
+  stopped = false
   vi.mocked(moveHostServiceFirst).mockClear()
   m.ctx.machineItself = {
     ok: (command: readonly string[]) => {
+      // A further machine's own way to the cluster goes through its K3s.
+      if (stopped && command.includes('--kubeconfig')) return Promise.reject(new Error('connection refused'))
       if (command.includes('annotate')) {
         const [key, ...value] = command.at(-1)!.split('=')
         at(command[command.indexOf('node') + 1])[key] = value.join('=')
@@ -45,6 +50,8 @@ beforeEach(() => {
       if (text.includes('--version')) return Promise.resolve(`k3s version ${k3s} (abc)\n`)
       if (text.includes('echo kept')) return Promise.resolve('')
       if (text.includes('crictl pods')) return Promise.resolve(`${runsHere}\n`)
+      if (text.includes('is-active "$1" ||')) return Promise.resolve(stopped ? 'stopped\n' : '')
+      if (text.includes('daemon-reload')) stopped = false
       if (text.includes('uname -m')) return Promise.resolve('processor=x86_64\nk3s=ours\n')
       scripts.push(text)
       return Promise.resolve('')
@@ -104,6 +111,21 @@ describe("the Site's first machine @SC-2627", () => {
 describe('a further machine @SC-2627', () => {
   const told = (host: string, site: string, stopped?: true) => { at('agenthix-2')[WANTED] = JSON.stringify({ host, site, ...(stopped ? { stopped } : {}) }) }
   beforeEach(() => recordCluster(m.ctx.state, { machine: 'agenthix-2', address: '192.168.1.21', joined: { server: '192.168.1.20', machines: ['192.168.1.20', '192.168.1.21'], root: '/srv/site/data', membershipId: 'member-2' } }))
+
+  it('whose K3s was left stopped by an upgrade cut short is started again, and goes on from there', async () => {
+    k3s = 'v1.36.0+k3s1'
+    told('0.2.0', '0.2.1', true)
+    stopped = true
+    await followVersion(m.ctx)
+    expect(scripts[0]).toContain('daemon-reload')
+    expect(at('agenthix-2')[RUNS]).toBe('{"host":"0.2.0","site":"0.2.1"}')
+  })
+
+  it('leaves its K3s alone while an uninstall removes it', async () => {
+    stopped = true
+    await exclusive(m.ctx, 'uninstall', () => followVersion(m.ctx)).catch(() => {})
+    expect(scripts).toEqual([])
+  })
 
   it("checks the version's images, moves K3s, and says it is there", async () => {
     k3s = 'v1.36.0+k3s1'

@@ -15,6 +15,7 @@ const h = vi.hoisted(() => ({
   api: {} as any,
   startsContainer: vi.fn(),
   endCodeWork: vi.fn(),
+  scratch: [] as string[],
   mockPrisma: {
     agentRun: { findUnique: vi.fn(), update: vi.fn(), updateMany: vi.fn() },
     agentSession: { update: vi.fn(), findUnique: vi.fn() },
@@ -112,6 +113,9 @@ vi.mock('../containers', async () => {
 vi.mock('../../../server/branches/codeWorkRun', async importOriginal => ({ ...(await importOriginal<object>()), endCodeWork: h.endCodeWork, startCodeWork: async () => {}, codeWorkIsOn: () => {},
   resolveCodeWork: async () => ({ copyId: 'copy', copyDir: '/tmp', branch: 'b', placed: { ref: {} } }) }))
 
+vi.mock('../../../server/artefacts/runScratch', async importOriginal => ({ ...(await importOriginal<object>()),
+  registerRunScratch: async (id: string) => { h.scratch.push(`made ${id}`) }, releaseRunScratch: async (id: string) => { h.scratch.push(`gone ${id}`) } }))
+
 import { verifyHqToken } from '../../../server/identity/verifyHqToken'
 import { EventEmitter } from 'node:events'
 import { ClusterError } from '../../cluster/api'
@@ -171,6 +175,7 @@ async function* finished() {
 beforeEach(() => {
   vi.clearAllMocks()
   asked = []
+  h.scratch = []
   let status = 'PENDING'
   mockPrisma.agentRun.findUnique.mockImplementation(async () => ({ ...row, status }))
   mockPrisma.agentRun.update.mockImplementation(async ({ data }: any) => { status = data.status ?? status })
@@ -196,6 +201,21 @@ describe('a run whose machine is lost @SC-2635', () => {
     expect(updates().filter(u => 'startedAt' in u)).toHaveLength(1)
     expect(updates().filter(u => 'machine' in u)).toEqual([{ machine: 'other', awayFromHome: true }, { machine: 'home', awayFromHome: false }])
     expect(h.mockStream).toHaveBeenCalledWith(expect.objectContaining({ name: 'agentRunNotice', data: { runId: 'run-1', notice: RESTART_NOTICE } }))
+  })
+
+  it("keeps the artefacts it was making until it ends, however that comes", async () => {
+    inTurn(cutOff, finished)
+    await run()
+    expect(h.scratch).toEqual(['made run-1', 'made run-1', 'gone run-1'])
+
+    // A launch that fails before it reaches them.
+    h.scratch = []
+    h.machineOf.mockReset().mockResolvedValue('other')
+    mockPrisma.agentRun.findUnique.mockResolvedValue(row)
+    vi.mocked(verifyHqToken).mockResolvedValueOnce(await verifyHqToken('jwt')).mockRejectedValueOnce(new Error('expired'))
+    inTurn(cutOff)
+    expect(await run()).toEqual({ status: 'FAILED' })
+    expect(h.scratch).toEqual(['made run-1', 'gone run-1'])
   })
 
   it('starts its message afresh when the harness had recorded nothing', async () => {

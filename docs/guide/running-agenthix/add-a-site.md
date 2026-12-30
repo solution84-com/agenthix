@@ -46,7 +46,7 @@ machine whose owner agrees, on a network where that is safe.
 
 ![Add a site, step 1 of 2: a one-time code and the command to run on the new machine](https://github.com/solution84-com/agenthix/releases/download/v0.2.0-rc.1/console-add-site.png)
 
-![Add a site, step 2 of 2: the new machine's name and fingerprint, to compare before selecting Confirm](https://github.com/solution84-com/agenthix/releases/download/v0.2.0-rc.1/console-add-site-confirm.png)
+![Add a site, step 2 of 2: the new machine's name and fingerprint, to compare before selecting Confirm](https://github.com/solution84-com/agenthix/releases/download/v0.3.0-rc.1/console-add-site-confirm.png)
 
 If a new machine is to take the place of a lost one, use [Restore a lost site](backups-and-restoring.md#restore-a-lost-site) instead.
 
@@ -138,7 +138,15 @@ that backup fails, the machine stays. It also stays while it keeps the last back
 machine that can't be backed up, or when a project that moved off it to the first machine can't be backed up anywhere but
 beside its own files. One machine leaves at a time. Once it is out, it is in the fleet with no site, and you can disconnect it.
 
-What the site put on the machine is removed. Until that has happened, the machine's page says *Not cleared*, and why.
+What the site put on the machine is removed, except in the two cases below. Until that has happened, the machine's page says
+*Not cleared*, and why.
+
+**Copies that stay on the machine.** When the site is left with one machine, the one you took out keeps a copy of the files of
+each project that moved off it. So does one that wasn't answering when you took it out, however many machines the site has.
+Any machine also keeps the [older copies](backups-and-restoring.md#copy-files-from-an-older-copy) it had. Beside such copies
+stay the encrypted backups the machine kept for the site, which can't be read without their key. Deleting a project, or
+erasing a person's data, doesn't reach any of this. Before you hand the machine on, take Agenthix off it with
+[`agenthix uninstall`](uninstall.md), which says how many projects' files are on it, and deletes everything the site left.
 
 The site's first machine, where the site was made, can't be taken out, and a site with several machines can't be moved
 until the others are out.
@@ -179,8 +187,9 @@ The rest are commands the machine admin types on the site's machine.
   machine. It asks first. The Dashboard then lists the machine under **Left the fleet**, where
   **Remove from the list** takes it off for good.
 - **Erase it.** `agenthix site erase` takes a final backup, then removes the site, its workspaces and its agent
-  containers from the machine. The backup is kept for 30 days, and `agenthix site restore` brings the site back within
-  them. Then it is purged. HQ's own site cannot be erased on its own: it goes only when HQ is erased, with
+  containers from the machine. The backup is kept for 30 days, and `agenthix site restore` brings the same site back within
+  them, with its projects and its connection to HQ. If a fleet admin has removed the site from HQ since, or it was restored on another
+  machine, it can't come back: add a site anew. After the 30 days the backup is purged. HQ's own site cannot be erased on its own: it goes only when HQ is erased, with
   `agenthix hq erase`. If a Computer runs on the site, the command names its project and asks before anything is lost.
 - **Suspend it** to stop it and keep everything: `agenthix site suspend`, and `agenthix site resume` to start it again.
   Runs on it pause meanwhile.

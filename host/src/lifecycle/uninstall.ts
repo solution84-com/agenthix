@@ -13,6 +13,7 @@ import type { HostTarget } from '@agenthix/core'
 import { installed, type Context } from '../service/context'
 import { Refusal } from '../owner/results'
 import { cmd, product } from '../cli/words'
+import { restorePartway } from '../backups/partway'
 import { BackupStore } from '../backups/store'
 import { consoleHere } from '../install/console'
 import { readPin } from '../link/pin'
@@ -113,7 +114,8 @@ const inside = (child: string, parent: string) => {
 
 /** Refuses, in words, while anything an uninstall must not remove is on the machine. */
 export async function uninstallRefusal(ctx: Context): Promise<void> {
-  const { hq, site } = installed(ctx)
+  // Half of a restore is nobody's installation, and its backup is elsewhere: it goes with the rest.
+  const { hq, site } = restorePartway(ctx) ? { hq: null, site: null } : installed(ctx)
   const machine = ctx.machine.name
   const pause = suspended(ctx)
   const kept = 'Erasing it keeps a final backup for 30 days.'

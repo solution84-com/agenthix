@@ -258,7 +258,7 @@ describe('rejecting a task run', () => {
     expect(emit).toHaveBeenCalledWith('manifestRejected', { runId: run.id, taskId: task.id, reason: 'Too broad' })
   })
 
-  it("leaves a newer run's state alone when it is declined after that run was claimed", async () => {
+  it("leaves a newer run's state alone when it is declined after that run was claimed @SC-642", async () => {
     const { task, run, project } = await makeTaskRun()
     await prisma.task.update({ where: { id: task.id }, data: { runState: 'RUN_ACTIVE', runId: 'run-newer' } })
 

@@ -204,7 +204,7 @@ describe('a conversation on screen @SC-1004 @SC-1933', () => {
     ]
     renderThread()
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
-    expect(h.thread.sendAgain).toHaveBeenCalledWith('Summarise it')
+    expect(h.thread.sendAgain).toHaveBeenCalledWith({ text: 'Summarise it', comments: [] })
   })
 
   it('shows the reason of a refused action as a line after the last message, with Try again, never a dialog @SC-1012', () => {

@@ -1,6 +1,7 @@
 import { Router } from 'express'
 import { isFingerprint, parseSiteName, SITE_NAME_RULE } from '@agenthix/core'
 import type { ConsoleContext } from '../app'
+import { SITE_MOVES } from '../../join/joins'
 import { actorOf } from './fleet'
 
 /** Adding a site, or restoring a lost one: a code, the machine that answered it, and the fleet admin's confirmation (join/joins.ts). */
@@ -20,7 +21,7 @@ export function joinRoutes(ctx: ConsoleContext): Router {
       return
     }
     if (addTo && ctx.moves.of(addTo)) {
-      res.status(409).json({ error: 'conflict', message: 'This site is moving to another machine. Add a machine once the move is over.' })
+      res.status(409).json({ error: 'conflict', message: SITE_MOVES })
       return
     }
     // *Notify the fleet admins if this machine stops answering*: ticked unless said otherwise (hosts/silence.ts).

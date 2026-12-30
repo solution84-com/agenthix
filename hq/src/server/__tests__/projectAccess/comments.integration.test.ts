@@ -239,7 +239,7 @@ describe('naming someone (T14) @SC-2451', () => {
     expect(await mentionsFor(viewer)).toHaveLength(1)
   })
 
-  it('counts on the bell until it is seen, however much has come since, and only while they may read it', async () => {
+  it('counts on the bell until it is seen, however much has come since, and only while they may read it @SC-734', async () => {
     const { viewer } = w.people
     const bell = async () => (await getNotifications(undefined, as(viewer))).filter(countsOnBell)
     await say(w.member, '@Viewer can you say by Friday?', { mentions: [viewer.id] })

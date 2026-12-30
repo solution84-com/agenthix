@@ -4,7 +4,7 @@ import { Card, KeyValueRow, Notice, Say } from '../../components'
 import { whenIs } from '../dashboard/words'
 import type { FleetHost } from '../dashboard/types'
 import { makeExport, type MadeExport } from './commands'
-import { carriesHq, keyFileName, keyFileText, sizeWords } from './words'
+import { keyFileName, keyFileText, siteBackupWords, sizeWords } from './words'
 import { useExportDownload, type DownloadView } from './download'
 
 type KeepAs = 'show' | 'file'
@@ -51,7 +51,7 @@ export function ExportPanel({ host, now, onClose, pollMs }: { host: FleetHost; n
         <p className="mb-3 text-small text-text-secondary">
           An export is a copy you take away — to a disk, another provider, anywhere you like. It is sealed with a key made for this export alone.
         </p>
-        <KeyValueRow label={`Backup, for ${host.siteName}`}>A backup taken now, for this export · {carriesHq(host) ? 'HQ and the site' : "the site's database and workspaces"}</KeyValueRow>
+        <KeyValueRow label={`Backup, for ${host.siteName}`}>A backup taken now, for this export · {siteBackupWords(host, now).holds}</KeyValueRow>
         <fieldset className="my-3" disabled={phase.phase === 'working'}>
           <legend className="mb-1.5 text-small font-semibold text-text-primary">How you keep its key</legend>
           <label className="mb-1.5 flex gap-2 text-small text-text-primary">

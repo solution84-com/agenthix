@@ -23,8 +23,8 @@ export function setRenewPost(ctx: Context, post: RenewPost): void {
 
 export type Renewal =
   | { ok: true; renewed: SiteRestoreRenewed }
-  /** HQ refused, in its words; nothing changed there. */
-  | { ok: false; refused: string }
+  /** HQ refused, in its words; nothing changed there. `unknownSite`: HQ has no site with that credential. */
+  | { ok: false; refused: string; unknownSite: boolean }
   /** HQ did not answer, or not in a way that can be read: whether it renewed is not known. */
   | { ok: false; unknown: string }
 
@@ -73,7 +73,8 @@ export async function renewAtHq(ctx: Context, o: RenewOptions): Promise<Renewal>
       if (status === 401 && bearer === o.backupCredential && unanswered && again.length) continue
       if (status === 401 || status === 409 || status === 403) {
         const words = typeof a.error === 'string' && a.error ? a.error.slice(0, 500) : "HQ does not know the site's credential from this backup: the site was removed from HQ, or was restored elsewhere since this backup was taken"
-        return { ok: false, refused: words.replace(/[.\s]+$/, '') }
+        // To a machine it does not know, HQ says only that.
+        return { ok: false, refused: words.replace(/[.\s]+$/, ''), unknownSite: status === 401 && words !== 'unauthorized' }
       }
       unanswered = true
       last = `HQ answered ${status}`

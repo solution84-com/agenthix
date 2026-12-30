@@ -18,12 +18,24 @@ function stepsBeforeTrial(file: string, from: string): string[] {
   return [...new Set([...text.slice(start + from.length, end).matchAll(CALL)].map(m => m[1]))].filter(n => !NOT_STEPS.has(n))
 }
 
-describe('what a site does on trial', () => {
+describe('what a site does before it listens', () => {
+  it('does not reach hq, which may send work at once, whose agents then call the site', () => {
+    const read = (file: string) => fs.readFileSync(new URL(file, import.meta.url), 'utf8')
+    const boot = read('../setup.ts')
+    const normal = boot.slice(boot.indexOf('await startHomeLinks('), boot.indexOf('return connectToHq'))
+    expect(normal).toContain('await startContainerUpkeep()')
+    expect(normal.replace(/^\s*\/\/.*$/gm, '')).not.toMatch(/connectFromPairingSecretIfConfigured|hqConnectionManager\.(re)?start\(/)
+    const main = read('../main.ts')
+    expect(main.indexOf('await takeWork()')).toBeGreaterThan(main.indexOf('server.listen('))
+  })
+})
+
+describe('what a site does on trial @SC-2676', () => {
   it('is only what is listed: the site\'s own process', () => {
-    expect(stepsBeforeTrial('../setup.ts', 'export async function setupServer(): Promise<void> {')).toEqual(['validateEnv', 'ensureSiteConfig', 'setContainerSiteId'])
+    expect(stepsBeforeTrial('../setup.ts', 'export async function setupServer(): Promise<() => Promise<void>> {')).toEqual(['validateEnv', 'ensureSiteConfig', 'setContainerSiteId'])
   })
 
   it('is only what is listed: another machine\'s', () => {
-    expect(stepsBeforeTrial('../homes/homeBoot.ts', 'export async function bootHome(): Promise<() => void> {')).toEqual(['validateEnv', 'Error'])
+    expect(stepsBeforeTrial('../homes/homeBoot.ts', 'export async function bootHome(): Promise<Home> {')).toEqual(['validateEnv', 'Error'])
   })
 })

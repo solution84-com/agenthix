@@ -50,6 +50,17 @@ export async function withdrawQuestion(id: string, reason: string | null): Promi
   await bell(clearQuestionNotice(id), id)
 }
 
+/** A connection that ended, or every one of a person who left: nobody can read an answer to what it asked. Never fails the ending, which stands. */
+export async function withdrawAskedThrough(where: { connectionId: string } | { askedByUserId: string }): Promise<void> {
+  try {
+    const open = await prisma.question.findMany({ where: { ...where, state: 'OPEN' }, select: { id: true } })
+    // One settled at the same moment needs nothing more.
+    for (const q of open) await withdrawQuestion(q.id, 'The connection that asked was revoked').catch(err => logger.warn(`could not withdraw question ${q.id}`, err))
+  } catch (err) {
+    logger.error('could not withdraw the questions of a connection that ended', err)
+  }
+}
+
 export const READ_BACK = 'The agent has read this answer, so it can’t be taken back. Tell the agent where it asked you.'
 
 const CARRIED_ON = 'The agent is already carrying on with this, so it can’t be taken back. Nothing was changed.'

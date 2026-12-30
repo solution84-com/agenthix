@@ -19,7 +19,7 @@ import { cmd } from '../cli/words'
 import { eachPart, makeSiteData, PART, sources, type Manifest } from './parts'
 import { openChecked, type Checked, type SourceRef } from './restoreSource'
 import { exclusive } from './take'
-import { beginOntoEmpty, clearRestored, endPartway, restorePartway, type RestorePartway } from './partway'
+import { beginOntoEmpty, clearedAfter, clearRestored, endPartway, restorePartway, type RestorePartway } from './partway'
 import { consoleProject } from '../compose/console'
 import { refuseWhileReceiving } from '../move/record'
 import { localHqAddress, type StoredConsole } from '../install/console'
@@ -60,7 +60,10 @@ export function restoreOnNewMachine(ctx: Context, ref: SourceRef, key: string, p
     refuseWhereSomethingRuns(ctx)
     // The CLI checked the key already, and said so; checked again here, before anything changes.
     const checked = await openChecked(ctx, ref, key)
-    if (restorePartway(ctx)) await step(progress, 'Clearing away the restore that stopped partway', () => clearRestored(ctx))
+    if (restorePartway(ctx)) {
+      await step(progress, 'Clearing away the restore that stopped partway', () => clearRestored(ctx))
+        .catch(async (err: unknown) => { await checked.records.return(undefined); throw err })
+    }
     return apply(ctx, checked, progress, ports, ref.kind === 'machine')
   })
 }
@@ -165,16 +168,6 @@ async function apply(
     // Everything is back once the record is gone; only the start failed.
     if (ontoEmpty && restorePartway(ctx)) throw new Refusal('failed', `${why} ${await clearedAfter(ctx, ontoEmpty)}`)
     throw new Refusal('failed', `${why} See how the machine is: ${cmd('status')}`)
-  }
-}
-
-/** Clears away what a failed restore onto an empty machine wrote, and says how to go on. */
-async function clearedAfter(ctx: Context, wrote: RestorePartway): Promise<string> {
-  try {
-    await clearRestored(ctx, wrote)
-    return `What it had written on ${ctx.machine.name} was cleared away, and the backup is as it was. Once the cause is gone, run the same restore again.`
-  } catch (err) {
-    return `What it had written on ${ctx.machine.name} could not all be cleared away (${err instanceof Error ? err.message : String(err)}). Once the cause is gone, run the same restore again: it clears that first.`
   }
 }
 

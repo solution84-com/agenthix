@@ -3,7 +3,10 @@ import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fakeMachine } from '../../../__tests__/fakeMachine'
 import { eachPart, PART } from '../../parts'
+import { beginOntoEmpty } from '../../partway'
+import { restoreOnNewMachine } from '../../restoreEmpty'
 import { listAt, openChecked } from '../../restoreSource'
+import { clearOpenings } from '../openHourly'
 import { newRecoveryKey, setRecoveryKey } from '../recoveryKey'
 import { foldersHere, readHourly } from '../record'
 import { Repository } from '../repository'
@@ -86,6 +89,33 @@ describe("the first machine's hourly backup, on a new machine @SC-2631", () => {
     // The Site's folder, and each project with it from its own backup.
     expect(parts[PART.siteData]).toMatch(/^site\.txt\0[^]*\/files\/site in s\d+\0*p1\.txt\0[^]*\/files in s1\0*$/)
     expect(said.join()).toContain('Project p2 has no backup beside this one')
+    expect(fs.readdirSync(path.join(next.ctx.state.root, 'backups')).filter(n => n.startsWith('.opening'))).toEqual([])
+    next.cleanup()
+  })
+
+  it('leaves nothing behind when it is refused before any of it is read', async () => {
+    const { key } = newRecoveryKey(site.ctx)
+    await setRecoveryKey(site.ctx, key)
+    await hourlyTick(site.ctx)
+    const next = fakeMachine('another')
+    fs.cpSync(site.backups.onMachine(FOLDER), next.backups.onMachine('/mnt/copied'), { recursive: true })
+    next.backups.repositories.at.set('/mnt/copied', { ...repository(), keys: ['any'] })
+    const { backups, dir } = await listAt(next.ctx, '/mnt/copied')
+    await expect(openChecked(next.ctx, { kind: 'folder', dir, name: backups[0]!.name }, key)).rejects.toThrow(/is of an install named/)
+    expect(fs.readdirSync(path.join(next.ctx.state.root, 'backups')).filter(n => n.startsWith('.opening'))).toEqual([])
+
+    // Nor when what an earlier try left can't be cleared away first.
+    next.ctx.names = site.ctx.names
+    beginOntoEmpty(next.ctx, false)
+    next.ctx.state.writeJson(['site', 'settings.json'], site.ctx.state.readJson('site', 'settings.json'))
+    next.ctx.state.writePrivate(['site', 'compose.json'], '{}')
+    next.ctx.docker.composeDownWithVolumes = async () => { throw new Error('Docker does not answer') }
+    await expect(restoreOnNewMachine(next.ctx, { kind: 'folder', dir, name: backups[0]!.name }, key, () => {})).rejects.toThrow('Docker does not answer')
+    expect(fs.readdirSync(path.join(next.ctx.state.root, 'backups')).filter(n => n.startsWith('.opening'))).toEqual([])
+
+    // Nor once the host service starts again, after a restart in the middle of one.
+    next.ctx.state.writePrivate(['backups', '.opening-0a1b2c3d'], 'words')
+    clearOpenings(next.ctx.state)
     expect(fs.readdirSync(path.join(next.ctx.state.root, 'backups')).filter(n => n.startsWith('.opening'))).toEqual([])
     next.cleanup()
   })

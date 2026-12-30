@@ -21,6 +21,7 @@ vi.mock('../../storage/workspaceStore', async (importOriginal) => {
 })
 
 import { dispatchChatRun, dispatchTaskRun } from '../../agents/dispatchService'
+import { SiteUnreachableError } from '../../sites/siteUnreachable'
 import { recordRefusedRun } from '../dispatchRefusals'
 import { readRecentErrors } from '../recentErrors'
 import * as siteStore from '../../test/fakes/siteRuntimeStore'
@@ -120,6 +121,10 @@ describe('a run HQ refuses before a site is reached @SC-726 @SC-727', () => {
     siteStore.makeSiteUnreachable(ready.site.siteId)
     await expect(dispatchTaskRun(plain.task.id, plain.agent, 'pulse')).rejects.toThrow()
 
+    // Asked for the files of its workspace first, before the run is handed over.
+    await recordRefusedRun(new SiteUnreachableError('Studio', ready.site.siteId), { agentId: plain.agent.id })
     expect(await rows()).toHaveLength(0)
+    await recordRefusedRun(new SiteUnreachableError('Studio', ready.site.siteId, 'revoked'), { agentId: plain.agent.id })
+    expect(await rows()).toHaveLength(1)
   })
 })

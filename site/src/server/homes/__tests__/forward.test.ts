@@ -11,6 +11,7 @@ vi.mock('#db', () => ({ prisma: {
     findUnique: vi.fn(async ({ where }: { where: { id: string } }) => db.sessions.find(s => s.id === where.id) ?? null),
   },
   agentRun: { findUnique: vi.fn(async ({ where }: { where: { id: string } }) => ({ session: db.sessions.find(s => `run-${s.id}` === where.id) })) },
+  workspace: { findUnique: vi.fn(async ({ where }: { where: { id: string } }) => (where.id.startsWith('of-') ? { ownerType: 'project', ownerId: where.id.slice(3) } : null)) },
   projectHome: {
     findUnique: vi.fn(async ({ where }: { where: { projectId: string } }) => db.homes.find(h => h.projectId === where.projectId) ?? null),
     create: vi.fn(async ({ data }: { data: { projectId: string; machine: string } }) => { db.homes.push(data) }),
@@ -65,6 +66,10 @@ it("has each request answered where its project's files are @SC-2637", async () 
   expect(await answerFor('location.listFiles', at('far', 'user'), here)).toBe('here')
   expect(await answerFor('run.cancel', { runId: 'run-a' }, here)).toBe('far')
   expect(await answerFor('run.get', { id: 'run-a' }, here)).toBe('here')
+  // A workspace's folder goes with it, so it is deleted where that folder is.
+  expect(await answerFor('workspace.delete', { id: 'of-far' }, here)).toBe('far')
+  expect(await answerFor('workspace.delete', { id: 'of-near' }, here)).toBe('here')
+  expect(await answerFor('workspace.delete', { id: 'gone' }, here)).toBe('here')
   for (const junk of [null, 7, [], {}, { loc: 3 }]) expect(await answerFor('location.listFiles', junk, here)).toBe('here')
 })
 

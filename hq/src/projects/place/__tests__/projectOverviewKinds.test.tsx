@@ -81,7 +81,7 @@ describe('the Overview of Your space and of a personal project @SC-2442', () => 
     expect(screen.getByRole('button', { name: 'Pin Notes' })).toBeTruthy()
   })
 
-  it('offers Add a description, and in a project with no tasks New task, which open Settings and Tasks', () => {
+  it('offers Add a description, and in a project with no tasks New task, which open Settings and Tasks @SC-1046', () => {
     show('personal')
     fireEvent.click(screen.getByRole('button', { name: '＋ Add a description' }))
     expect(at).toBe('/projects/MINE?tool=settings')
@@ -89,7 +89,7 @@ describe('the Overview of Your space and of a personal project @SC-2442', () => 
     expect(at).toBe('/projects/MINE?tool=tasks')
   })
 
-  it('offers no New task where tasks exist, no Add a description with one, and no change to who is not its admin', () => {
+  it('offers no New task where tasks exist, no Add a description with one, and no change to who is not its admin @SC-1046', () => {
     h.total = 3
     h.description = 'My own notes'
     show('personal', false)

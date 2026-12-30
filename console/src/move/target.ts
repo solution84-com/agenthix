@@ -4,7 +4,7 @@
  * the fleet says the move to it did not happen until another starts. Also the words for how a move ended.
  */
 import { randomUUID } from 'node:crypto'
-import { membersOf } from '../join/siteMachines'
+import { beingLetIn, beingLetInTo, membersOf } from '../join/siteMachines'
 import type { PinnedHost, PinnedHosts } from '../state/hosts'
 import type { Presence } from '../hosts/presence'
 import { MoveError, type FleetAdmin, type Move, type Where } from './types'
@@ -24,6 +24,7 @@ export function moveToConnected(
   if (target.fingerprint === host.fingerprint) throw new MoveError(409, `The site is already on ${name}.`)
   if (target.hqMachine) throw new MoveError(409, `${name} runs HQ; a site moves only to a machine with no site.`)
   if (target.memberOf) throw new MoveError(409, `${name} is one of another site's machines; a site moves only to a machine with no site.`)
+  if (beingLetIn.has(to)) throw new MoveError(409, `${name} is being let into a site now; a site moves only to a machine with no site.`)
   if (target.leftBehind) throw new MoveError(409, `${name} has not cleared what its last site put on it yet. Try again once its page no longer says so.`)
   const seen = deps.presence.of(to)
   if (target.executionSiteId || (seen.figures?.installs.length ?? 0) > 0) {
@@ -41,10 +42,13 @@ export function moveToConnected(
   }
 }
 
-/** A move takes a site from one machine to another, so one that runs on several gives up the others first. */
+/** A move takes a site from one machine to another, so one that runs on several, or is about to, gives up the others first. */
 export function onOneMachine(hosts: PinnedHosts, host: PinnedHost): void {
+  const site = host.siteName || host.machineName
+  const joins = beingLetInTo(host.fingerprint)
+  if (joins) throw new MoveError(409, `Another machine, ${hosts.byFingerprint(joins)?.machineName ?? 'just confirmed'}, is being let into ${site} now. Wait for that to end, then try again. Nothing was changed.`)
   if (!membersOf(hosts, host.fingerprint).length) return
-  throw new MoveError(409, `${host.siteName || host.machineName} runs on several machines. Remove the others from it first, then move it.`)
+  throw new MoveError(409, `${site} runs on several machines. Remove the others from it first, then move it.`)
 }
 
 /** The newest move to a machine, only when it ended without happening: the machine stays connected with no site. */

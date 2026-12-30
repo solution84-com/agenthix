@@ -15,6 +15,9 @@ import { ownImage } from './ownImage'
 
 type Node = { metadata: { name: string }; spec: { podCIDR?: string } }
 
+const JOINED_WAIT_MS = 60_000
+const JOINED_AGAIN_MS = 3000
+
 /** The Site's folder on its first machine. */
 export async function siteFolder(ctx: Context): Promise<string> {
   const paths = await ctx.machinePaths()
@@ -62,7 +65,19 @@ export async function keepFiles(ctx: Context, joined?: string): Promise<void> {
   const root = await siteFolder(ctx)
   await keepServers(new Kubectl(ctx.machineItself), here, root, await ownImage(ctx), joined)
   await forgetOthers(ctx.machineItself, root, (here.others ?? []).map(o => o.machine))
-  if (joined) await mountHome(ctx.machineItself, root, here.machine, joined, true)
+  if (joined) await mountJoined(ctx.machineItself, root, here.machine, joined)
+}
+
+/** Its server runs a few seconds before the cluster's network lets this machine through to it. */
+async function mountJoined(machine: Machine, root: string, first: string, joined: string): Promise<void> {
+  for (const end = Date.now() + JOINED_WAIT_MS; ;) {
+    try {
+      return void await mountHome(machine, root, first, joined, true)
+    } catch (err) {
+      if (Date.now() >= end) throw err
+    }
+    await new Promise(r => setTimeout(r, JOINED_AGAIN_MS))
+  }
 }
 
 /**

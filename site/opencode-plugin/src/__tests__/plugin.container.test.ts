@@ -44,7 +44,7 @@ async function driver<T>(op: string, arg?: unknown, timeout = 300_000): Promise<
   return JSON.parse(out) as T
 }
 
-type ToolPart = { tool: string; status: string; input: Record<string, unknown>; output?: string; error?: string }
+type ToolPart = { callId: string; tool: string; status: string; input: Record<string, unknown>; output?: string; error?: string }
 type Turn = { status: number; final: string | null; errors: unknown[]; tools: ToolPart[] }
 type ModelRequest = { n: number; url: string; authorization: string | null; xApiKey: string | null; xGoogApiKey: string | null; system: string; tools: { name: string; description: string }[] }
 type Decision = { sessionId: string; callId: string; tool: string; decision: string; message?: string }
@@ -191,16 +191,24 @@ describe.skipIf(!enabled)("Agenthix's plugin in a real OpenCode server", () => {
       [read('/home/appuser/secret.txt')],
       [{ name: 'todowrite', args: { todos: [{ content: 'a', status: 'pending', priority: 'low', id: '1' }] } }],
     ])
-    expect(t.tools.map(p => [p.tool, p.status])).toEqual([
-      ['bash', 'completed'], ['bash', 'error'], ['write', 'error'], ['read', 'error'], ['todowrite', 'completed'],
-    ])
-    expect(t.tools[1].error).toBe('Agenthix refuses bash here. Ask the person instead.')
-    expect(t.tools[3].error).toBe('Agenthix refuses read of /home/appuser/secret.txt.')
     expect(await sh('ls /projects/p1/files')).not.toMatch(/DENY/)
     const decisions = (await siteLog()).filter(d => d.sessionId === id)
     expect(decisions.map(d => [d.tool, d.decision])).toEqual([
       ['bash', 'allow'], ['bash', 'refuse'], ['write', 'refuse'], ['read', 'refuse'], ['todowrite', 'allow'],
     ])
+    // Each call is found by its id: OpenCode lists them by the clock, which may be set back while they run.
+    const calls = decisions.map(d => t.tools.find(p => p.callId === d.callId))
+    expect(t.tools).toHaveLength(5)
+    expect(new Set(decisions.map(d => d.callId)).size).toBe(5)
+    expect(calls.map(p => [p?.tool, p?.status])).toEqual([
+      ['bash', 'completed'], ['bash', 'error'], ['write', 'error'], ['read', 'error'], ['todowrite', 'completed'],
+    ])
+    expect(calls[0]!.input.command).toContain('ran-ok.txt')
+    expect(calls[1]!.input.command).toContain('ran-DENY.txt')
+    expect(calls[1]!.error).toBe('Agenthix refuses bash here. Ask the person instead.')
+    expect(calls[2]!.input.filePath).toBe('/projects/p1/files/w-DENY.txt')
+    expect(calls[3]!.error).toBe('Agenthix refuses read of /home/appuser/secret.txt.')
+    expect(await sh('ls /projects/p1/files')).toContain('ran-ok.txt')
 
     await driver('noturn', { sessionId: id })
     const none = await turn(id, [[bash('touch /projects/p1/files/no-turn.txt')]])

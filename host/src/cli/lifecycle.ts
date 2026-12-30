@@ -152,7 +152,7 @@ async function chooseBackup(call: Ask, io: LifecycleIo, target: HostTarget, lock
 
 async function restoreErased(call: Ask, io: LifecycleIo, target: HostTarget, now: Date): Promise<number> {
   const status = await call<StatusWithBackups>({ op: 'machine.status' })
-  const entry = status.lifecycle?.erased.find(e => e.target === target)
+  const entry = status.lifecycle?.erased.filter(e => e.target === target).at(-1)
   if (entry) {
     const what = target === 'hq' ? `HQ at ${entry.hqAddress}` : `The site ${entry.siteName}`
     const left = daysLeft(entry.purgeAfter, now)
@@ -169,7 +169,7 @@ async function restoreErased(call: Ask, io: LifecycleIo, target: HostTarget, now
   const r = await call<RestoreResult>({ op: 'erased.restore', target, ...(backupId ? { backupId } : {}) })
   io.out(r.hqAddress
     ? wrap(`Restored. ${r.hqAnswers ? `HQ answers at ${r.hqAddress}` : `HQ is starting at ${r.hqAddress}`}. Its sites reconnect by themselves.`)
-    : wrap(`Restored. The site ${r.siteName} reconnects to HQ by itself.`))
+    : wrap(`Restored. The site ${r.siteName} reconnects to HQ by itself. If HQ no longer takes it, ${cmd('status')} says why and what to do.`))
   return 0
 }
 

@@ -108,7 +108,7 @@ describe('an approval asked mid-run @SC-696', () => {
     expect(h.navigate).toHaveBeenCalledWith('/runs/r1?session=s1')
   })
 
-  it('says so when a newer message replaced it', async () => {
+  it('says so when a newer message replaced it @SC-643', async () => {
     await open(asked(card('not_answered')))
     expect(await screen.findByText(/Not answered: something newer replaced it/)).toBeTruthy()
   })

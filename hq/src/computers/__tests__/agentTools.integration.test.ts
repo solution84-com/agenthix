@@ -53,6 +53,21 @@ describe("the agent's tools for Computers @SC-2650", () => {
     expect(await prisma.computerUse.findMany()).toMatchObject([{ computerId: row.id, sessionId: claims.sessionId, agentId: claims.agentId, forUserId: person.id }])
   })
 
+  it('waits no longer once it gave the Computer up, or was told that it has none', async () => {
+    const waiting = () => prisma.computerUse.count({ where: { waitedAt: { not: null } } })
+    const { ctx, runId } = await runInProject()
+    await startComputerOp(ctx, { runId })
+    expect(await waiting()).toBe(1)
+    await releaseComputerOp(ctx, { id: (await prisma.computer.findFirstOrThrow()).id, runId })
+    expect(await waiting()).toBe(0)
+
+    await startComputerOp(ctx, { runId })
+    expect(await waiting()).toBe(1)
+    await prisma.computer.updateMany({ where: { state: 'WAITING' }, data: { state: 'ENDED', endedAt: new Date(), endedWhy: 'withdrawn' } })
+    expect(await computerInUseOp(ctx, { runId })).toEqual({ computerId: null })
+    expect(await waiting()).toBe(0)
+  })
+
   it('joins the one another conversation asked for, each with a folder and a branch of its own', async () => {
     const one = await runInProject()
     await startComputerOp(one.ctx, { runId: one.runId })

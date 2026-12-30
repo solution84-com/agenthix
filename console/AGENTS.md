@@ -121,11 +121,15 @@ Its environment, set by the host service:
   the mark moves (`PinnedHosts.markHqMachine`) only when this Fleet Console finishes a move of hq it recorded itself,
   on the new machine's sealed `tookOver` — never on anything hq says. A move of hq is written down as under way
   before hq's machine is asked, since a Fleet Console beside hq is restored from hq's backup on the new machine.
-- **A site is called by its machine's name** (`src/join/names.ts`), here, in hq and on the machine: no name is asked
-  at *Add a site*, and a move or restore gives the site its new machine's name (`PinnedHost.siteName` follows
-  `machineName`; hq renames its record itself). A name is a label only — never used to find, match or trust a
-  machine — but a machine whose name is already a pinned machine's (letter case aside) is turned away at its join,
-  in words that name the other; a move's old machine and a restore's lost one don't count, since they leave.
+- **A site has a name of its own** (`src/join/names.ts`), which a fleet admin gives at *Add a site*, where its machine's
+  is offered, and changes with *Rename…* on its page (`src/join/renameSite.ts`: in hq first, then on its machine). A move
+  or a restore keeps it, and its machines keep theirs. No two sites have one name. A name is a label only — never used to
+  find, match or trust a machine — but a machine whose name is already a pinned machine's (letter case aside) is turned
+  away at its join, in words that name the other; a move's old machine and a restore's lost one don't count, since they
+  leave.
+- **A move and a joining of the same site never go on together.** A site moves only from one machine, and a machine being
+  let in (`beingLetIn`, `src/join/siteMachines.ts`) counts as its second. No machine joins a site that moves, whenever its
+  code was made, and one that is joining receives no site.
 - **Disconnecting.** The machine that carries hq (`hqMachine`) cannot be disconnected: hq moves first. Nor can a machine in a move under way, until the move ends. A machine
   disconnected here stays listed (who, when, its names; no keys) until a fleet admin removes it from the list or adds
   it again.
@@ -145,7 +149,8 @@ Its environment, set by the host service:
 - **Restoring a night** is `src/http/routes/backups.ts`: `GET /api/hosts/:fp/backups` answers the machine's sealed
   `backup.list`, and `POST /api/hosts/:fp/restore` takes the machine's name typed to confirm, finds the night in the
   machine's own list, restores it now or schedules it, and records it with that night. The command route refuses
-  `backup.restore`, so a restore goes only this way. A key for a copy in the backup location passes sealed to the
+  `backup.restore`, so a restore goes only this way. It refuses `site.name` and every `cluster.*` too, which
+  have routes of their own with more checks. A key for a copy in the backup location passes sealed to the
   machine and is never recorded or kept.
 - **Every action goes to hq's `activity.record`** (`src/activity.ts`); adding and disconnecting a site, exports and
   erases are announced (hq announces a grant of the role itself). No key, code, credential or password is ever

@@ -3,8 +3,9 @@
  * it, made each time the notifications are read, and it writes nothing: one whose clearing was missed is still never
  * shown as waiting. A tool request waits only while its task is blocked (unless a message into the task's session started
  * the run that asked, which leaves the task as it was) and the newest run of its session is pending
- * approval on the site; a "needs you" notice only while its task is blocked or failed; a conversation's approval only
- * while its work waits for one. A site that cannot be asked leaves the request as it is: it is never put away on a guess.
+ * approval on the site; a "needs you" notice only while its task is blocked or failed, or its start was not made; a
+ * conversation's approval only while its work waits for one. A site that cannot be asked leaves the request as it is: it
+ * is never put away on a guess.
  *
  * What it costs: two reads of hq's database, and one question to a site for each open tool request whose task is still
  * blocked, all asked at once. Someone with no request waiting asks no site.
@@ -13,7 +14,7 @@ import { prisma } from 'wasp/server'
 import * as dispatchService from '../agents/dispatchService'
 import * as siteRuntimeStore from '../sessions/siteRuntimeStore'
 import { CONVERSATION_NOTIFICATION_TYPES, TASK_NOTIFICATION_TYPES, latestPerTask, taskKeyOf } from './notificationKinds'
-import { taskNoticeIsOver, tasksByKey } from './taskNotices'
+import { NOTICE_FACTS, taskNoticeIsOver, tasksByKey } from './taskNotices'
 
 type Open = { id: string; type: string; actionUrl: string | null; subjectKey: string | null; operationId: string | null }
 
@@ -34,7 +35,7 @@ export async function stillWaiting<T extends Open>(open: T[]): Promise<T[]> {
 
 async function staleTaskNotices(open: Open[]): Promise<string[]> {
   const keys = [...new Set(open.map(n => taskKeyOf(n.actionUrl)).filter((k): k is string => !!k))]
-  const tasks = await tasksByKey(keys, { runState: true, session: true })
+  const tasks = await tasksByKey(keys, { ...NOTICE_FACTS, session: true })
   const stale = await Promise.all(open.map(async (n) => {
     const key = taskKeyOf(n.actionUrl)
     if (!key) return false

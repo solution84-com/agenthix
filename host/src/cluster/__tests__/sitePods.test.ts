@@ -86,6 +86,8 @@ describe("a process for each of the Site's further machines @SC-2619", () => {
     expect(value('DATABASE_URL')).toBeTruthy()
     expect(value('HQ_PAIRING_SECRET')).toBeUndefined()
     expect(find('Service', 'site-home-3').spec).toMatchObject({ clusterIP: '10.43.0.130', selector: { 'agenthix.io/home': 'agenthix-3' } })
+    // Its agents call it as soon as it has started, which may be before its next readiness check.
+    for (const name of ['site', 'site-home-3']) expect(find('Service', name).spec).toMatchObject({ publishNotReadyAddresses: true })
   })
   it("never changes the Site's database, nor holds the first machine's files", () => {
     const { command, volumeMounts } = find('Deployment', 'site-home-3').spec.template.spec.containers[0]

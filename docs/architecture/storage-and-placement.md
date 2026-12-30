@@ -275,7 +275,7 @@ hq still knows only the site. Inside it, **each project has a home machine**, wh
   quiet within an hour, or as soon as a machine is to leave, and tried again later. Deleting the project ends its move at once.
 - **Its last backup is never only where it goes.** The backup under the lock is added, on a third machine where there is one, and
   takes no other's place. What the project left on its old machine is removed only once its new home has a backup on another
-  machine; of a site's last two machines, it stays until the machine leaves. For a project that moved to the site's first machine,
+  machine; when one of a site's last two machines leaves, it stays on that one, also afterwards, until an uninstall there. For a project that moved to the site's first machine,
   that backup counts only once the first machine's own, taken after it, names it. That one is whole only with the last backup of
   every project with files there beside it on the same machine. The databases are read first, then each project that lacks its
   last backup there is backed up, and the list that makes it whole is written last (`hourly/siteItself.ts`). A project that
@@ -289,7 +289,7 @@ hq still knows only the site. Inside it, **each project has a home machine**, wh
   changes no home meanwhile. A project that arrives where such files are, or is given its first home there, has them set
   aside first. The machine's page
   names each copy, and a person copies files out by hand. A machine that leaves the site keeps them, and an uninstall
-  names them before it asks. Deleting a project also removes what its last move left behind, where that machine answers.
+  says how many, and where, before it asks. Deleting a project also removes what its last move left behind, where that machine answers.
   It doesn't delete an older copy, and neither does erasing a person: the site's
   health report says which machines have one and which don't answer, and HQ says so before and after
   (`hq/src/sites/filesThatStay.ts`).

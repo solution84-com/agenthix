@@ -7,8 +7,7 @@ import { prisma } from 'wasp/server'
 import { isProjectVisibleTo } from '../projects/membership'
 import { isActivePerson } from '../server/identity/people'
 import { Logger } from '../server/utils/logger'
-import { ANSWER_WAITS } from '../agents/taskExecutionReasons'
-import { wakeIfAnswered } from '../conversations/agentConversations/wake'
+import { wakeWaiting } from '../conversations/agentConversations/wake'
 import { OPEN_PROJECT } from '../projects/closedProject'
 import { settleQuestion } from './settle'
 
@@ -35,6 +34,5 @@ export async function sendBackUnseen(where: { projectId?: string; forUserId?: st
 /** Reopened: what ended while it was closed is made good, and a task whose questions are all settled by now carries on. */
 export async function questionsOnReopen(projectId: string): Promise<void> {
   await sendBackUnseen({ projectId })
-  const waiting = await prisma.task.findMany({ where: { projectId, runState: 'RUN_BLOCKED', runStateReason: { in: [...ANSWER_WAITS] } }, select: { id: true } })
-  for (const t of waiting) await wakeIfAnswered(t.id, false)
+  await wakeWaiting({ projectId })
 }

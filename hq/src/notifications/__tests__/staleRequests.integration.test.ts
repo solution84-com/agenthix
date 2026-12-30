@@ -19,7 +19,9 @@ vi.mock('../../sessions/siteRuntimeStore', () => import('../../test/fakes/siteRu
 
 import { DEFAULT_SITE_ID } from '../../test/fakes/dispatchService'
 import { addRun, makeSiteUnreachable, makeSiteReachable } from '../../test/fakes/siteRuntimeStore'
+import { SETTER_LEFT_REASON } from '../../agents/taskExecutionReasons'
 import { getNotifications } from '../queries'
+import { sweepNotices } from '../noticeSweep'
 import { staleRequestIds } from '../staleRequests'
 import { getNeedsAttention } from '../needsAttention'
 import { getHomeSignals } from '../../home/homeSignals'
@@ -103,6 +105,30 @@ describe('requests that stopped waiting @SC-527 @SC-643', () => {
     const waiting = await note('task_waiting')
 
     expect(await shownStatus(me.id, waiting.id)).toBe('handled')
+  })
+
+  it('keeps a waiting notice of a start that was not made, until the task is run @SC-1803', async () => {
+    const { me, session, note } = await setup('RUN_NONE')
+    const waiting = await note('task_waiting')
+    await prisma.task.update({ where: { id: session.taskId! }, data: { runStateReason: SETTER_LEFT_REASON } })
+    await sweepNotices()
+    expect(await shownStatus(me.id, waiting.id)).toBe('unread')
+
+    await prisma.task.update({ where: { id: session.taskId! }, data: { runState: 'RUN_ACTIVE', runStateReason: null } })
+    expect(await shownStatus(me.id, waiting.id)).toBe('handled')
+  })
+
+  it.each([
+    ['done', { doneAt: new Date() }],
+    ['archived', { archived: true }],
+    ['given a new time', { scheduleNextDueAt: new Date(Date.now() + 3_600_000) }],
+  ])('puts away the waiting notice of a start that was not made once its task is %s @SC-1803', async (_, data) => {
+    const { me, session, note } = await setup('RUN_NONE')
+    const waiting = await note('task_waiting')
+    await prisma.task.update({ where: { id: session.taskId! }, data: { runStateReason: SETTER_LEFT_REASON, ...data } })
+    expect(await shownStatus(me.id, waiting.id)).toBe('handled')
+    await sweepNotices()
+    expect((await prisma.notification.findUniqueOrThrow({ where: { id: waiting.id } })).status).toBe('handled')
   })
 
   it('shows a request and a waiting notice whose task was deleted as over', async () => {

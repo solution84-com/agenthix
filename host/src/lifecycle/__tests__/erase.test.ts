@@ -1,5 +1,5 @@
 import fs from 'node:fs'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ScheduledChangeNotice } from '@agenthix/core'
 import { fingerprintOf, generateHostKeys } from '@agenthix/core/host-crypto'
 import { fakeMachine, type FakeMachine } from '../../__tests__/fakeMachine'
@@ -70,7 +70,7 @@ describe('erasing HQ @SC-843', () => {
     expect(binEntries(m.ctx)).toEqual([])
   })
 
-  it('is refused while the site has other machines and a Fleet Console could take them out', async () => {
+  it('is refused while the site has other machines and a Fleet Console could take them out @SC-2684', async () => {
     const here = { machine: 'agenthix-1', address: '192.168.1.10' }
     recordCluster(m.ctx.state, { ...here, others: [{ machine: 'agenthix-2', address: '192.168.1.11', fingerprint: 'f'.repeat(64), membershipId: 'f'.repeat(8) }] })
     const fleetConsole = await generateHostKeys('console')
@@ -146,7 +146,7 @@ describe('erasing HQ @SC-843', () => {
       .toMatchObject({ update: 'cancelled', reason: 'The resize of the site hq-box was cancelled: the site hq-box is no longer on hq-box.' })
   })
 
-  it('stopped partway, says what is gone; asked again, finishes with the first final backup, which then brings HQ back', async () => {
+  it('stopped partway, says what is gone; asked again, finishes with the first final backup, which then brings HQ back @SC-2683', async () => {
     const down = m.ctx.docker.composeDownWithVolumes.bind(m.ctx.docker)
     m.ctx.docker.composeDownWithVolumes = async (project, file) => {
       if (project === m.ctx.names.hqProject) throw new Error('Docker did not answer')
@@ -228,6 +228,41 @@ describe('erasing HQ @SC-843', () => {
     expect(fs.readdirSync(m.ctx.state.path('bin')).filter(n => n.endsWith('.sealed'))).toEqual([])
     expect(nas().filter(n => n.startsWith('hq-box-'))).toEqual([])
     expect(await ask({ op: 'erased.restore', target: 'hq' })).toMatchObject({ ok: false, refusal: { code: 'not_found' } })
+  })
+
+  it('lists its backups from the first one it moves; asked again, takes a new final one, as HQ may have run since @SC-2683', async () => {
+    await ask({ op: 'backup.take' })
+    await m.ctx.sleep(60_000)
+    await ask({ op: 'backup.take' })
+    await m.ctx.sleep(60_000)
+    const rename = fs.renameSync
+    let moved = 0
+    const cut = vi.spyOn(fs, 'renameSync').mockImplementation((from, to) => {
+      if (String(to).includes('/bin/') && String(to).endsWith('.sealed') && moved++ === 1) throw new Error('the power went')
+      rename(from, to)
+    })
+    const r = await ask({ op: 'erase', target: 'hq', confirmAddress: ADDRESS })
+    cut.mockRestore()
+    expect(r.refusal.message).toContain('stopped partway: the power went.')
+    const [entry] = binEntries(m.ctx)
+    expect(entry).toMatchObject({ complete: false })
+    expect(entry!.backups).toHaveLength(3)
+    expect(composeDowns()).toEqual([])
+    expect(r.refusal.message).toContain('which takes a new one first')
+
+    await m.ctx.sleep(60_000)
+    m.backups.databases.set('agenthix_hq', Buffer.from('written since'))
+    expect(await ask({ op: 'erase', target: 'hq', confirmAddress: ADDRESS })).toMatchObject({ ok: true })
+    const [done, ...others] = binEntries(m.ctx)
+    expect(others).toEqual([])
+    expect(done!.complete).toBe(true)
+    expect(done!.moving).toBeUndefined()
+    expect(entry!.backups).not.toContain(done!.finalBackup)
+    expect([...done!.backups].sort()).toEqual([done!.finalBackup, ...entry!.backups].sort())
+    expect(fs.readdirSync(m.ctx.state.path('bin')).filter(n => n.endsWith('.sealed')).sort()).toEqual([...done!.backups].sort())
+    m.backups.databases.clear()
+    expect(await ask({ op: 'erased.restore', target: 'hq' })).toMatchObject({ ok: true })
+    expect(m.backups.databases.get('agenthix_hq')?.toString()).toBe('written since')
   })
 
   it('keeps an entry whose copies in the backup location cannot be removed, and says why', async () => {

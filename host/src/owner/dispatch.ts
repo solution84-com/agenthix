@@ -6,6 +6,7 @@
 import type { HostActor, HostRefusal, HostRequest, LogLineFigure } from '@agenthix/core'
 import type { Handler, Progress } from '../sockets/lineServer'
 import { installed, type Context } from '../service/context'
+import { refuseWhileRestorePartway } from '../backups/partway'
 import { collectFigures } from '../figures/figures'
 import { setCapacity } from '../figures/capacity'
 import { protectionFigures } from '../protections/protections'
@@ -159,6 +160,7 @@ export async function hostOperation(ctx: Context, request: HostRequest, progress
     case 'start':
     case 'stop': {
       const p = project(ctx, request.target)
+      if (request.op === 'start') refuseWhileRestorePartway(ctx)
       if (request.op === 'start') await ctx.docker.composeStart(p.project, p.file)
       else if (request.target === 'site') await ctx.docker.stopSite(p, ctx.names.agentsProject)
       else await ctx.docker.composeStop(p.project, p.file)

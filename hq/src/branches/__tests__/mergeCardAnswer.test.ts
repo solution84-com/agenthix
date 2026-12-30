@@ -109,7 +109,8 @@ describe('pressing Merge @SC-1681', () => {
     await answerMergeCard(row, 'approve', 'member', deps())
     expect(ends).toEqual([{ state: 'FAILED', error: expect.stringContaining('main has changed since Kernel asked') }])
     expect(world.appended).toEqual([expect.objectContaining({
-      kind: 'ACTION',
+      // Beside its card: the same part of the conversation, for the same readers.
+      kind: 'ACTION', operationId: row.id,
       body: expect.objectContaining({ target: { kind: 'branch', id: 'w1', label: 'add-login-page', params: { branch: 'add-login-page' } } }),
     })])
   })

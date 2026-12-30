@@ -173,7 +173,7 @@ describe('the rail @SC-011 @SC-150 @SC-2435', () => {
     expect(screen.getByTestId('org').textContent).toBe('picture')
   })
 
-  it('shows a place’s name as a tooltip on hover and on keyboard focus, and keeps it as the link’s name', () => {
+  it('shows a place’s name as a tooltip on hover and on keyboard focus, and keeps it as the link’s name @SC-2358', () => {
     renderSidebar()
     const link = screen.getByRole('link', { name: 'Home' })
     expect(link.getAttribute('title')).toBeNull()
@@ -207,7 +207,7 @@ describe('the rail @SC-011 @SC-150 @SC-2435', () => {
     expect(screen.queryByRole('button', { name: /account menu/ })).toBeNull()
   })
 
-  it('marks the place you are on: no icon on the Library or Organisation pages, Projects in a project (its panel’s place, L4), Spaces on Your space and on a space', () => {
+  it('marks the place you are on: no icon on the Library or Organisation pages, Projects in a project (its panel’s place, L4), Spaces on Your space and on a space @SC-2358', () => {
     const { unmount } = renderSidebar({}, '/skills')
     expect(screen.queryByRole('link', { current: 'page' })).toBeNull()
     unmount()
@@ -231,7 +231,7 @@ describe('the rail @SC-011 @SC-150 @SC-2435', () => {
     expect(screen.getByRole('link', { name: 'Spaces' }).getAttribute('aria-current')).toBe('page')
   })
 
-  it('gives Your tasks no count: what needs the person lives in Runs only (D9)', () => {
+  it('gives Your tasks no count: what needs the person lives in Runs only (D9) @SC-2358', () => {
     counts.runsNeedingYou = 2
     renderSidebar()
     expect(screen.getByRole('link', { name: 'Your tasks' }).textContent).toBe('')

@@ -45,9 +45,13 @@ If the project lets Computers use more than one environment, choose which one th
 
 If the site has no room, the request waits, and the page says its place in line. Agents' runs go first. When too little
 memory is free on the site's machines, the page says that too. An agent holds some of a machine's memory while it works
-and for a while afterwards. A site's first machine needs about 12 GB for a Computer. A further one with about 8 GB can run
-one too, but the Computer may have to wait there for the agent that asked for it.
+and for a while afterwards. A site's first machine needs about 16 GB for a Computer. With 12 GB one can start, but it waits
+while more than one agent holds memory there. A further machine with about 8 GB can run one too, but the Computer may have
+to wait there for the agent that asked for it.
 Select **Leave the line** to stop waiting.
+
+If a Computer that an agent waits for will not come, for example because someone left the line or Computers were turned
+off, its task doesn't go on by itself: the task says why, and the person the agent works for gets a notification.
 
 A project may have one Computer at a time, unless an organisation admin allows more. At the limit, the project's agents
 share those there are.
@@ -122,7 +126,7 @@ Organisation admins find these in **Manage** > **Settings** > **Computers**:
 |---|---|
 | **Projects may have Computers** | Turned off, no new one starts. Those that run go on until they are released |
 | **At once in a project** | How many a project may have, waiting ones included: from 1 to 20 |
-| **Size of each new one** | 4 GB of memory for most apps, on a machine with about 12 GB, or 12 GB for large builds, on one with about 24 GB |
+| **Size of each new one** | 4 GB of memory for most apps, on a machine with about 16 GB, or 12 GB for large builds, on one with about 24 GB |
 | **Release when unused for (minutes)** | At least 15 |
 
 A fleet admin can also keep Computers off a machine: see

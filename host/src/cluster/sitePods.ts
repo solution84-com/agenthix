@@ -110,6 +110,12 @@ const policy = (namespace: string, ingress: object[], egress?: object[]) => ({
 })
 const from = (labels: Record<string, string>, port: number) => ({ from: [{ namespaceSelector: { matchLabels: labels } }], ports: [{ protocol: 'TCP', port }] })
 
+/**
+ * A process of the Site takes work as soon as it has started, and that work calls it back at its service's address. The
+ * address must lead to it by then, not only once Kubernetes has next asked whether it is ready.
+ */
+const AT_ONCE = { publishNotReadyAddresses: true } as const
+
 type Held = Readonly<Record<string, HeldImage | null>>
 type SitePod = { name: string; labels: Record<string, string>; running: readonly string[]; held: Held; home?: { machine: string; address: string; link: string } }
 
@@ -167,7 +173,7 @@ function homeObjects(file: SiteFile, machine: string, siteAddress: string, runni
   return [
     ...folder(file.name, name, homeFolder(root, first, machine), first, labels),
     ...sitePod(file, { name, labels, running, held, home: { machine, address, link: `${siteAddress}:${LINK}` } }),
-    { apiVersion: 'v1', kind: 'Service', metadata: { namespace: file.name, name, labels }, spec: { clusterIP: address, selector: labels, ports: [{ port: PORT }] } },
+    { apiVersion: 'v1', kind: 'Service', metadata: { namespace: file.name, name, labels }, spec: { ...AT_ONCE, clusterIP: address, selector: labels, ports: [{ port: PORT }] } },
   ]
 }
 
@@ -206,7 +212,7 @@ export function siteObjects(
     ...folder(ns, 'packages', `${root}/${PACKAGES}`, machine),
     ...sitePod(file, { name: SITE_POD_LABELS['agenthix.io/part'], labels: SITE_POD_LABELS, running, held }),
     { ...policy(ns, [{ from: [{ podSelector: { matchLabels: { 'agenthix.io/part': HOME_PART } } }], ports: [{ protocol: 'TCP', port: LINK }] }]), metadata: { namespace: ns, name: 'homes' } },
-    { apiVersion: 'v1', kind: 'Service', metadata: { namespace: ns, name: 'site' }, spec: { clusterIP: siteAddress, selector: SITE_POD_LABELS, ports: [{ name: 'agents', port: PORT }, { name: 'homes', port: LINK }, { name: 'computers', port: COMPUTERS }] } },
+    { apiVersion: 'v1', kind: 'Service', metadata: { namespace: ns, name: 'site' }, spec: { ...AT_ONCE, clusterIP: siteAddress, selector: SITE_POD_LABELS, ports: [{ name: 'agents', port: PORT }, { name: 'homes', port: LINK }, { name: 'computers', port: COMPUTERS }] } },
     ...homes.flatMap(home => homeObjects(file, home, siteAddress, running, held)),
   ]
 }

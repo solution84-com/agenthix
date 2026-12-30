@@ -83,7 +83,7 @@ describe('a restore over what runs here @SC-2632 @SC-2677', () => {
   })
 })
 
-describe('while it is stuck', () => {
+describe('while it is stuck @SC-2677', () => {
   beforeEach(async () => {
     failing(2)
     await restore()
@@ -144,7 +144,7 @@ describe('while it is stuck', () => {
   })
 })
 
-describe('hq restore while it is stuck', () => {
+describe('hq restore while it is stuck @SC-2677', () => {
   it('takes the backup that was chosen, and no other name', async () => {
     failing(2)
     await restore()
@@ -155,7 +155,7 @@ describe('hq restore while it is stuck', () => {
   })
 })
 
-describe('after an upgrade that stays locked', () => {
+describe('after an upgrade that stays locked @SC-2632 @SC-2677', () => {
   const stuck = async (stage: 'start' | 'changing') => {
     const backup = (await ask({ op: 'backup.take' })).result.backup
     const { id } = lock(m.ctx, { why: 'upgrade', target: 'hq', from: '0.2.0', to: '0.2.1' })

@@ -53,7 +53,9 @@ export const QUESTION_TOOLS: ControlPlaneTool[] = [
   {
     name: 'close_question',
     area: 'tasks',
-    description: 'Close a question the person answered to you directly instead of in Agenthix, recording what they answered.',
+    description:
+      'Close a question the person you work for answered to you directly instead of in Agenthix, recording what they answered. ' +
+      'One you asked somebody else can’t be closed: they answer it themselves, or you take it back with withdraw_question.',
     schema: {
       id: z.string().min(1).max(64).describe('The question (ask_question, list_questions)'),
       options: z.array(z.number().int().min(1).max(OPTIONS_MAX)).max(OPTIONS_MAX).optional().describe('What they chose, counted from 1, as [2], or [] when they chose none. Needed when the question has options; more than one only where it lets them'),
@@ -66,7 +68,7 @@ export const QUESTION_TOOLS: ControlPlaneTool[] = [
     description:
       'Take back a question this connection asked that no longer needs an answer, such as one that settled itself. It leaves ' +
       'the person’s questions, and its Activity says it was withdrawn. One already answered can’t be: read it with ' +
-      'read_answers. If they answered you directly, use close_question instead. To change an open question, such as the day ' +
+      'read_answers. If the person you work for answered you directly, use close_question instead. To change an open question, such as the day ' +
       'you need it by, take it back and ask it again.',
     schema: {
       id: z.string().min(1).max(64).describe('The question (ask_question, list_questions)'),

@@ -53,7 +53,7 @@ async function type(words: string) {
   return box as HTMLTextAreaElement
 }
 
-describe('the panel view', () => {
+describe('the panel view @SC-1933', () => {
   it('a first read that keeps failing is a nudge in place of the conversation, with Try again, never a dialog', async () => {
     vi.useFakeTimers()
     const getSession = vi.fn().mockRejectedValue(new Error('down'))

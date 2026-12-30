@@ -35,7 +35,7 @@ As a fleet admin, I want one page that says what needs me and how every machine 
 **Acceptance criteria:**
 - AC-300a: the Dashboard puts what needs me first, then HQ and every site in one line each, then the agents running, the next maintenance and the backups kept off their machine.
 - AC-300b: each machine's state is a word I understand — Healthy, Needs attention, Not answering, Not heard from, No site — and a machine starting or stopped on purpose never alarms me.
-- AC-300c: HQ and each site have a page of their own, named after the machine, where every action is a button.
+- AC-300c: HQ and each site have a page of their own, a site's under the site's own name, where every action is a button.
 
 ---
 
@@ -47,7 +47,7 @@ As a fleet admin, I want to add a machine with a one-time code and compare its f
 
 **Acceptance criteria:**
 - AC-301a: I give a code to the machine admin, see the machine's name and fingerprint when it arrives, and confirm or refuse it; the code never reaches HQ.
-- AC-301b: the site is named after its machine, and two machines of the same name cannot both be sites.
+- AC-301b: the site has the name I give it, or its machine's when I give none, and no two sites have the same name.
 - AC-301c: a machine already in the fleet is not replaced while it is online.
 
 ---
@@ -276,7 +276,7 @@ As a fleet admin, I want to add a Linux machine to a site I already have, so tha
 As a fleet admin, I want each machine of a site backed up every hour on another one, so that losing a machine costs an hour's work at most and I can bring its projects back without it.
 
 **Acceptance criteria:**
-- AC-557a: the site's page says when each machine was last backed up and on which machine, and why one was not.
+- AC-557a: the site's page says when the oldest of its machines' last backups was taken, how many have none yet, that each is kept on another of its machines, and which one's was not taken and why.
 - AC-557b: when a machine is lost, its projects are listed with their last backup and where they would go; I restore them all or one, or wait for the machine.
 - AC-557c: a project that could not be restored says why, and the others are restored all the same.
 - AC-557d: a project whose hourly backups keep failing is named, with the file that can't be read.

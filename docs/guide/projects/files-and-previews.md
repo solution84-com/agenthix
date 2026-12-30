@@ -66,7 +66,7 @@ Nothing writes it until you ask. There are two ways, and both can be used:
 
 A **workspace** is a codebase agents build in. It can be empty or come from a GitHub repository, and a conversation in the project can work in any of them.
 
-![Workspaces, with a codebase that has a repository and one that has none yet](https://github.com/solution84-com/agenthix/releases/download/v0.2.1/project-workspaces.png)
+![Workspaces, with a codebase that has a repository and one that has none yet](https://github.com/solution84-com/agenthix/releases/download/v0.3.0/project-workspaces.png)
 
 ### Make one
 

@@ -56,6 +56,8 @@ export const BACKUP_MACHINE_OPS = [
 
 export type RestoreListResult = { dir: string; backups: Listed[] }
 
+export type ExportNowResult = ExportResult & NotAll
+
 /** What `restore.check` says a restore would bring back, once the key, namespace and version pass. */
 export type RestoreCheckResult = { machine: string; siteName: string; hqAddress: string | null; night: string; takenAt: string; holds: string[] } & NotAll
 
@@ -227,12 +229,14 @@ export async function machineBackupOperation(ctx: Context, request: BackupMachin
     case 'backup.recoveryKeySet':
       return setRecoveryKey(ctx, request.key)
     case 'backup.exportNow':
-      return exclusive(ctx, 'backup', async (): Promise<ExportResult> => {
+      return exclusive(ctx, 'backup', async (): Promise<ExportNowResult> => {
         progress({ event: 'step', step: 'Taking a sealed backup now' })
         const taken = await takeBackup(ctx, 'now')
         progress({ event: 'stepDone', outcome: 'done' })
         const found = await onMachine(ctx, taken.id)
-        return exportBackup(ctx, found.name, request.to ? { to: request.to } : 'exports')
+        const { withoutFiles, filesUntold, records } = await openChecked(ctx, { kind: 'machine', name: found.name })
+        await records.return(undefined)
+        return { ...await exportBackup(ctx, found.name, request.to ? { to: request.to } : 'exports'), ...(withoutFiles ? { withoutFiles } : {}), ...(filesUntold ? { filesUntold } : {}) }
       })
     case 'restore.list':
       refuseWhereSomethingRuns(ctx)
@@ -250,7 +254,7 @@ export async function machineBackupOperation(ctx: Context, request: BackupMachin
         const sizeBytes = backups.find(b => b.name === request.name)?.sizeBytes ?? 0
         prepareJoinedRestore(ctx, request.code, { ref, key: request.key, claim: { siteName: h.siteName, takenAt: h.takenAt }, sizeBytes })
       }
-      return { machine: h.machine, siteName: h.siteName, hqAddress: h.hqAddress, night: h.night, takenAt: h.takenAt, holds: h.holds, ...(checked.withoutFiles ? { withoutFiles: checked.withoutFiles } : {}), ...(checked.older ? { older: checked.older } : {}) } satisfies RestoreCheckResult
+      return { machine: h.machine, siteName: h.siteName, hqAddress: h.hqAddress, night: h.night, takenAt: h.takenAt, holds: h.holds, ...(checked.withoutFiles ? { withoutFiles: checked.withoutFiles } : {}), ...(checked.filesUntold ? { filesUntold: true } : {}), ...(checked.older ? { older: checked.older } : {}) } satisfies RestoreCheckResult
     }
     case 'restore.run': {
       const { dir } = await listAt(ctx, request.from)

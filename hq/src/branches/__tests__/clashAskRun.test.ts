@@ -29,7 +29,7 @@ import { askAgentAboutClash } from '../clashAsk'
 import { LOST_ACCESS_REASON } from '../../projects/taskOnBehalfOf'
 import { WAITING_FOR_ANSWER_REASON } from '../../agents/taskExecutionReasons'
 
-const ask = () => askAgentAboutClash({ taskId: 't1' }, 'mia', 'the clash')
+const ask = () => askAgentAboutClash({ taskId: 't1' }, { ownerType: 'project', ownerId: 'p1' }, 'mia', 'the clash')
 
 describe('a clash on a task @SC-1680', () => {
   beforeEach(() => {

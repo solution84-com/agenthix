@@ -22,7 +22,7 @@ const ENDED_SHOWN_MS = 24 * 60 * 60_000
 const ENDED_SHOWN = 5
 
 export type { ShownComputer }
-export type EndedComputer = { id: string; at: Date; why: string | null; by: string | null; saved: { folder: string; branch: string }[] }
+export type EndedComputer = { id: string; at: Date; why: string | null; by: string | null; saved: { folder: string; branch: string }[]; gaveUpWork: boolean }
 /** `environments`: those a new one may have; with several, whoever starts it picks. */
 export type ProjectComputers = { on: boolean; most: number; mayWork: boolean; mayEndAnyway: boolean; environments: string[]; computers: ShownComputer[]; ended: EndedComputer[] }
 
@@ -52,6 +52,8 @@ export const getProjectComputers = async ({ projectId }: OfProject, context: Ctx
     computers: await shownComputers(rows, settings),
     ended: over.map(c => ({
       id: c.id, at: c.endedAt!, why: c.endedWhy, by: c.endedByUserId ? people.get(c.endedByUserId) ?? null : null, saved: (c.savedAs ?? []) as EndedComputer['saved'],
+      // What was being saved as an admin chose so may have been saved after all.
+      gaveUpWork: c.endAnyway && !c.savedAt,
     })),
   }
 }

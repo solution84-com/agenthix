@@ -4,7 +4,7 @@
  */
 import type { RunningComputer } from '@agenthix/core'
 import type { LifecycleStatus } from '../lifecycle/status'
-import { againCommand } from '../backups/partway'
+import { againCommand, beforeAgain, giveUp } from '../backups/partway'
 import { fullDate } from './backupWords'
 import { whenText } from '../scheduled/time'
 import { cmd, nextStep, wrap } from './words'
@@ -38,7 +38,7 @@ export function erasedLines(erased: LifecycleStatus['erased']): string[] {
 
 /** A restore onto a machine that ran nothing, which did not reach its end. */
 export const restorePartwayLines = (p: NonNullable<LifecycleStatus['restorePartway']>): string[] => ['Restore  not finished',
-  nextStep('A restore onto this machine is running or stopped partway, so nothing was started. The backup is as it was. If it stopped, run the same restore again, which first clears away what is here:', againCommand(p), IN)]
+  nextStep(`A restore onto this machine is running or stopped partway, so nothing was started. The backup is as it was. If it stopped, run the same restore again, which first clears away what is here.${giveUp(p)}${beforeAgain(p)} The restore:`, againCommand(p), IN)]
 
 /** How many days are left, for `hq restore`'s question. */
 export const daysLeft = (purgeAfter: string, now: Date) => Math.max(0, Math.ceil((Date.parse(purgeAfter) - now.getTime()) / DAY_MS))

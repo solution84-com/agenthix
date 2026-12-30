@@ -13,6 +13,12 @@ something without deprecating it first, the protocol's major moving with it, and
 two sides on different majors are refused. What that sets aside below is marked **once stable**. A patch still never
 breaks, a breaking commit is still marked, and an installation's data is still carried forward.
 
+**Until then, a release is upgraded to from the release line before it**
+([ADR-0251](../adr/adr-0251-a-release-is-upgraded-to-from-the-line-before-it.md)): 0.4 from 0.3, 0.5 from 0.4. What only an
+older line needed is removed in the release after, so 0.3 carries what 0.2 needs and 0.4 removes it. From 0.4 on, an upgrade
+that skips a line is refused before anything changes, and says which version to go to first. Database migrations are
+never removed.
+
 There are two kinds of number, and they never stand in for each other:
 
 - **The product version**, one for the whole repository, which the release tag names and every image, the core

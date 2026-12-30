@@ -289,7 +289,7 @@ Also said: org, company, everyone.
 
 ## Overview
 
-How a project is going: whether it is on track, what needs attention and what is happening now, with its lead, people and agents. Where: the first section of a project (`/projects/<key>`). See [The Overview](projects/projects.md#the-overview).
+How a project is going: its questions, its issues, what is in progress and next, and its milestones, with its lead, people and agents. Where: the first section of a project (`/projects/<key>`). See [The Overview](projects/projects.md#the-overview).
 Also said: dashboard, project home, summary.
 
 ## Page

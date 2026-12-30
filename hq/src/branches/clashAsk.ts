@@ -4,9 +4,11 @@
  * from them on it and the task run again. And when a branch closes after its merge, its work says so.
  */
 import { randomUUID } from 'node:crypto'
+import type { WorkspaceBranch } from '@prisma/client'
 import { prisma } from 'wasp/server'
 import type { MergeClash } from '@agenthix/core'
 import { admitMessage } from '../conversations/coordinator/admission'
+import { personPlace, projectPlace } from '../conversations/sourcePlaces'
 import { appendMessage } from '../conversations/store/messages'
 import { conversationEvents } from '../conversations/coordinator/events'
 import { createTaskComment } from '../projects/taskStateService'
@@ -20,6 +22,9 @@ import { Logger } from '../server/utils/logger'
 import type { WorkOf } from './branchRows'
 
 const logger = new Logger('BranchClash')
+
+type BranchOwner = Pick<WorkspaceBranch, 'ownerType' | 'ownerId'>
+const placeOfBranch = (b: BranchOwner) => (b.ownerType === 'project' ? projectPlace(b.ownerId) : personPlace(b.ownerId))
 
 /** The most clashing files named; the rest are counted. */
 const NAMED_MAX = 20
@@ -44,11 +49,14 @@ export function clashAskText(branch: string, main: string, clashes: readonly Mer
   ].join('\n')
 }
 
-/** True when the agent was asked. */
-export async function askAgentAboutClash(work: WorkOf, personId: string, text: string): Promise<boolean> {
+/**
+ * True when the agent was asked. `owner`: whose workspace the branch is in; its names and files are told only where
+ * everyone who reads can access it.
+ */
+export async function askAgentAboutClash(work: WorkOf, owner: BranchOwner, personId: string, text: string): Promise<boolean> {
   try {
     if ('conversationId' in work) {
-      await admitMessage({ conversationId: work.conversationId, text, clientMessageId: randomUUID() }, personId)
+      await admitMessage({ conversationId: work.conversationId, text, clientMessageId: randomUUID() }, personId, placeOfBranch(owner))
       return true
     }
     await createTaskComment({ taskId: work.taskId, authorType: 'USER', userId: personId, content: text })
@@ -92,11 +100,11 @@ export async function runTaskAgain(taskId: string, personId: string, why = 'queu
 }
 
 /** The branch's conversation or task says it was merged and closed. */
-export async function sayMerged(work: WorkOf, personId: string, branch: string, main: string, version: number | null): Promise<void> {
+export async function sayMerged(work: WorkOf, owner: BranchOwner, personId: string, branch: string, main: string, version: number | null): Promise<void> {
   const text = `The branch ${branch} was merged into ${main}${version === null ? '' : ` as v${version}`} and closed.`
   try {
     if ('conversationId' in work) {
-      const { message } = await appendMessage({ conversationId: work.conversationId, role: 'PLATFORM', kind: 'NOTICE', authorId: personId, body: { text } })
+      const { message } = await appendMessage({ conversationId: work.conversationId, role: 'PLATFORM', kind: 'NOTICE', authorId: personId, body: { text }, alsoFrom: [placeOfBranch(owner)], onlyFrom: true })
       conversationEvents.message(work.conversationId, message)
     } else {
       await createTaskComment({ taskId: work.taskId, authorType: 'USER', userId: personId, content: text })

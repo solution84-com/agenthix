@@ -131,7 +131,7 @@ The details are beside them, with the task's actions at the top:
 
 | Detail | What it sets |
 |---|---|
-| **Owner** | The one person the task is for. A run has the access of whoever started it, or the owner's if nobody did, and the same person answers its approvals. Any Member or Admin can choose another owner, and **Activity** says who did. A start an agent makes then waits until the new owner has read the task: see [When a task has a new owner](starting-work.md#when-a-task-has-a-new-owner) |
+| **Owner** | The one person the task is for. A run has the access of whoever started it, or the owner's if nobody did, and the same person is told when it asks for an approval, which any Member or Admin can answer. Any Member or Admin can choose another owner, and **Activity** says who did. A start an agent makes then waits until the new owner has read the task: see [When a task has a new owner](starting-work.md#when-a-task-has-a-new-owner) |
 | **Agent**, **Model** | The agent that does the work for the owner, if any: one of the project's, or a connected agent. The model is for the project's own agents, which are the ones that run here. See [Who does a task](#who-does-a-task) |
 | **Worked on by** | Everyone who ran the task or changed it. It fills itself in |
 | **Type**, **Status** | What kind of work it is, and where it stands. Changing the status changes the task state |

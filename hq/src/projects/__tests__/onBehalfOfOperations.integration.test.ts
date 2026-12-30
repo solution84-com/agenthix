@@ -82,7 +82,7 @@ describe('getTaskOnBehalfOf', () => {
   })
 })
 
-describe('setTaskOnBehalfOf', () => {
+describe('setTaskOnBehalfOf @SC-475', () => {
   async function blockedTask() {
     const t = await team()
     const task = await makeTask(t.project.id, { onBehalfOfUserId: 'gone', runState: 'RUN_BLOCKED', runStateReason: LOST_ACCESS_REASON })

@@ -76,7 +76,9 @@ async function askQuestionOp(ctx: CallerContext, args: AskArgs & { runId?: strin
   await raiseQuestionNotice(row)
   return {
     ...forTool(row),
-    next: 'They answer in Agenthix, or to you. If they answer you in chat, record it with close_question; if it needs no answer any more, take it back with withdraw_question. Otherwise look with read_answers.',
+    next: forUserId === grant.userId
+      ? 'They answer in Agenthix, or to you. If they answer you in chat, record it with close_question; if it needs no answer any more, take it back with withdraw_question. Otherwise look with read_answers.'
+      : 'They answer in Agenthix: look with read_answers. If it needs no answer any more, take it back with withdraw_question.',
     workingWithThem: await wordsAbout(forUserId),
   }
 }
@@ -138,6 +140,9 @@ async function askedHere(ctx: CallerContext, grant: ConnectionGrant, id: string,
 async function closeQuestionOp(ctx: CallerContext, args: { id: string; options?: number[]; answer?: string }) {
   const grant = connectionOf(ctx, 'close_question')
   const row = await askedHere(ctx, grant, args.id, 'close_question')
+  if (row.forUserId !== grant.userId) {
+    throw new ControlPlaneError('forbidden', 'This question is for someone else, and only they can answer it, in Agenthix. If it needs no answer any more, take it back with withdraw_question. Nothing was changed.')
+  }
   // Words alone could have left a choice out by mistake, and a closed question can't be corrected.
   if (args.options === undefined && optionsOf(row).length > 0) {
     throw new ControlPlaneError('invalid', 'This question has options. Give what they chose as options, such as [1], or [] when they chose none and answered in their own words. Nothing was changed.')

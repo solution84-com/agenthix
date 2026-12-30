@@ -69,7 +69,7 @@ describe('an upgrade checked against what it started', () => {
   })
 })
 
-describe('an upgrade whose health check fails and whose going back fails too', () => {
+describe('an upgrade whose health check fails and whose going back fails too @SC-2677', () => {
   const site = () => m.backups.databases.get('agenthix_site')?.toString()
   let mend: () => void
   beforeEach(() => {

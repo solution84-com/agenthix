@@ -101,7 +101,7 @@ As a machine admin, I want to stop HQ or a site keeping everything, or erase it 
 **Acceptance criteria:**
 - AC-294a: suspending stops it and keeps everything, members are told, and resuming starts it again.
 - AC-294b: erasing HQ needs its address typed, takes a final backup kept 30 days, and can be undone within them; with a date, everyone sees a countdown.
-- AC-294c: a site is erased on its own machine with its name typed; HQ's own site goes only with HQ.
+- AC-294c: a site is erased on its own machine with its name typed, and can be brought back within the same 30 days; HQ's own site goes only with HQ.
 
 ---
 
@@ -342,8 +342,8 @@ As a machine admin, I want `agenthix install` to set up everything a site on Lin
 
 **Acceptance criteria:**
 - AC-563a: an install on Linux sets up the cluster by itself, from downloads fixed by their checksums; a Mac goes on in Docker.
-- AC-563b: agents on any of the site's machines reach only the site and the internet, and only images signed for this release run.
-- AC-563c: an upgrade takes the cluster and every machine of the site to one version, and puts everything back when it fails.
+- AC-563b: agents on any of the site's machines reach only the site and what is outside its cluster (the internet, and other addresses the machine can reach), and only images signed for this release run.
+- AC-563c: an upgrade takes the cluster and every machine of the site to one version; when it fails, HQ and the site go back, and what has reached the new version of the cluster and the other machines stays on it.
 - AC-563d: a machine that leaves the site has nothing of the cluster left on it.
 - AC-563e: an upgrade or a restore locks what it changes, backs it up and checks that backup before it changes anything; when it goes wrong, everything is as it was in that backup, and what can't go back stays locked, says why, and leaves me a way out.
 

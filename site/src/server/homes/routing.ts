@@ -47,6 +47,10 @@ async function runOwner(id: unknown): Promise<Owner | null> {
   const key = text(id)
   return key ? ofSession((await prisma.agentRun.findUnique({ where: { id: key }, select: { session: { select: OWNER } } }))?.session) : null
 }
+async function workspaceOwner(id: unknown): Promise<Owner | null> {
+  const key = text(id)
+  return key ? prisma.workspace.findUnique({ where: { id: key }, select: { ownerType: true, ownerId: true } }) : null
+}
 async function workflowOwner(id: unknown): Promise<Owner | null> {
   const key = text(id)
   return key ? prisma.executorRun.findUnique({ where: { id: key }, select: { ownerType: true, ownerId: true } }) : null
@@ -87,7 +91,8 @@ export const ROUTES: Readonly<Record<SiteMethodName, Route>> = {
   [SITE_DATA_METHODS.workspaceListByIds]: 'here',
   [SITE_DATA_METHODS.workspaceCreate]: 'here',
   [SITE_DATA_METHODS.workspaceSetAllowedTools]: 'here',
-  [SITE_DATA_METHODS.workspaceDelete]: 'here',
+  // Its folder goes with it, which only the process of its machine can remove.
+  [SITE_DATA_METHODS.workspaceDelete]: { owner: p => workspaceOwner(p.id) },
   [SITE_DATA_METHODS.repoGetForTarget]: 'here',
   [SITE_DATA_METHODS.repoFindByUrl]: 'here',
   [SITE_DATA_METHODS.repoList]: 'here',

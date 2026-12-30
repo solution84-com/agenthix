@@ -45,7 +45,7 @@ function configure(hqUrl = 'http://localhost:4101', secret = SECRET) {
   process.env.HQ_PAIRING_SECRET = secret
 }
 
-describe('connecting to hq from the pairing secret', () => {
+describe('connecting to hq from the pairing secret @SC-436', () => {
   it('is not configured without HQ_PAIRING_SECRET, storing nothing', async () => {
     process.env.HQ_URL = 'http://localhost:4101'
     expect(await connectFromPairingSecretIfConfigured()).toBe('not-configured')
@@ -118,7 +118,7 @@ describe('connecting to hq from the pairing secret', () => {
     for (const [arg] of mockHqUpsert.mock.calls) expect(arg.where).toEqual({ id: 'singleton' })
   })
 
-  it('refuses a plain http:// remote hq like registration does, logging why and storing nothing', async () => {
+  it('refuses a plain http:// remote hq like registration does, logging why and storing nothing @SC-435', async () => {
     configure('http://hq.example.com:4101')
     expect(await connectFromPairingSecretIfConfigured()).toBe('not-configured')
     expect(mockHqUpsert).not.toHaveBeenCalled()

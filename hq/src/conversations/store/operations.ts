@@ -32,10 +32,11 @@ export async function admittedPlaces(db: Db, row: Pick<OperationRow, 'conversati
 
 /**
  * Where the operation's records go (routing.ts), outside a task's conversation: work a channel's turn started stays in
- * that channel and carries its place, since its brief was written from what that turn read; any other goes where the
- * one rule puts the place it was admitted in. Its cards follow it (messages.ts).
+ * that channel and carries its place, since its brief was written from what that turn read; what a run asks (`fromRun`)
+ * likewise stays with the work that run does, and carries its places, since the asking words are that work's; any other
+ * goes where the one rule puts the place it was admitted in. Its cards follow it (messages.ts).
  */
-async function partOf(db: Prisma.TransactionClient, row: Pick<OperationRow, 'conversationId' | 'turnId'>, admitted: PlaceValue[]): Promise<{ sourcePlaces: PlaceValue[]; channelId: string | null }> {
+async function partOf(db: Prisma.TransactionClient, row: Pick<OperationRow, 'conversationId' | 'turnId'>, admitted: PlaceValue[], fromRun?: string): Promise<{ sourcePlaces: PlaceValue[]; channelId: string | null }> {
   const main = { sourcePlaces: admitted, channelId: null }
   const conversation = await db.conversation.findUnique({ where: { id: row.conversationId }, select: { home: true } })
   if (!conversation || conversation.home === 'TASK') return main
@@ -44,24 +45,32 @@ async function partOf(db: Prisma.TransactionClient, row: Pick<OperationRow, 'con
     const channel = await db.conversationChannel.findUnique({ where: { id: from }, select: { place: true } })
     if (channel) return { sourcePlaces: unionPlaces(admitted, [channel.place]), channelId: from }
   }
-  const routed = await routeIn(db, row.conversationId, admitted)
-  return routed ? { sourcePlaces: admitted, channelId: routed.channelId } : main
+  const work = fromRun ? await db.operation.findFirst({
+    where: { runId: fromRun, conversationId: row.conversationId }, orderBy: { createdAt: 'desc' }, select: { sourcePlaces: true, channelId: true },
+  }) : null
+  const sourcePlaces = work ? unionPlaces(admitted, work.sourcePlaces) : admitted
+  if (work?.channelId) return { sourcePlaces, channelId: work.channelId }
+  const routed = await routeIn(db, row.conversationId, sourcePlaces)
+  return { sourcePlaces, channelId: routed?.channelId ?? null }
 }
 
 /**
  * The part an operation of this row will be written to, as `createOperation` routes it now: what a standing worker's
  * slot is chosen by before the row exists (work/workers/standingWorker.ts). The channel is opened if it must be.
  */
-export async function partOfOperation(db: Db, row: Pick<OperationRow, 'conversationId' | 'turnId' | 'boundaryType' | 'boundaryId'>): Promise<string | null> {
-  return (await partOf(db as Prisma.TransactionClient, row, await admittedPlaces(db, row))).channelId
+export async function partOfOperation(db: Db, row: Pick<OperationRow, 'conversationId' | 'turnId' | 'boundaryType' | 'boundaryId'>, fromRun?: string): Promise<string | null> {
+  return (await partOf(db as Prisma.TransactionClient, row, await admittedPlaces(db, row), fromRun)).channelId
 }
 
-/** `db.operation.create`, labelled and routed: the same arguments, with no label or channel among them. */
+/**
+ * `db.operation.create`, labelled and routed: the same arguments, with no label or channel among them. `fromRun`: the
+ * run that asks, when an agent's run makes the row and no turn does.
+ */
 export async function createOperation<S extends Prisma.OperationSelect | undefined = undefined>(
   db: Db,
-  args: { data: OperationRow; select?: S },
+  { fromRun, ...args }: { data: OperationRow; select?: S; fromRun?: string },
 ): Promise<S extends Prisma.OperationSelect ? Prisma.OperationGetPayload<{ select: S }> : Prisma.OperationGetPayload<object>> {
-  const part = await partOf(db as Prisma.TransactionClient, args.data, await admittedPlaces(db, args.data))
+  const part = await partOf(db as Prisma.TransactionClient, args.data, await admittedPlaces(db, args.data), fromRun)
   // Prisma's create overloads cannot follow a generic select; the payload type above is the one it returns.
   return db.operation.create({ ...args, data: { ...args.data, ...part } } as Prisma.OperationCreateArgs) as never
 }

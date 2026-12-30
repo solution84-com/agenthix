@@ -33,7 +33,7 @@ const SAVED_FIRST = (saved: EndedComputer['saved']) => (saved.length
   : '')
 
 /** Why each ended, for the people of its project. */
-export function endWords(c: Pick<EndedComputer, 'why' | 'by' | 'saved'>): string {
+export function endWords(c: Pick<EndedComputer, 'why' | 'by' | 'saved' | 'gaveUpWork'>): string {
   const said: Record<string, string> = {
     released: c.by ? `Released by ${c.by}.` : 'Released.',
     withdrawn: c.by ? `${c.by} left the line.` : 'Left the line.',
@@ -46,7 +46,7 @@ export function endWords(c: Pick<EndedComputer, 'why' | 'by' | 'saved'>): string
     machineLeaves: 'Released because a fleet admin took its machine out of the site.',
     siteTooOld: "This project's site has an older version of Agenthix, without Computers.",
   }
-  return `${said[c.why ?? ''] ?? 'Ended.'}${SAVED_FIRST(c.saved)}`
+  return `${said[c.why ?? ''] ?? 'Ended.'}${SAVED_FIRST(c.saved)}${c.gaveUpWork ? ' Its unsaved work was given up.' : ''}`
 }
 
 export const releaseWords = (at: Date | string) => `Nobody is using it, so it is released at ${clockText(new Date(at).toISOString())}.`

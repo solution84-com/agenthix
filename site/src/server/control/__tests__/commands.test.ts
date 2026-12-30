@@ -59,7 +59,7 @@ describe('status', () => {
     expect((await readStatus()).replaced).toBeNull()
   })
 
-  it('puts a problem pairing at this start before the link an earlier start stored', async () => {
+  it('puts a problem pairing at this start before the link an earlier start stored @SC-436', async () => {
     db.link = { hqUrl: 'http://ns-hq-web:4100', status: 'DEGRADED', connectedAt: null }
     manager.problem = 'unreachable'
     setPairingProblem('secretTooShort')

@@ -345,6 +345,8 @@ export class AgentEngine {
     // Naming the run's Claude home on it also counts the run in that home, until
     // `releaseRunResources` takes it back out (runCleanup.ts).
     const sink: RunLaunchSink = createRunLaunchSink()
+    // Kept from its last container, so it is given back even when this launch fails before it gets there.
+    if (going.restarts) sink.scratchRunId = runId
     // Set once this call owns the run: a skipped run may be another call's live one.
     let launched = false
     // The conversation is not idle while this turn runs, and waits here for a
@@ -444,7 +446,7 @@ export class AgentEngine {
           fallback: { containerName: sink.containerName, runtimeName: sessionRow?.runtime ?? null, runStagingServerDir: sink.runStaging ?? null },
         })
       }
-      await releaseRunResources(sink)
+      await releaseRunResources(sink, restarting)
     }
   }
 }

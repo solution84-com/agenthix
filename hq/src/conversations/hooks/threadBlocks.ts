@@ -7,6 +7,7 @@
  * its latest version only, carrying the person's answer to it; the answer is not drawn on its own. A workflow run
  * is in the bar while it runs and in the thread, where it ended, once finished.
  */
+import type { ConversationPartRef } from '@agenthix/core'
 import type { ConversationMessageView } from '../../shared/conversations/protocol'
 import type { ConversationRunCard } from '../../workflows/conversationRuns'
 import { splitShownParts } from '../../shared/conversations/shownParts'
@@ -163,9 +164,16 @@ export function failedTurnOf(messages: ConversationMessageView[]): string | null
   return null
 }
 
-/** The words of the person's messages a turn answered, in order, to send them again. */
-export function personWordsOfTurn(messages: ConversationMessageView[], turnId: string): string {
-  return messages
-    .flatMap((m) => (m.kind === 'TEXT' && m.role === 'PERSON' && m.turnId === turnId ? [m.body.text] : []))
-    .join('\n\n')
+export type WordsAgain = { text: string; comments: string[]; to?: ConversationPartRef }
+
+/**
+ * What the person's messages a turn answered said, in order, to send it again to the same readers: the words, the
+ * comments they carried, and the part they were written in (none for the main conversation). A turn takes the messages
+ * of one part only (claim.ts).
+ */
+export function personWordsOfTurn(messages: ConversationMessageView[], turnId: string): WordsAgain {
+  const asked = messages.flatMap((m) => (m.kind === 'TEXT' && m.role === 'PERSON' && m.turnId === turnId ? [m] : []))
+  const channelId = asked.find((m) => m.channelId)?.channelId
+  const comments = [...new Set(asked.flatMap((m) => (m.body.comments ?? []).map((c) => c.id)))]
+  return { text: asked.map((m) => m.body.text).join('\n\n'), comments, ...(channelId && { to: { kind: 'place', channelId } }) }
 }

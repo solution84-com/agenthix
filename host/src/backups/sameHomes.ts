@@ -11,6 +11,7 @@ import { Kubectl } from '../cluster/kubectl'
 import { Refusal } from '../owner/results'
 import type { Context } from '../service/context'
 import { installationOf } from '../state/installation'
+import type { NotAll } from './seal'
 
 /** By machine, without the first one's. Null when it could not be told. */
 export type HomesRecorded = HomesList['machines'] | null
@@ -30,6 +31,12 @@ export async function homesToRecord(ctx: Context): Promise<HomesRecorded> {
 /** As a backup holds it. */
 export const readHomes = (recorded: unknown): HomesRecorded | undefined =>
   (recorded === undefined ? undefined : recorded && typeof recorded === 'object' ? parseHomes(homesList({ machines: recorded as HomesList['machines'] }))?.machines ?? null : null)
+
+/** What a backup of the first machine leaves out: the files of the projects that another machine kept. */
+export function filesElsewhere(recorded: HomesRecorded | undefined, others: readonly string[] = []): Pick<NotAll, 'withoutFiles' | 'filesUntold'> {
+  const ids = [...new Set([...others, ...Object.values(recorded ?? {}).flat()])]
+  return { ...(ids.length ? { withoutFiles: ids } : {}), ...(recorded === null ? { filesUntold: true } : {}) }
+}
 
 /** One that is listed on two machines is on neither for certain. */
 function byProject(homes: HomesList['machines'], unsure: Set<string>): Map<string, string> {

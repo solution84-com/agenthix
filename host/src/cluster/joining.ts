@@ -16,7 +16,7 @@ import { failedTwice } from '../backups/hourly/known'
 import { readHourly, severalHere } from '../backups/hourly/record'
 import { refuseWhileLocked } from '../lifecycle/lock'
 import { restorePartway } from '../backups/partway'
-import { holding } from '../backups/take'
+import { exclusiveWhenFree, holding } from '../backups/take'
 import { lostProjects, giveUpLost, restoreLost, restoringNow } from '../backups/hourly/lost'
 import { siteImagesWanted, siteRefs } from '../images/siteImages'
 import { checkImages, fetchImages } from '../images/images'
@@ -66,6 +66,26 @@ async function first(ctx: Context): Promise<{ machine: Machine; here: ClusterMac
   return { machine, here }
 }
 
+/** What changes the Site's machines waits for whatever stops, moves or ends the Site itself. */
+function refuseMeanwhile(ctx: Context): void {
+  refuseWhileLocked(ctx)
+  if (restorePartway(ctx)) throw new Refusal('busy', 'The Site is being restored. Try again when that is done.')
+  const now = holding()
+  if (now === 'move' || now === 'erase' || now === 'uninstall') throw new Refusal('busy', `A ${now} is running on this machine. Try again when it is done.`)
+}
+
+/**
+ * This starts the Site's processes, so it never runs beside a change that stops them, also one that began since the step
+ * did. A backup, or a lost machine's projects being restored, stops none, and may take long.
+ */
+async function keepHomes(ctx: Context): Promise<void> {
+  const work = () => ctx.docker.keepHomes()
+  const beside = holding() === 'backup' || (holding() === 'restore' && restoringNow(ctx))
+  if (!beside) return exclusiveWhenFree(ctx, "change of the site's machines", work)
+  refuseWhileLocked(ctx)
+  return work()
+}
+
 async function rulesHold(): Promise<void> {
   const why = await clusterRecorded()
   if (why) throw new Refusal('failed', why)
@@ -101,6 +121,8 @@ export async function admit(ctx: Context, { peerIdentity, membershipId, machine:
     ?? nameFor(ctx.names.namespace, new Set([here.machine, ...(here.others ?? []).map(o => o.machine)]), await homesOf(new Kubectl(machine), root), joining.keeps)
   if (otherOf(here, membershipId)) throw conflict('That machine was let in already.')
   const now = { ...here, others: [...others, { machine: node, address: joining.address, fingerprint, membershipId }] }
+  // Nothing awaits between this and the record, which is where a move or an erase looks for other machines.
+  refuseMeanwhile(ctx)
   recordCluster(ctx.state, now)
   await rulesHold()
   const token = (await machine.ok(['k3s', 'token', 'create', '--ttl', `${INVITE_MINUTES}m`])).trim().split('\n').pop()!
@@ -195,7 +217,7 @@ export async function welcome(ctx: Context, { membershipId }: Ask<'cluster.welco
   const at = await kubectl.call(['get', `node/${node}`, '-o', 'jsonpath={.status.addresses[?(@.type=="InternalIP")].address}'])
   if (at.trim() !== address) throw new Refusal('failed', `The machine that joined as ${node} is at ${at.trim()}, not at ${address}, so nothing is placed on it.`)
   await keepFiles(ctx, node)
-  await ctx.docker.keepHomes()
+  await keepHomes(ctx)
   // The cluster may still have it from before, as one that was to leave.
   await stays(kubectl, node)
   await kubectl.call(['taint', 'nodes', node, `${JOINING_TAINT}-`]).catch((err: unknown) => {
@@ -239,7 +261,7 @@ export async function remove(ctx: Context, { membershipId, pressed, loseComputer
 async function afterRemoval(ctx: Context, here: ClusterMachine): Promise<{ machines: string[] }> {
   // From here on its address no longer reaches the cluster, whatever credential the machine kept.
   await rulesHold()
-  await ctx.docker.keepHomes()
+  await keepHomes(ctx)
   await keepFiles(ctx)
   return { machines: clusterAddresses(here) }
 }
@@ -319,8 +341,9 @@ export async function leave(ctx: Context, request: Ask<'cluster.leave'>): Promis
     recordKept(ctx.state, kept)
     forgetCluster(ctx.state)
     if (!(await leaveFiles(machine, joined!.root, name)) && kept.folder === own) recordKept(ctx.state, null)
-    await removeTable(new Firewall(nftCli), clusterTableFor(ctx.names.namespace))
   }
+  // Also when only this was left to do the last time. What keeps the rules does so while the cluster is recorded.
+  await removeTable(new Firewall(nftCli), clusterTableFor(ctx.names.namespace))
   return { state: 'removed' }
 }
 
@@ -343,6 +366,8 @@ async function followed<T>(work: Promise<T>, then: Joining): Promise<T> {
 }
 
 let busy = false
+/** Whether one of the steps below is under way on this machine. */
+export const stepUnderWay = (): boolean => busy
 
 /**
  * One step at a time: each reads the record of the Site's machines and writes it back. A question changes nothing, so it
@@ -362,6 +387,7 @@ export async function clusterOperation(ctx: Context, request: ClusterRequest): P
     }
   }
   if (busy) throw new Refusal('busy', "This machine is already working on the Site's machines. Try again when it is done.")
+  if (request.op !== 'cluster.check') refuseMeanwhile(ctx)
   busy = true
   try {
     switch (request.op) {

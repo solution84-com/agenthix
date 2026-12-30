@@ -20,13 +20,25 @@ export async function until(what, seconds, test, everyMs = 1000) {
   }
 }
 
-/** The first backups, taken by themselves once the second has joined; one that failed is tried again after ten minutes. */
+/** The next look takes every backup again, as at the start of an hour. */
+const forgetHour = first => machines.sh(first, `docker exec agenthix-host node -e "const fs = require('fs'), f = '/state/backups/hourly/record.json', r = JSON.parse(fs.readFileSync(f)); delete r.triedHour; fs.writeFileSync(f + '.test', JSON.stringify(r)); fs.renameSync(f + '.test', f)"`)
+
+/**
+ * The first backups, which come by themselves once the second has joined; one that failed is tried again after ten
+ * minutes. Then a whole hour's, which includes the second machine: the hour is begun again, once, where its backups
+ * were taken before that machine was ready, since the next hour would come too late here.
+ */
 export async function firstOnes(first, node) {
-  const { allAt, site } = await until('Both machines\' first hourly backups', 900, () => {
+  const seen = err => { throw new Error(`${err.message}: ${JSON.stringify(record(first))}`) }
+  const { projects, site } = await until('The first backups by themselves', 900, () => {
     const now = record(first)
-    return now.allAt?.[node] && newest(now) && now
-  }).catch((err) => { throw new Error(`${err.message}: ${JSON.stringify(record(first))}`) })
-  say(`taken of both by themselves: every project on ${Object.keys(allAt).join(' and ')}, and the first machine's own part, kept on ${site.backups.at(-1).keptOn}`)
+    return now.triedHour && newest(now) && Object.keys(now.projects).every(id => newest(now, id)) && now
+  }).catch(seen)
+  say(`taken by themselves: ${Object.keys(projects).length} project(s), and the first machine's own part, kept on ${site.backups.at(-1).keptOn}`)
+  const begunAgain = !record(first).allAt?.[node]
+  if (begunAgain) forgetHour(first)
+  const { allAt } = await until("An hour's backups of both machines", 300, () => { const now = record(first); return now.allAt?.[node] && now }).catch(seen)
+  say(`an hour's, ${begunAgain ? 'begun again for the machine that joined during it' : 'by themselves'}: every project on ${Object.keys(allAt).join(' and ')}`)
 }
 
 /** Asked for as the Site asks after a push from a Computer. Gives how long it took once it began. */
@@ -75,8 +87,7 @@ export async function keptCopy(first, second) {
   const key = /Key: (.+)/.exec(answers)?.[1]?.trim()
   if (!key) throw new Error('No recovery key was shown')
   const asked = new Date().toISOString()
-  // Its hour is forgotten, so that the next look takes every backup again.
-  machines.sh(first, `docker exec agenthix-host node -e "const fs = require('fs'), f = '/state/backups/hourly/record.json', r = JSON.parse(fs.readFileSync(f)); delete r.triedHour; fs.writeFileSync(f, JSON.stringify(r))"`)
+  forgetHour(first)
   await until('An hourly backup of the first machine', 600, () => newest(record(first)) > asked)
   const folder = machines.sh(second, `find /root/.agenthix -xdev -type d -path '*/kept-backups/*-1' | head -1`)
   if (!folder) throw new Error(`The second machine keeps no backup of the first machine`)

@@ -28,6 +28,7 @@ import { readStore } from '../scheduled/store'
 import { refuseWhileLocked } from '../lifecycle/lock'
 import { waitForSiteToTellHq } from '../lifecycle/siteTold'
 import { refuseWhileComputersRun } from '../lifecycle/runningComputers'
+import { refuseWithOtherMachines } from '../lifecycle/otherMachines'
 import { PeerChannel } from './peer'
 import { readSend, sendOf, writeSend, type SendRecord } from './record'
 import { sendChunks } from './chunks'
@@ -45,6 +46,8 @@ export function sendCheck(ctx: Context, r: SendRequest): void {
   if (!site) throw new Refusal('not_installed', `No site runs on ${ctx.machine.name}, so there is nothing to move.`)
   if (!readSiteCredential(ctx.state)) throw new Refusal('conflict', `The site on ${ctx.machine.name} was not added by a Fleet Console, so it has no credential of its own to take with it.`)
   if (!wireOf(ctx)) throw new Refusal('failed', `${ctx.machine.name} has no link to HQ to move the site over.`)
+  // One under way is still ended here, whichever machines the site has by then.
+  if (readSend(ctx.state)?.transferId !== r.transferId) refuseWithOtherMachines(ctx, 'moved')
   // Only a move of this very site guards it: one of HQ, or of a site installed here before, ended with what it moved.
   const before = sendOf(ctx, 'site')
   if (before?.phase === 'committed' || before?.phase === 'removed') throw new Refusal('conflict', `The site on ${ctx.machine.name} has moved already.`)

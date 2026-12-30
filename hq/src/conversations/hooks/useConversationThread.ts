@@ -30,6 +30,7 @@ import { applyLines, type LiveLines } from './activityState'
 import { retryRead } from '@agenthix/ui/attention'
 import { threadLine, useThreadNudges, type LineCause } from './useThreadNudges'
 import { useSettledLines } from './useSettledLines'
+import type { WordsAgain } from './threadBlocks'
 import { holdConversationRoom, joinConversationRoom, releaseConversationRoom } from './conversationRoom'
 
 /** The socket as these events use it: the app's typed socket does not list the conversation room's events. */
@@ -426,7 +427,7 @@ export function useConversationThread(conversationId: string) {
     sending,
     send,
     /** Sends a message of the person's again, from the thread (Try again on a failed reply): its failure is a line. */
-    sendAgain: (text: string) => act('send-again', 'The message was not sent again', () => post(text), { turnId: activeTurnId }),
+    sendAgain: ({ text, comments, to }: WordsAgain) => act('send-again', 'The message was not sent again', () => post(text, undefined, [], comments, to), { turnId: activeTurnId }),
     stop: () => act('stop', 'The reply was not stopped', () => stopConversationTurn({ conversationId }), { turnId: activeTurnId }),
     sendNow: (messageId: string) => act(`now:${messageId}`, 'The message was not sent now', () => sendWaitingConversationMessageNow({ conversationId, messageId }), { waitingId: messageId }),
     cancelWaiting: (messageId: string) => act(`cancel:${messageId}`, 'The message was not taken back', () => cancelWaitingConversationMessage({ conversationId, messageId }), { waitingId: messageId }),

@@ -264,6 +264,15 @@ describe('a question asked through a connection @SC-2657', () => {
     expect(now.answer?.options).toEqual([now.state === 'CLOSED' ? 'Keep it' : 'Drop it'])
   })
 
+  it('asked of somebody else is never closed with an answer for them, only withdrawn', async () => {
+    const w = await world()
+    const asked = await ask(through(w.avery), { ...question(w.project), forPerson: w.blake })
+    expect(asked.next).not.toContain('close_question')
+    await expect(close(through(w.avery), { id: asked.id, options: [1] })).rejects.toMatchObject({ code: 'forbidden', message: expect.stringContaining('withdraw_question') })
+    expect(await getQuestion({ questionId: asked.id }, as(w.blake))).toMatchObject({ state: 'OPEN', answer: null })
+    expect(await withdraw(through(w.avery), { id: asked.id })).toMatchObject({ state: 'withdrawn' })
+  })
+
   it('is seen by who works in the project, answered only by the person it is for', async () => {
     const w = await world()
     const { id } = await ask(through(w.avery), question(w.project))

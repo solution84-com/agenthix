@@ -156,7 +156,7 @@ export async function mergeIntoMainOp(ctx: CallerContext, args: { summary?: stri
     try {
       // A live preview on another site holds commits that may not be back yet: they come back first.
       if (at.livePreviewId) await bringBack(at.livePreviewId)
-      return await askToMerge({ branch: at.branch, logicalSiteId: at.homeSiteId, agentId: at.agentId, personId: person, message })
+      return await askToMerge({ branch: at.branch, logicalSiteId: at.homeSiteId, agentId: at.agentId, runId: at.runId, personId: person, message })
     } catch (err) {
       if (err instanceof NoOneToAsk) throw new ControlPlaneError('invalid', err.message)
       throw err

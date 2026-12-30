@@ -5,7 +5,7 @@ import { parseWaiting, waitingPage, waitingServer, type Waiting } from '../page'
 const since = '2026-10-14T09:05:00.000Z'
 const text = (w: Omit<Waiting, 'since'>) => waitingPage({ since, ...w }).replace(/<script>.*<\/script>|<style>.*<\/style>/gs, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')
 
-describe('the waiting page @SC-2632', () => {
+describe('the waiting page @SC-2677', () => {
   it('says what happens now, and that HQ opens by itself', () => {
     expect(text({ why: 'upgrade', doing: 'check' })).toContain("Closed since 09:05 UTC . It was backed up first. Now: checking that the new version works It opens by itself when it's ready.")
     expect(text({ why: 'upgrade', doing: 'start' })).toContain("The upgrade didn't work")
@@ -27,7 +27,7 @@ describe('the waiting page @SC-2632', () => {
   })
 })
 
-describe('its server', () => {
+describe('its server @SC-2677', () => {
   let close = () => {}
   afterEach(() => close())
 

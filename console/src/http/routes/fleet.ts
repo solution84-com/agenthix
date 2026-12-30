@@ -69,6 +69,8 @@ export function fleetRoutes(ctx: ConsoleContext): Router {
       // One of a site's further machines: the fingerprint of the site's first one.
       memberOf: member?.first ?? null,
       membershipId: member?.id ?? null,
+      // It is being let into a site, so it is free for nothing else.
+      joining: beingLetIn.has(h.fingerprint),
       node: member?.node ?? null,
       // Its projects are moving off it, and then it leaves its site; or why it did not when it was asked to.
       leaving: member && h.leaving ? leavingView(h.leaving) : null,

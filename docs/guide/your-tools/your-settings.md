@@ -9,7 +9,7 @@ sidebar:
 organisation is under **Manage**, in the same menu, for organisation admins. [The organisation's page and the admin
 area](../people/your-organisation.md) describes both.
 
-![Settings, with its sections down to Devices and connections](https://github.com/solution84-com/agenthix/releases/download/v0.2.1/settings.png)
+![Settings, with its sections down to Devices and connections](https://github.com/solution84-com/agenthix/releases/download/v0.3.0-rc.1/settings.png)
 
 ## Profile
 
@@ -20,6 +20,12 @@ see times in it.
 ## Appearance
 
 Choose **Light**, which is the default, or **Dark**. It is remembered in this browser.
+
+## Browser notices
+
+Turn on **New questions** and this browser shows a notice when an agent asks you something, while HQ is open in a tab and
+you are looking at something else. With no tab open there are none. It is for this browser only: turn it on in each one you
+use. If it says **Blocked in this browser**, allow notifications for HQ's address in the browser's own settings first.
 
 ## Conversations
 
@@ -66,6 +72,20 @@ A list that narrows the organisation's, everywhere you work: choose **Any model,
 add models or patterns. It never widens what the organisation allows. See
 [Which models may run](models.md#which-models-may-run). You can still change a conversation's model from its message
 box at any time.
+
+## Working with you
+
+Two short texts tell agents how to fit in with you. Under **Agents**, beside **Working with you**, select **Change**, then
+**Write** or **Change** at either one. Each holds up to 600 characters.
+
+- **When you're around:** such as "Usually 9 to 7, Monday to Friday. Away until 5 January." Everyone in your organisation
+  sees it, and so do agents.
+- **How to work with you:** such as "Ask one question at a time, with a recommendation." Agents are given it whenever they
+  work for you or ask you something. Don't put anything private in it, because an agent could repeat it to others.
+
+**What agents are told**, below them, shows the exact words. An agent of yours that is
+[connected to HQ](connections.md) with **Change tasks** can read and change both texts too, when you ask it to. If you
+changed a text since it last read it, its change is refused until it has read yours.
 
 ## Memory
 

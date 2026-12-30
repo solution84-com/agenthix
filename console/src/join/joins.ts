@@ -28,7 +28,7 @@ import type { PinnedHost, PinnedHosts } from '../state/hosts'
 import { addMachine } from './addMachine'
 import { installSite } from './installSite'
 import { restoreSite } from './restoreSite'
-import { hqClaimHolder, inFleetOnline, view, type JoinView } from './view'
+import { hqClaimHolder, inASite, inFleetOnline, oneOfASite, view, type JoinView } from './view'
 import { nameTakenBy, nameTakenText, siteNameTaken } from './names'
 import { lostHqMachines, replaceLost } from './restoredHq'
 import type { HostCommands } from '../hosts/commands'
@@ -66,6 +66,8 @@ const MACHINE_NAME = /^[\p{L}\p{N}][\p{L}\p{N} ._-]{0,62}$/u
 /** How long a finished join is still shown, so the screen can read how it ended. */
 const KEEP_FINISHED_MS = 60 * 60_000
 
+export const SITE_MOVES = 'This site is moving to another machine. Add a machine once the move is over.'
+
 export class JoinError extends Error {
   constructor(readonly status: 404 | 409, message: string) {
     super(message)
@@ -86,6 +88,9 @@ export class Joins {
   private readonly joins = new Map<string, Join>()
   /** A machine confirmed for a move's code: it receives the site and installs none (move/moves.ts). */
   private moveConfirmed: ((joinId: string, fingerprint: string, by: FleetAdmin) => Promise<void>) | null = null
+
+  /** Whether a machine takes part in a move under way (move/moves.ts). */
+  private moving: (fingerprint: string) => boolean = () => false
 
   constructor(private readonly deps: JoinDeps) {
     deps.link.on('joinRequest', frame => {
@@ -115,6 +120,10 @@ export class Joins {
 
   whenMoveConfirmed(listener: (joinId: string, fingerprint: string, by: FleetAdmin) => Promise<void>): void {
     this.moveConfirmed = listener
+  }
+
+  whetherMoving(moving: (fingerprint: string) => boolean): void {
+    this.moving = moving
   }
 
   /**
@@ -230,6 +239,9 @@ export class Joins {
     if (join.purpose.kind === 'restoreSite') return this.confirmRestore(join, by, join.purpose.siteId)
     if (join.purpose.kind === 'addMachine') return this.confirmMachine(join, by, join.purpose.first)
     if (join.purpose.kind !== 'add') return this.confirmMove(join, by)
+    // Its site would keep it as one of its machines, with nobody left to take it out.
+    const itself = join.machine && this.deps.hosts.byFingerprint(join.machine.fingerprint)
+    if (itself && inASite(itself)) throw new JoinError(409, oneOfASite(itself))
     if (join.claimsHq && !join.local) return this.confirmHqMachine(join, by)
     // A development build installs the site built on the machine itself (its host service refuses unless it is a
     // development build too); a published one installs a published version.
@@ -298,6 +310,7 @@ export class Joins {
   /** A site's further machine: pinned like any, with no site of its own, then taken into the site's cluster. */
   private async confirmMachine(join: Join, by: FleetAdmin, first: string): Promise<JoinView> {
     const again = join.state === 'failed' && join.machine && this.deps.hosts.byFingerprint(join.machine.fingerprint)
+    if (join.machine) this.refuseWhileMoving(first, join.machine)
     if (!again) {
       if (join.state !== 'confirming' || !join.machine || !join.code) throw new JoinError(409, 'No machine is waiting to be confirmed with this code.')
       if (join.replaces) throw new JoinError(409, `This machine is already in the fleet as ${join.replaces.machineName}. Remove it from the fleet first, then add it with a new code.`)
@@ -306,10 +319,20 @@ export class Joins {
     }
     join.state = 'installing'
     join.problem = null
-    addMachine(this.deps, { fingerprint: join.machine!.fingerprint, first, by })
+    const letIn = async () => {
+      // Asked again: a move may have begun while hq was asked to accept the machine.
+      this.refuseWhileMoving(first, join.machine!)
+      await addMachine(this.deps, { fingerprint: join.machine!.fingerprint, first, by })
+    }
+    letIn()
       .then(() => this.finished(join, 'done'))
       .catch(err => this.finished(join, 'failed', err instanceof Error ? err.message : 'The machine could not join the site.'))
     return view(join, this.deps.hosts, this.deps.presence)
+  }
+
+  private refuseWhileMoving(first: string, machine: { name: string; fingerprint: string }): void {
+    if (this.moving(first)) throw new JoinError(409, SITE_MOVES)
+    if (this.moving(machine.fingerprint)) throw new JoinError(409, `${machine.name} takes part in a move, so it can't join a site now. Try again once the move is over.`)
   }
 
   /**

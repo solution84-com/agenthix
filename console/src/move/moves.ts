@@ -44,6 +44,7 @@ export class Moves {
     this.restarted = failRestarted(this.moves, deps.hosts)
     this.save()
     deps.joins.whenMoveConfirmed((joinId, fingerprint, by) => this.confirmed(joinId, fingerprint, by))
+    deps.joins.whetherMoving(fingerprint => this.of(fingerprint) !== null)
     deps.commands.onMove((from, message) => {
       this.heard(from, message).catch(err => console.error('[console] a move report failed:', err instanceof Error ? err.message : err))
     })
@@ -208,6 +209,8 @@ export class Moves {
     if (!(await this.deps.presence.waitOnline(to.fingerprint, this.onlineWaitMs))) {
       throw new Error(`${to.machineName} has not connected to HQ yet. Check \`${BRANDING.cliCommand} status\` on that machine.`)
     }
+    // A machine may have been let in while hq was asked for the move's code.
+    onOneMachine(this.deps.hosts, from)
     const transferId = randomUUID()
     this.set(move, { transferId })
     const target = move.kind === 'hq' ? 'hq' : 'site'

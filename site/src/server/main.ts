@@ -1,6 +1,6 @@
 // The site's entry point (ADR-0086): the routes in app.ts, then the site's own
-// boot in setup.ts, then listen. Built to dist/server.js; `npm run dev` runs it
-// from source.
+// boot in setup.ts, then listen, then connect to hq. Built to dist/server.js;
+// `npm run dev` runs it from source.
 import http from 'node:http'
 import path from 'node:path'
 import { prisma } from '#db'
@@ -38,8 +38,12 @@ async function main(): Promise<void> {
     log: line => logger.info(line),
   }))
 
-  if (isHomeProcess()) stopHome = await bootHome()
-  else await setupServer()
+  let takeWork: () => void | Promise<void>
+  if (isHomeProcess()) {
+    const home = await bootHome()
+    stopHome = home.stop
+    takeWork = home.open
+  } else takeWork = await setupServer()
 
   server.on('error', (err: NodeJS.ErrnoException) => {
     if (err.syscall !== 'listen') throw err
@@ -48,7 +52,10 @@ async function main(): Promise<void> {
     else throw err
     process.exit(1)
   })
-  server.listen(port, () => logger.info(`Listening on port ${port}`))
+  await new Promise<void>(listening => server.listen(port, listening))
+  logger.info(`Listening on port ${port}`)
+  // Only now: an agent's first call to the site may come a second after hq sent its run.
+  await takeWork()
 }
 
 main().catch(err => {

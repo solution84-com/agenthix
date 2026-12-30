@@ -45,6 +45,11 @@ export async function settleK3s(machine: Machine, service: 'k3s' | 'k3s-agent'):
   await machine.script(PUT_BACK, [KEPT, UNITS, service], { timeoutMs: 10 * MINUTES })
 }
 
+/** Only where it doesn't run, which a machine that came back from such a cut can't find out from the cluster. */
+export async function settleIfStopped(machine: Machine, service: 'k3s' | 'k3s-agent'): Promise<void> {
+  if ((await machine.script('systemctl -q is-active "$1" || echo stopped', [service])).trim()) await settleK3s(machine, service)
+}
+
 /** The same, where a change here was cut short: without K3s nothing of the Site can be stopped, started or put back. */
 export async function settleHere(ctx: Pick<Context, 'state' | 'machineItself'>): Promise<void> {
   if (ctx.machineItself && installationOf(ctx.state).cluster) await settleK3s(ctx.machineItself, 'k3s')

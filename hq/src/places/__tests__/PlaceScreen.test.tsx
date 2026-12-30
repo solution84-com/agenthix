@@ -109,7 +109,7 @@ describe('a place’s sections, from its address @SC-1021', () => {
     expect(screen.getByText('one conversation')).toBeTruthy()
   })
 
-  it('opens a section from its row on Overview', () => {
+  it('opens a section from its row on Overview @SC-1023', () => {
     renderAt('/projects/AGX')
     fireEvent.click(within(screen.getByTestId('place-overview')).getByRole('button', { name: /Boards/ }))
     expect(where()).toBe('/projects/AGX?tool=boards')

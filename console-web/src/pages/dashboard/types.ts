@@ -17,6 +17,8 @@ export type FleetHost = {
   memberOf?: string | null
   /** The id of this time that it is in the site; a machine let in again has another. */
   membershipId?: string | null
+  /** It is being let into a site now, and is none of its machines before that has ended. */
+  joining?: boolean
   /** Its name in the site's cluster, on one of a site's further machines. */
   node?: string | null
   /** It leaves its site once what is left on it has moved. */

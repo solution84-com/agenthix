@@ -70,6 +70,19 @@ describe('an agent\'s request to install @D31 @SC-1664', () => {
     expect(await prisma.asset.count()).toBe(0)
   })
 
+  it('is in the part of a shared conversation its work is in, where the person answers it', async () => {
+    const other = await createUserWithRole('MEMBER')
+    await prisma.conversationMember.createMany({ data: [person.id, other.id].map(personId => ({ conversationId, personId })) })
+    const place = `person:${person.id}`
+    const own = await prisma.conversationChannel.create({ data: { conversationId, place } })
+    await prisma.operation.updateMany({ where: { runId: RUN }, data: { channelId: own.id, sourcePlaces: [place] } })
+    const { operationId } = await requestAssetChange(requester(), install)
+    const card = await prisma.conversationMessage.findFirstOrThrow({ where: { conversationId, kind: 'APPROVAL_REQUEST', operationId } })
+    expect(card.channelId).toBe(own.id)
+    await answer(person.id, 'tap-own')(operationId)
+    expect(await prisma.asset.count()).toBe(1)
+  })
+
   it('is the same card when asked again while it waits', async () => {
     const first = await requestAssetChange(requester(), install)
     const again = await requestAssetChange(requester(), install)

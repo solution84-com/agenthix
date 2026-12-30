@@ -34,7 +34,7 @@ async function cast() {
 }
 const task = (id: string) => prisma.task.findUniqueOrThrow({ where: { id } })
 
-describe('blockTasksForLostAccess (adr-0089)', () => {
+describe('blockTasksForLostAccess (adr-0089) @SC-475', () => {
   it("blocks every unfinished task with an agent or a run, with the reason that says why, and tells its project's boards", async () => {
     const { dana, other, project, board } = await cast()
     const queued = await makeTask(project.id, { onBehalfOfUserId: dana.id, runState: 'RUN_QUEUED' })

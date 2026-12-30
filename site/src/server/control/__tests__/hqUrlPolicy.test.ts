@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { hqUrlProblem, pairedHqUrlProblem } from '../hqUrlPolicy'
 
-describe('hqUrlProblem', () => {
+describe('hqUrlProblem @SC-435', () => {
   it.each([
     'https://hq.example.com',
     'http://localhost:4101',

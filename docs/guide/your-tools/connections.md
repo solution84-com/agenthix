@@ -11,7 +11,7 @@ on for it.
 
 ## Create a connection
 
-![The New connection form, with a name, permissions, projects and an expiry](https://github.com/solution84-com/agenthix/releases/download/v0.2.0-rc.1/new-connection.png)
+![The New connection form, with a name, permissions, projects and an expiry](https://github.com/solution84-com/agenthix/releases/download/v0.3.0-rc.1/new-connection.png)
 
 1. Open **Settings**. Under **Devices and connections**, beside **Connections**, select **Manage**.
 2. Select **New connection**.
@@ -21,7 +21,7 @@ on for it.
    | Permission | What it covers |
    |---|---|
    | **Read** | Projects, boards, tasks, comments and the roadmap. On to begin with |
-   | **Change tasks** | Create, edit, move, comment on and delete tasks and milestones, run sprints, ask you questions, and read and add [events](../projects/events.md) |
+   | **Change tasks** | Create, edit, move, comment on and delete tasks and milestones, run sprints, ask you questions, say how its work on a task goes, read and add [events](../projects/events.md), and read and change what agents are told under [Working with you](your-settings.md#working-with-you) |
    | **Start work** | Run a task, set a schedule or a routine. The work runs on your behalf |
    | **Read pages** | Search and read [Knowledge](../projects/knowledge.md), the organisation's included, and read projects' artefacts and status updates |
    | **Write pages** | Write a project's Knowledge, artefacts and status update, and never delete them. Turning it on turns on **Read pages** |
@@ -201,8 +201,8 @@ A tool that works on a task can say how it goes, and the task shows it to everyo
   next thing the connection does, and the token stays the same. A connection made before **Read pages** and
   **Write pages** existed has them off.
 - **Renew for 90 days** starts its time again.
-- **Revoke** ends it at once, after you confirm. Anything using it stops working. You can have up to 25 active
-  connections.
+- **Revoke** ends it at once, after you confirm. Anything using it stops working. Questions it asked that nobody has
+  answered yet are withdrawn. You can have up to 25 active connections.
 
 Revoke a connection when you stop using the tool, or if you think a token has leaked. Connection tokens begin with
 `ahx_conn_`, so a leaked one is easy to recognise.

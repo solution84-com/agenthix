@@ -18,7 +18,7 @@ process.env.SECRETS_MASTER_KEY = Buffer.alloc(32, 9).toString('base64')
 
 import { deleteProject } from '../../projects/projectService'
 import {
-  addPlaceSecret, addPlaceVariable, deletePlaceSecret, editPlaceVariable, getPlaceSecretHistory, getPlaceSecrets,
+  addPlaceEnvironment, addPlaceSecret, addPlaceVariable, deletePlaceEnvironment, deletePlaceSecret, editPlaceVariable, getPlaceSecretHistory, getPlaceSecrets,
   getPlaceVariableHistory, getPlaceVariables, replacePlaceSecret,
 } from '../operations'
 import { SECRET_ROTATION_NOTIFICATION, sweepRotationNotices } from '../rotation'
@@ -121,6 +121,42 @@ describe('variables through the operations @SC-1332', () => {
       ['changed', 'staging.example.com', 'staging2.example.com'], ['set', null, 'staging.example.com'],
     ])
     await expect(addPlaceVariable({ place, name: 'PATH', value: '/bin' }, ctx(admin))).rejects.toMatchObject({ statusCode: 400 })
+  })
+})
+
+describe('an environment deleted by one administrator while another adds to it @SC-2652 @SC-2687', () => {
+  const production = () => ({ ...place, environment: 'Production' })
+  const row = () => ({ placeType: 'project' as const, placeId: place.id, name: 'Production' })
+  /** What it came to: `done`, or the status it was refused with. */
+  const outcome = async (work: () => unknown) => { try { await work(); return 'done' } catch (err) { return (err as { statusCode?: number }).statusCode } }
+  const soon = () => new Promise(r => setTimeout(r, 300))
+
+  beforeEach(async () => { await addPlaceEnvironment({ place, name: 'Production' }, ctx(admin)) })
+
+  it.each([
+    ['secret', () => addPlaceSecret({ place: production(), name: 'KEY', value: { kind: 'text', text: CANARY }, ...DESC }, ctx(admin))],
+    ['variable', () => addPlaceVariable({ place: production(), name: 'REGION', value: 'eu-west-2' }, ctx(admin))],
+  ])('takes no %s once it is gone', async (_, add) => {
+    let adding: Promise<unknown> = Promise.resolve()
+    await prisma.$transaction(async (tx) => {
+      await tx.placeEnvironment.deleteMany({ where: row() })
+      adding = outcome(add)
+      await soon()
+    })
+    expect(await adding).toBe(404)
+    expect([await prisma.placeSecret.count(), await prisma.placeVariable.count()]).toEqual([0, 0])
+  })
+
+  it('stays when something was added first', async () => {
+    let deleting: Promise<unknown> = Promise.resolve()
+    await prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT "id" FROM "PlaceEnvironment" WHERE "placeId" = ${place.id} FOR UPDATE`
+      await tx.placeVariable.create({ data: { placeType: 'project', placeId: place.id, environment: 'Production', name: 'REGION', value: 'eu-west-2', createdById: admin.id } })
+      deleting = outcome(() => deletePlaceEnvironment({ place, name: 'Production' }, ctx(admin)))
+      await soon()
+    })
+    expect(await deleting).toBe(409)
+    expect(await prisma.placeEnvironment.count({ where: row() })).toBe(1)
   })
 })
 

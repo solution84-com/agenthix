@@ -58,7 +58,8 @@ export function createRunLaunchSink(): RunLaunchSink {
   }
 }
 
-export async function releaseRunResources(sink: RunLaunchSink): Promise<void> {
+/** `goesOn`: it goes on in a new container (runRestart.ts), with the artefacts it was making. */
+export async function releaseRunResources(sink: RunLaunchSink, goesOn = false): Promise<void> {
   sink.away?.stop()
   // Revoke the run's MCP bearer — the container's credential must not
   // outlive the run it was minted for.
@@ -74,7 +75,7 @@ export async function releaseRunResources(sink: RunLaunchSink): Promise<void> {
   if (sink.pinnedMemory) await releasePinnedMemory(sink.pinnedMemory.staging, sink.pinnedMemory.sessionId)
   // Its artefacts' working copies go with it (storage spec section 8); what it published is in hq. Only the scratch
   // this launch registered: a launch that skipped a run already going must not take that run's. Never throws.
-  if (sink.scratchRunId) await releaseRunScratch(sink.scratchRunId)
+  if (sink.scratchRunId && !goesOn) await releaseRunScratch(sink.scratchRunId)
   const home = sink.claudeHome
   const lastInHome = home ? leaveCredentialHome(home) : false
   // A run on a branch's copy: what it left is committed and its branch brought back (codeWorkRun.ts). Never throws.

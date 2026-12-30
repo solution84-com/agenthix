@@ -51,6 +51,11 @@ export function commandRoutes(ctx: ConsoleContext): Router {
       res.status(400).json({ error: 'malformed', message: "A night is restored from the machine's backups, with Restore…, which asks for the machine's name." })
       return
     }
+    // Each has a request of its own, which checks more than the machine can (routes/fleet.ts, routes/joins.ts).
+    if (parsed.request.op === 'site.name' || parsed.request.op.startsWith('cluster.')) {
+      res.status(400).json({ error: 'malformed', message: "A site's name and its machines are changed on the site's page." })
+      return
+    }
     await run(res, req.params.fingerprint, parsed.request)
   })
 

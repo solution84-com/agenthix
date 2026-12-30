@@ -73,7 +73,7 @@ const PROJECT_MENU = [
   'Files', 'Artefacts', 'Knowledge', 'Workspaces', 'Agents', 'Vault', 'Settings',
 ]
 
-describe('the side menu of a project place @SC-2114 @SC-2118 @SC-2435', () => {
+describe('the side menu of a project place @SC-1021 @SC-2114 @SC-2118 @SC-2435', () => {
   it('names the kind: shared, personal, or Your space', () => {
     expect(projectPlaceKind({ personalOwnerId: null })).toBe('shared')
     expect(projectPlaceKind({ personalOwnerId: 'u1', personalSpace: false })).toBe('personal')

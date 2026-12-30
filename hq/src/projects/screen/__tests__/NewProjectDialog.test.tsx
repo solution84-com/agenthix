@@ -84,7 +84,7 @@ describe('New project, in a space (N14) @SC-2307', () => {
     await waitFor(() => expect(h.shared).toHaveBeenCalledWith(expect.objectContaining({ startsOn: '2027-05-01', finishesOn: '2027-05-31' })))
   })
 
-  it("chooses Your space: a personal project, with no access choice, site or billing", async () => {
+  it("chooses Your space: a personal project, with no access choice, site or billing @SC-1207", async () => {
     setup({ sites: TWO_SITES, role: 'ADMIN', profiles: [{ id: 'b1', name: 'A', isDefault: true }, { id: 'b2', name: 'B', isDefault: false }] })
     show('fin')
     fireEvent.change(space(), { target: { value: 'me' } })

@@ -149,7 +149,7 @@ export async function updateTaskOp(ctx: CallerContext, args: UpdateTaskArgs) {
       await updateTask({ taskId: task.id, ...content, ...(workspaceId !== undefined ? { workspaceId } : {}), actor, by: await editorOfCall(ctx, task.seesWork, args.rewordedAt) })
       done.push('its details')
     }
-    if (modelChoice !== undefined) { await prisma.task.update({ where: { id: task.id }, data: { modelChoice } }); done.push('its model') }
+    if (modelChoice !== undefined) { await updateTask({ taskId: task.id, modelChoice, actor }); done.push('its model') }
     if (args.archived !== undefined) await applyArchived(task, args.archived, actor)
   } catch (err) {
     throw refusalAfter(err, done)

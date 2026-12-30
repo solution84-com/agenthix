@@ -87,11 +87,14 @@ const reason = (err: unknown) => (err instanceof Error ? err.message : String(er
  * its working copies. Whatever stood there is removed first, a link unlinked and never followed: one conversation's
  * runs never overlap, so it is an earlier run's, and a command that earlier run left going holds a rule on that old
  * folder only. A run whose role only reads, an id that is not one plain name, or a folder that could not be made gets
- * no scratch, so every request for its working copies is refused.
+ * no scratch, so every request for its working copies is refused. A run that goes on in a new container
+ * (runRestart.ts) keeps the folder it has: its first container has ended by then.
  */
 export async function registerRunScratch(runId: string, sessionId: string, key: ContainerKey): Promise<void> {
   if (!hasScratch(key) || !isScratchName(runId) || !isScratchName(sessionId)) return
   const serverRoot = runScratchFor(key)
+  const its = live.get(runId)
+  if (its?.sessionId === sessionId && its.serverRoot === serverRoot) return
   let root: Dir | null = null
   let conversation: Dir | null = null
   try {

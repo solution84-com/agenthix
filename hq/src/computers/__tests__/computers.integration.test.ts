@@ -222,6 +222,23 @@ describe('staying in step with the site', () => {
     expect([await row(a), await row(b)]).toMatchObject([{ state: 'ENDED', endedWhy: 'projectClosed' }, { state: 'ENDED', endedWhy: 'projectClosed' }])
     expect(site.has.size).toBe(0)
   })
+  it('ends those of a site that was revoked, which is never asked again @SC-2649', async () => {
+    const { site, pass } = aSite(4)
+    const ids: string[] = []
+    for (const _ of [1, 2, 3, 4]) ids.push(await asks((await inProject()).id))
+    await pass()
+    await pass()
+    const [, saved, waits, starts] = ids
+    await prisma.computer.update({ where: { id: saved }, data: { state: 'ENDING', endedWhy: 'released', savedAt: new Date() } })
+    await prisma.computer.update({ where: { id: waits }, data: { state: 'WAITING', startedAt: null } })
+    await prisma.computer.update({ where: { id: starts }, data: { state: 'STARTING', startedAt: null } })
+    await prisma.executionSite.update({ where: { id: executionSiteId }, data: { status: 'REVOKED' } })
+    site.online = false
+    await pass()
+    const rows = await Promise.all(ids.map(row))
+    expect(rows.map(r => [r.state, r.endedWhy])).toEqual([['ENDED', 'lost'], ['ENDED', 'released'], ['ENDED', 'cannotRun'], ['ENDED', 'lost']])
+    expect(rows.every(r => r.endedAt !== null)).toBe(true)
+  })
   it('ends on the site one whose project was deleted @SC-2649', async () => {
     const { site, pass } = aSite(2)
     const gone = await inProject()
@@ -366,7 +383,7 @@ describe('ending one that has work in it @SC-2649', () => {
     const { projectId } = await row(id)
     await joinProjectAs(projectId, admin.id, 'ADMIN')
     await prisma.computer.update({ where: { id }, data: { askedForUserId: asker.id, lastUsedAt: new Date(Date.now() - 51 * 60_000) } })
-    const told = async () => (await prisma.notification.findMany({ where: { subjectKey: id, status: 'unread' }, orderBy: { userId: 'asc' } })).map(n => [n.type, n.userId])
+    const told = async () => (await prisma.notification.findMany({ where: { subjectKey: { startsWith: id }, status: 'unread' }, orderBy: { userId: 'asc' } })).map(n => [n.type, n.userId])
     await s.pass()
     expect(await told()).toEqual([['computer_released_soon', asker.id]])
     await keepComputer(id)
@@ -393,6 +410,9 @@ describe('ending one that has work in it @SC-2649', () => {
     expect(await state(id)).toBe('RUNNING')
     await prisma.computer.update({ where: { id }, data: long })
     await s.pass()
+    expect(await state(id)).toBe('RUNNING')
+    vi.useFakeTimers({ now: Date.now() + 10 * 60_000, toFake: ['Date'] })
+    await s.pass().finally(() => vi.useRealTimers())
     expect(await row(id)).toMatchObject({ endedWhy: 'idle' })
     expect(await state(id)).not.toBe('RUNNING')
     expect(await keepComputer(id)).toBe(false)

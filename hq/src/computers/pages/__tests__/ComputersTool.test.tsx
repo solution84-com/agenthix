@@ -147,6 +147,13 @@ describe("a project's Computers", () => {
     expect(screen.getByRole('button', { name: 'Release anyway' })).toBeTruthy()
   })
 
+  it('says of one that ended without its work that this was given up @SC-2649', () => {
+    const ended = { id: 'c1', at: new Date(), why: 'released', by: 'Ana', saved: [] }
+    show({ ended: [{ ...ended, gaveUpWork: true }, { ...ended, id: 'c2', by: 'Ben', gaveUpWork: false }] })
+    expect(screen.getByText(/Released by Ana\. Its unsaved work was given up\.$/)).toBeTruthy()
+    expect(screen.getByText(/Released by Ben\.$/)).toBeTruthy()
+  })
+
   it('says why none can be started, before and when it is pressed @SC-2648', async () => {
     show({}, 'none')
     expect(screen.getByText("Computers aren't available yet.")).toBeTruthy()
@@ -201,8 +208,8 @@ describe('Organisation › Settings › Computers', () => {
 
 it('puts places and ends into words', () => {
   expect([1, 2, 3, 4, 11, 12, 13, 21, 112].map(ordinal)).toEqual(['1st', '2nd', '3rd', '4th', '11th', '12th', '13th', '21st', '112th'])
-  expect(endWords({ why: 'idle', by: null, saved: [{ folder: 'shop', branch: 'one' }] })).toBe('Released, since nobody was using it. Its work is on the branch one.')
-  expect(endWords({ why: 'withdrawn', by: 'Ana', saved: [] })).toBe('Ana left the line.')
+  expect(endWords({ why: 'idle', by: null, saved: [{ folder: 'shop', branch: 'one' }], gaveUpWork: false })).toBe('Released, since nobody was using it. Its work is on the branch one.')
+  expect(endWords({ why: 'withdrawn', by: 'Ana', saved: [], gaveUpWork: false })).toBe('Ana left the line.')
 })
 
 describe("a conversation's Computer @SC-2648", () => {

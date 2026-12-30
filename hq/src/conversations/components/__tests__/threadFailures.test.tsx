@@ -129,6 +129,6 @@ describe('what the thread stands at @SC-1005', () => {
 
   it('reads the words the turn answered, in order', () => {
     expect(personWordsOfTurn([asked, msg(2, 'PERSON', 'TEXT', { text: 'and the tasks' }), msg(3, 'AGENT', 'FAILED', { reason: AUTH })], 't1'))
-      .toBe('Summarise the board\n\nand the tasks')
+      .toEqual({ text: 'Summarise the board\n\nand the tasks', comments: [] })
   })
 })

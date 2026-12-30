@@ -43,6 +43,7 @@ const fleet: FleetResponse = {
     office, machineB,
     host('c'.repeat(64), 'asleep-box', { online: false }),
     host('d'.repeat(64), 'receiving-box', { move: { moveId: 'm9', role: 'receiving', siteName: 'lab', state: 'running', at: null } }),
+    host('f'.repeat(64), 'joining-box', { joining: true }),
     host('e'.repeat(64), 'lab-server', { siteName: 'lab', siteRegistered: true, figures: office.figures }),
   ],
 }
@@ -86,7 +87,7 @@ describe('Move site… to a machine already connected @SC-912', () => {
     openAt(`/sites/${FP}${panelAddress(FP, 'move')}`, 5)
     const b = await screen.findByRole('radio', { name: /^machine-b/ })
     expect(screen.getByRole('radio', { name: /^A new machine/ })).toBeTruthy()
-    for (const name of [/^asleep-box/, /^receiving-box/, /^lab-server/, /^office-server/]) expect(screen.queryByRole('radio', { name })).toBeNull()
+    for (const name of [/^asleep-box/, /^receiving-box/, /^joining-box/, /^lab-server/, /^office-server/]) expect(screen.queryByRole('radio', { name })).toBeNull()
     fireEvent.click(b)
     fireEvent.click(screen.getByRole('radio', { name: /^Now/ }))
     fireEvent.click(screen.getByRole('button', { name: 'Do it now' }))

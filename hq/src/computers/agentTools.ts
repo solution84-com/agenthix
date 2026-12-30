@@ -14,7 +14,7 @@ import { offerApp } from './apps'
 import { mayUseComputer } from './approval'
 import { askForComputer, COMPUTERS_ARE_OFF, NOT_ENDED, placeInLine, releaseComputer } from './line'
 import { computerSettings } from './settings'
-import { computerOf, joinComputer, usedNow, workOf, type User } from './uses'
+import { computerOf, joinComputer, usedNow, waitsNoLonger, workOf, type User } from './uses'
 
 type Calling = User & { projectId: string }
 
@@ -108,16 +108,20 @@ export async function startComputerOp(ctx: CallerContext, args: { computer?: str
 export async function computerInUseOp(ctx: CallerContext, args: { runId?: string }): Promise<ComputerInUse> {
   const at = await calling(ctx, args.runId, 'Working on a Computer')
   const row = await computerOf(at, at.projectId)
-  if (!row || row.state === 'ENDED' || row.projectId !== at.projectId) return { computerId: null }
+  if (!row || row.state === 'ENDED' || row.projectId !== at.projectId) {
+    await waitsNoLonger(at.sessionId)
+    return { computerId: null }
+  }
   await usedNow(row, at)
   const place = row.state === 'WAITING' ? await placeInLine(row) : null
   return { computerId: row.id, state: STATES[row.state], ...(place ? { place } : {}), work: await workOf(at.sessionId, at.projectId, at.agentId) }
 }
 
 export async function releaseComputerOp(ctx: CallerContext, args: { id: string; runId?: string }): Promise<ReleaseComputerResult> {
-  const { projectId, person } = await calling(ctx, args.runId, COMPUTER_TOOL_NAMES.release)
+  const { projectId, person, sessionId } = await calling(ctx, args.runId, COMPUTER_TOOL_NAMES.release)
   const row = await prisma.computer.findFirst({ where: { id: args.id, projectId } })
   if (!row) throw new ControlPlaneError('not_found', 'There is no such Computer in this project')
+  await waitsNoLonger(sessionId, row.id)
   const released = await releaseComputer(row.id, 'released', person)
   return { released, note: released ? 'It is being released. What it holds that is not pushed yet is pushed first.' : 'It had already ended, or was ending.' }
 }

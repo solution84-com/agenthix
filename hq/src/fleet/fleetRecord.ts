@@ -13,6 +13,7 @@ import { ACTIVITY_KEPT_MS } from './activity'
 import { isFleetAdmin } from './fleetAdminRole'
 import { FLEET_NOTICE_TYPES, fleetNoticeOf } from './fleetNoticeKinds'
 import { ConsoleRefusal } from './consoleMethods'
+import { namesForFleetAdmin } from './projectName'
 
 async function mustHoldRole(userId: string): Promise<void> {
   if (!(await isFleetAdmin(userId))) throw new ConsoleRefusal('not_allowed', 'Only a fleet admin sees this.')
@@ -21,12 +22,14 @@ async function mustHoldRole(userId: string): Promise<void> {
 /** Of the projects a site's machine keeps, by which a fleet admin tells what moves when it is removed. */
 export async function projectNames(byUserId: string, projectIds: string[]): Promise<{ projects: { id: string; name: string }[] }> {
   await mustHoldRole(byUserId)
-  return { projects: await prisma.project.findMany({ where: { id: { in: projectIds } }, select: { id: true, name: true }, orderBy: { name: 'asc' } }) }
+  const found = await prisma.project.findMany({ where: { id: { in: projectIds } }, select: { id: true, name: true, personalOwnerId: true } })
+  const names = await namesForFleetAdmin(byUserId, found)
+  return { projects: [...names].map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name)) }
 }
 
 export async function computersAbout(byUserId: string, computerIds: string[]): Promise<{ computers: ComputerThere[] }> {
   await mustHoldRole(byUserId)
-  return { computers: await computersThere(computerIds) }
+  return { computers: await computersThere(computerIds, byUserId) }
 }
 
 export async function computersRelease(byUserId: string, computerIds: string[], since: string): Promise<{ computers: ComputerThere[] }> {

@@ -2,10 +2,15 @@ import crypto from 'node:crypto'
 import fs from 'node:fs'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { fingerprintOf, verifyHostJoinBinding } from '@agenthix/core/host-crypto'
+import { disconnectConsole } from '../../link/manage'
 import { readPin, writePin } from '../../link/pin'
 import type { Progress } from '../../sockets/lineServer'
+import { installManagedSite } from '../../install/managedSite'
 import { readSiteCredential } from '../../install/siteCompose'
+import { uninstallRun } from '../../lifecycle/uninstallSteps'
 import { parseKeyWords } from '../keys'
+import { statusText } from '../../cli/statusText'
+import { restorePartway } from '../partway'
 import { readManifest } from '../parts'
 import { holderFrom, openBackup } from '../seal'
 import { ADDRESS, CODE, LOCATION, lostSite, until, type LostSite } from './lostSite'
@@ -107,6 +112,58 @@ describe('restoring a lost site onto a new machine @SC-834', () => {
     await connecting
     expect(fs.existsSync(fresh.ctx.state.path('site'))).toBe(false)
     expect(fresh.up.size).toBe(0)
+  })
+
+  it('is no installation when it was cut short: everything says so, and it is run again with a new code @SC-2632 @SC-2682', async () => {
+    const restore = fresh.ctx.backupIO.restoreDatabase
+    const down = fresh.ctx.docker.composeDownWithVolumes
+    // As when the host service ends in the middle: nothing gets to clear anything.
+    let during: unknown
+    fresh.ctx.backupIO.restoreDatabase = async () => { during = restorePartway(fresh.ctx); throw new Error('no space left on device') }
+    fresh.ctx.docker.composeDownWithVolumes = async () => { throw new Error('Docker does not answer') }
+    const first = await startOnMachine()
+    const failed = await askForRestore() as Record<string, any>
+    expect(failed.refusal.message).toMatch(/no space left on device\. What it had written on new-server could not all be cleared away: Docker does not answer\./)
+    expect(failed.refusal.message).not.toContain('Nothing is left')
+    await first.connecting
+    expect(during).toMatchObject({ erased: false, site: true })
+    fresh.ctx.backupIO.restoreDatabase = restore
+    fresh.ctx.docker.composeDownWithVolumes = down
+
+    const status = statusText((await askOn(fresh, { op: 'machine.status' })).result).replace(/\s+/g, ' ')
+    expect(status).toContain('Restore not finished')
+    expect(status).toContain('agenthix restore --from <folder or file> <hq address> <code>')
+    expect(status).toContain('agenthix console disconnect')
+    expect((await askOn(fresh, { op: 'backup.take' })).refusal.message).toContain('stopped partway')
+    // Nor is it started as it is, or taken for a site that is added anew.
+    expect((await askOn(fresh, { op: 'start', target: 'site' })).refusal.message).toContain('stopped partway')
+    expect((await askOn(fresh, { op: 'address.set', target: 'site', address: ADDRESS })).refusal.message).toContain('stopped partway')
+    await expect(installManagedSite(fresh.ctx, { version: '0.2.0' }, readPin(fresh.ctx.state)!, () => {})).rejects.toThrow('stopped partway')
+    expect(fresh.up.has('agenthix-site')).toBe(false)
+
+    await disconnectConsole(fresh.ctx, async () => new Response(null, { status: 200 }))
+    const { connecting } = await startOnMachine()
+    expect(await askForRestore()).toMatchObject({ ok: true, result: { siteName: 'office' } })
+    await connecting
+    expect(fresh.up.has('agenthix-site')).toBe(true)
+    expect(restorePartway(fresh.ctx)).toBeNull()
+  })
+
+  it('is given up with an uninstall, which clears it away without an erase @SC-2682', async () => {
+    fresh.ctx.backupIO.restoreDatabase = async () => { throw new Error('no space left on device') }
+    const down = fresh.ctx.docker.composeDownWithVolumes
+    fresh.ctx.docker.composeDownWithVolumes = async () => { throw new Error('Docker does not answer') }
+    const { connecting } = await startOnMachine()
+    await askForRestore()
+    await connecting
+    fresh.ctx.docker.composeDownWithVolumes = down
+    expect(fs.existsSync(fresh.ctx.state.path('site', 'settings.json'))).toBe(true)
+    expect(statusText((await askOn(fresh, { op: 'machine.status' })).result).replace(/\s+/g, ' ')).toContain('To give the restore up instead')
+
+    await uninstallRun(fresh.ctx, { confirmed: true, purge: [] } as never, () => {}, async () => new Response(null, { status: 200 }))
+    expect(restorePartway(fresh.ctx)).toBeNull()
+    expect(fs.existsSync(fresh.ctx.state.path('site', 'settings.json'))).toBe(false)
+    expect(fs.readdirSync(fresh.backups.onMachine(LOCATION))).toHaveLength(1)
   })
 
   it('keeps the site, its data and its renewed credential when it does not start after HQ renewed it', async () => {

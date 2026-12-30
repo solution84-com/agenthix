@@ -31,7 +31,7 @@ describe('the projects that move off a machine @SC-2612', () => {
     return within(list).getAllByRole('listitem').map(l => l.textContent)
   }
 
-  it('each say whether they have moved, are locked, or wait for their turn', async () => {
+  it('each say whether they have moved, are locked, or wait for their turn @SC-2680', async () => {
     expect(await rows(leaving({ locked: { at: today(14, 2), for: 'copy' } }))).toEqual([
       'ShopMoved to box-1, checked and unlocked.', 'StorefrontLocked since 14:02. Backed up. Now copying what changed.', 'A project that HQ did not nameNot locked yet. It waits for its turn.',
     ])
@@ -39,7 +39,7 @@ describe('the projects that move off a machine @SC-2612', () => {
     expect((await rows(leaving({ locked: { at: today(14, 2), for: 'backup' } })))[1]).toBe('StorefrontLocked since 14:02. It is backed up now.')
   })
 
-  it('say what is at work before they are locked, and only that it moves while the site says neither', async () => {
+  it('say what is at work before they are locked, and only that it moves while the site says neither @SC-2680', async () => {
     expect((await rows(leaving({ waitsFor: 'run' })))[1]).toBe('StorefrontNot locked yet. An agent is at work on it, and has ten minutes at most to finish.')
     cleanup()
     expect((await rows(leaving({})))[1]).toBe('StorefrontIt is moving now.')
@@ -67,7 +67,7 @@ describe('backups that keep failing @SC-2612', () => {
     })
   })
 
-  it("are named on the site's page, with the file and what to do", async () => {
+  it("are named on the site's page, with the file and what to do @SC-2680", async () => {
     const h = site(today(12), why)
     const failing = [{ id: 'b', name: 'Storefront', since: today(13), lastGoodAt: today(12), why: 'x', file: 'exports/report.csv' }, { id: 'c', name: 'Blog', since: today(13), lastGoodAt: null, why: 'the disk is full' }]
     fakeServer({ ...pageOf(h), [`GET /hosts/${h.fingerprint}/failing-backups`]: { status: 200, body: { failing } } })

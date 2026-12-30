@@ -52,8 +52,9 @@ export const carriesHq = (h: FleetHost): boolean => h.hqMachine || (h.figures?.i
 export function siteBackupWords(h: FleetHost, now: Date): SiteBackupWords {
   const hq = carriesHq(h)
   const name = hq ? 'HQ' : h.machineName
-  const holds = hq ? `HQ — its database, storage and secrets — and its own site's database and workspaces, on ${h.machineName}` : "the site's database and workspaces"
   const f = h.figures
+  const workspaces = f?.backups.hourly ? `only the workspaces kept on ${h.machineName} (its other machines' are in the hourly backups)` : `workspaces${hq ? `, on ${h.machineName}` : ''}`
+  const holds = `${hq ? 'HQ — its database, storage and secrets — and its own' : 'the'} site's database and ${workspaces}`
   if (!f) {
     return {
       state: 'noFigures', name, holds, last: 'Waiting for its first figures', location: '', schedule: '',

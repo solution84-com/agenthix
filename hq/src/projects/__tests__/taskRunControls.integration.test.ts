@@ -61,7 +61,7 @@ describe('Run @SC-034 @SC-2289 @SC-1802', () => {
     expect(taskRunnerFake.startedTasks).toEqual([])
   })
 
-  it('refuses a block for lost access with 409, queueing and starting nothing: only reassigning releases it', async () => {
+  it('refuses a block for lost access with 409, queueing and starting nothing: only reassigning releases it @SC-475', async () => {
     const { operator, task } = await cast('RUN_BLOCKED', { runStateReason: LOST_ACCESS_REASON })
     await expect(runTask({ taskId: task.id }, ctx(operator))).rejects.toMatchObject({ statusCode: 409 })
     expect((await fresh(task.id)).runState).toBe('RUN_BLOCKED')
@@ -153,7 +153,7 @@ describe('Dismiss @SC-1802', () => {
     expect(taskRunnerFake.startedTasks).toEqual([])
   })
 
-  it.each([['RUN_NONE', null], ['RUN_QUEUED', null], ['RUN_BLOCKED', LOST_ACCESS_REASON]])('says so with 409 when there is nothing it may dismiss (%s), and tells no board', async (runState, reason) => {
+  it.each([['RUN_NONE', null], ['RUN_QUEUED', null], ['RUN_BLOCKED', LOST_ACCESS_REASON]])('says so with 409 when there is nothing it may dismiss (%s), and tells no board @SC-475', async (runState, reason) => {
     const { operator, task } = await cast(runState, { runStateReason: reason })
     await expect(dismissTaskRun({ taskId: task.id }, ctx(operator))).rejects.toMatchObject({ statusCode: 409 })
     expect((await fresh(task.id)).runState).toBe(runState)

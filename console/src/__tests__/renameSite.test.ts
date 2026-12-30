@@ -75,10 +75,14 @@ describe('renaming a site @SC-2622', () => {
     silent = false
     // The machine had taken it, and says so with its figures.
     h.ctx.hosts.update(box.fingerprint, { siteName: 'Home' })
-    const said = h.link.callsOf('activity.record').length
+    const said = () => h.link.callsOf('activity.record').filter(c => c.action === 'site.renamed')
+    expect(said()).toEqual([])
     expect((await rename('Home')).status).toBe(200)
     expect(renamed().at(-1)).toEqual({ executionSiteId: 'es-1', name: 'Home' })
-    expect(h.link.callsOf('activity.record')).toHaveLength(said)
+    expect(said()).toMatchObject([{ subject: 'box-1 is now called Home', announce: true }])
+    // Once: saved once more, nothing is new.
+    expect((await rename('Home')).status).toBe(200)
+    expect(said()).toHaveLength(1)
     h.link.handle('site.rename', () => { throw new HqUnavailableError('HQ did not answer in time.') })
     expect(await rename('Lab')).toMatchObject({ status: 504, json: { error: 'no_answer', message: 'HQ did not answer in time.' } })
   })

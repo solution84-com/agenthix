@@ -58,6 +58,7 @@ export async function addSecret(place: Shelf, byUserId: string, input: NewSecret
   bytes.fill(0)
   const created = await secretsDb().createSecret(place, { id, name: input.name, kind, ...desc, createdById: byUserId, ciphertext },
     record(input.name, id, 'SET', byUserId, now))
+  if (!created) await requireEnvironment(place)
   if (!created) refuse('exists', `The environment ${environmentOf(place)} already has a secret ${input.name}: replace it, or choose another name.`)
   return existing(place, input.name)
 }
